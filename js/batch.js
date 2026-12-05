@@ -124,6 +124,7 @@ async function load(){
 window.addEventListener('beforeunload',e=>{if(RUN){e.preventDefault();e.returnValue='';}});
 
 (async()=>{
+  if(await checkUpdate())return;
   const hasExt=await waitExt(1500);
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt||verLt(EXT.version,NEED_EXT)){$('#noext').hidden=false;return;}

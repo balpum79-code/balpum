@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.1.3';
+const APP_VERSION='2.1.4';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null};
@@ -44,6 +44,10 @@ function gbnFrom(url){return (String(url||'').match(/[?&]offerings_gbn=([A-Z]{2}
 function agencyEditUrl(no,gbn){no=String(no||'').replace(/\D/g,'');if(!no||!/^[A-Z]{2}$/.test(gbn||''))return AGENCY_BASE+'NaverOfferingsList.neo';return AGENCY_BASE+'OfferingsRegister.neo?offerings_cd='+no+'&offerings_gbn='+gbn+'&page=1&call_gbn=naver_list&write_gbn=MOD';}
 function openEditWin(u,name){try{const w=window.open('about:blank',name||'bp_edit','width=1280,height=920,left=40,top=30,scrollbars=yes,resizable=yes');if(!w)return false;w.opener=null;w.location.href=u;w.focus();return true;}catch(e){return false;}}
 function armEditLink(a){if(a.dataset.armed)return;a.dataset.armed='1';a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;if(openEditWin(a.href,a.dataset.win))e.preventDefault();});}
+/* 새 버전이 올라갔는데 브라우저가 옛 화면을 쓰고 있으면 한 번 새로 불러온다 */
+async function checkUpdate(){try{const j=await fetch('version.json',{cache:'no-store'}).then(r=>r.json());
+  if(j&&j.app&&j.app!==APP_VERSION){const k='balpum.reload.'+j.app;let done=false;try{done=!!sessionStorage.getItem(k);sessionStorage.setItem(k,'1');}catch(e){done=true;}
+    if(!done){const u=new URL(location.href);u.searchParams.set('_v',j.app);location.replace(u.toString());return true;}}}catch(e){}return false;}
 function openOptions(){if(EXT.ready)ext('openOptions').catch(()=>{});}
 /* 두 번 눌러야 실행되는 버튼 */
 function armButton(btn,label,armedLabel,fn){let t=null;btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(btn.dataset.armed){clearTimeout(t);delete btn.dataset.armed;btn.textContent=label;fn();return;}btn.dataset.armed='1';btn.textContent=armedLabel;t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=label;},3000);});}

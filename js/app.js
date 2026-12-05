@@ -98,6 +98,7 @@ $('#noco-opt').addEventListener('click',e=>{e.preventDefault();openOptions();});
 $('#optBtn').addEventListener('click',e=>{e.preventDefault();if(EXT.ready)openOptions();else status('설정은 확장 프로그램에서 합니다. 먼저 확장 프로그램을 설치하세요.',true);});
 $('#bug').addEventListener('click',async()=>{const r=CUR&&CUR.r;const lines=['[검수기 오류·개선 의견]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'매물번호: '+(CUR?CUR.no:'-')+' '+(CUR?$('#pTitle').textContent:''),'판별: '+(r?TYPEN[r.type]+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'-'),'결과: '+(r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'-'),'','무엇이 이상한가요? → (여기에 적어 주세요)'];try{await navigator.clipboard.writeText(lines.join('\n'));$('#bug').textContent='복사됨 — 대표에게 보내 주세요';setTimeout(()=>$('#bug').textContent='오류·개선 의견 복사',2500);}catch(e){$('#bug').textContent='복사 안 됨';}});
 (async()=>{
+  if(await checkUpdate())return;
   const hasExt=await waitExt(1500);
   const cfg=await loadConfig();CO=cfg.company;ME=cfg.me||'';
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
