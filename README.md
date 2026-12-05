@@ -13,6 +13,7 @@
 | `index.html`, `js/app.js` | 검수 화면 |
 | `js/engine.js` | 검수 규칙 (`RULES_DATE` = 기준일) |
 | `js/kb.js` | 근거 자료집 (법령·고시·문답·해석·판례·사례) |
+| `docs/필수항목표.md` | 매물 종류 × 거래형태별 필수 표시사항 표 (규칙 번호 대응) |
 | `js/extract.js` | 부동산뱅크 상세화면 읽기 |
 | `js/bridge.js` | 확장 프로그램 연결 |
 | `download/balpum-checker.zip` | 크롬 확장 프로그램 (부동산뱅크 읽기 전용, 거의 바뀌지 않음) |

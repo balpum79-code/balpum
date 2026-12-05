@@ -2,6 +2,8 @@
 function kindToType(k,use,hk){
   if(!k&&!hk)return 'auto';
   k=k||'';use=use||'';hk=hk||'';
+  if(/입목/.test(k))return 'tree';
+  if(/공장\s*재단|광업\s*재단/.test(k))return 'estate';
   if(/다가구|다중/.test(hk))return 'multi';
   if(/^(단독|전원|한옥)/.test(hk))return 'house';
   if(/상가주택|점포주택/.test(k)){if(/다가구|다중/.test(use))return 'multi';if(/공동주택|다세대|연립/.test(use))return 'apt';if(/단독주택/.test(use))return 'house';return 'biz';}
