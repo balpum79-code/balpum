@@ -38,6 +38,8 @@
 .manual{background:var(--pan);border-radius:12px;padding:14px 16px 14px 32px;font-size:15px;margin:0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 inherit;background:var(--pan);padding:12px;border-radius:10px;max-height:420px;overflow:auto}
 .cmp td:nth-child(n+2){white-space:nowrap}
+#chk td:nth-child(2),#chk~thead th:nth-child(2),table:has(#chk) th:nth-child(2){white-space:nowrap;width:1%;padding-right:14px}
+#chk td:nth-child(3){overflow-wrap:anywhere}
 tr.diff td{background:color-mix(in srgb,var(--red) 12%,transparent)}
 #empty{margin-top:24px}
 @media(max-width:860px){.work,.two{grid-template-columns:minmax(0,1fr)}.item{grid-template-columns:minmax(0,1fr)}.meta{grid-template-columns:minmax(0,1fr)}}
