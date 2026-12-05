@@ -86,6 +86,8 @@ function angDiff(a,b){const d=Math.abs(a-b)%360;return Math.min(d,360-d);}
 
 function detectType(P){
   const u=(P.f.use?P.f.use.v:'');const head=P.text.slice(0,300);const hk=P.f.hkind?P.f.hkind.v:'';const kd=P.f.kindv?P.f.kindv.v:'';
+  if(/입목/.test(kd+' '+u))return 'tree';
+  if(/공장\s*재단|광업\s*재단/.test(kd+' '+u))return 'estate';
   if(/토지|임야|전답|잡종지|^전$|^답$|^대$/.test(u)||/^토지/.test(kd))return 'land';
   if(/오피스텔/.test(u+' '+hk+' '+kd))return 'officetel';
   if(/다가구|다중/.test(hk))return 'multi';
@@ -100,7 +102,9 @@ function detectType(P){
   if(/단독주택/.test(head))return 'house';
   return 'apt';
 }
-const TYPEN={apt:'아파트·공동주택',officetel:'오피스텔(준주택)',multi:'다가구·다중주택',house:'단독주택',biz:'상가·사무실 등 비주택',land:'토지'};
+const TYPEN={apt:'아파트·공동주택',officetel:'오피스텔(준주택)',multi:'다가구·다중주택',house:'단독주택',biz:'상가·사무실 등 비주택',land:'토지',tree:'입목',estate:'공장재단·광업재단'};
+/* 건축물이 아닌 유형: 고시 제5조(토지)·제7조(입목)·제8조(공장재단)·제9조(광업재단) — 총층수·입주가능일 등 건축물 항목 없음 */
+const NOBLD=t=>t==='land'||t==='tree'||t==='estate';
 const RES=t=>t==='apt'||t==='officetel'||t==='multi'||t==='house';
 
 function parse(text,forceType,S){
@@ -292,8 +296,8 @@ function check(text,S,forceType){
   // 층
   const RENT=P.deal==='전세'||P.deal==='월세'||P.deal==='단기임대'||P.deal==='임대';
   const unitRentOnWhole=P.whole&&RENT&&(T==='apt'||T==='officetel'||T==='multi');
-  if(P.whole&&T!=='land'&&!unitRentOnWhole){list.push({g:'매물',k:'층수(건물 전체)',ok:P.floor.total?true:false,v:P.floor.wholeRaw||(P.floor.total?'총 '+P.floor.total+'층':'')});}
-  else if(T!=='land'&&T!=='house'){
+  if(P.whole&&!NOBLD(T)&&!unitRentOnWhole){list.push({g:'매물',k:'층수(건물 전체)',ok:P.floor.total?true:false,v:P.floor.wholeRaw||(P.floor.total?'총 '+P.floor.total+'층':'')});}
+  else if(!NOBLD(T)&&T!=='house'){
     const c=P.floor.cur;
     if(!c){if(unitRentOnWhole){list.push({g:'매물',k:'해당 층',ok:false,v:''});add({id:'B1e',lv:'v',cat:'명시사항',t:'임대하는 호실의 층수가 없습니다 (건물 전체 항목으로 입력)',d:P.floor.wholeRaw?('지하층/총층 '+P.floor.wholeRaw):'',b:'명시사항 고시 제6조1호나목 (단독주택 외 주택은 지번·동·층수) — 건물 전체 매매가 아니면 해당 층 필수',fine:50,fix:'부동산뱅크에서 건물유형을 "건물 일부"로 바꾸고 해당층/총층을 쓰세요.'});}
       else miss('해당 층','B1e','해당 층수가 없습니다','명시사항 고시 제6조1호나·다목 (층수 포함)','"8층"처럼 층수를 쓰세요.');}
@@ -304,7 +308,14 @@ function check(text,S,forceType){
   }
   // 면적
   const A=P.areas;const has=a=>a&&a.val!=null;
-  if(T==='land'){
+  if(T==='estate'){list.push({g:'매물',k:'면적',ok:'na',v:'공장·광업재단은 명시 대상 아님'});}
+  else if(T==='tree'){
+    if(!P.area&&has(A.land))P.area=Object.assign({basis:'land'},A.land);
+    if(!P.area||P.area.val==null){miss('면적','B2','입목 면적이 없습니다','명시사항 고시 제7조2호 (입목등기부 면적, ㎡)','입목등기부에 적힌 면적을 ㎡로 쓰세요.');}
+    else if(!P.area.unit){list.push({g:'매물',k:'면적',ok:false,v:P.area.raw});add({id:'B2a',lv:'v',cat:'명시사항',t:'면적을 ㎡로 표시하지 않았습니다',d:P.area.raw,b:'명시사항 고시 제7조2호 (제곱미터)',fine:50,fix:'입목등기부 면적을 ㎡로 쓰세요.'});}
+    else ok('면적(입목등기부)',P.area.val+'㎡');
+  }
+  else if(T==='land'){
     if(!P.area&&has(A.land))P.area=Object.assign({basis:'land'},A.land);
     if(!P.area||P.area.val==null){miss('면적','B2','토지 면적이 없습니다','명시사항 고시 제5조2호 (토지대장 면적, ㎡)','토지대장 면적을 ㎡로 쓰세요.');}
     else if(!P.area.unit){list.push({g:'매물',k:'면적',ok:false,v:P.area.raw});add({id:'B2a',lv:'v',cat:'명시사항',t:'면적을 ㎡로 표시하지 않았습니다',d:P.area.raw,b:'명시사항 고시 제5조2호 (제곱미터)',fine:50,fix:'토지대장 면적을 ㎡로 쓰세요.'});}
@@ -343,15 +354,23 @@ function check(text,S,forceType){
   }
   // 종류
   const uv=P.f.use?P.f.use.v:'';
-  if(!uv&&T!=='land'){const g=/(공동주택|단독주택|다세대|연립|아파트|오피스텔|근린생활시설|업무시설|다가구)/.exec(t);if(g)ok('중개대상물 종류',g[0],true);else miss('중개대상물 종류','B4','중개대상물 종류(건축물 용도)가 없습니다',null,'건축물대장 용도대로 쓰세요. 예) 공동주택, 제2종 근린생활시설');}
+  if(!uv&&!NOBLD(T)){const g=/(공동주택|단독주택|다세대|연립|아파트|오피스텔|근린생활시설|업무시설|다가구)/.exec(t);if(g)ok('중개대상물 종류',g[0],true);else miss('중개대상물 종류','B4','중개대상물 종류(건축물 용도)가 없습니다',null,'건축물대장 용도대로 쓰세요. 예) 공동주택, 제2종 근린생활시설');}
   else if(uv)ok('중개대상물 종류',uv);
   const tNoFee=P.lines.filter(l=>!/관리비/.test(l)).join('\n');
   if(/미등기|보존\s*등기\s*전/.test(tNoFee)&&!/미등기\s*건물/.test(tNoFee))add({id:'B4a',lv:'v',cat:'명시사항',t:'미등기 건물이면 종류에 "미등기건물"로 표시해야 합니다',b:'명시사항 고시 제6조4호',fine:50,fix:'종류를 "미등기건물"로 쓰고 허가 용도를 병기하세요.'});
   // 거래형태
   if(!P.deal)miss('거래형태','B5','거래형태가 없습니다',null,'매매/전세/월세로 쓰세요.');
-  else if(P.deal==='임대')add({id:'B5a',lv:'v',cat:'명시사항',t:'임대차는 전세·월세로 구분해야 합니다',b:'명시사항 고시 제6조5호',fine:50,fix:'"전세" 또는 "월세"로 쓰세요.'});
+  else if(P.deal==='임대'&&!NOBLD(T))add({id:'B5a',lv:'v',cat:'명시사항',t:'임대차는 전세·월세로 구분해야 합니다',b:'명시사항 고시 제6조5호',fine:50,fix:'"전세" 또는 "월세"로 쓰세요.'});
   else ok('거래형태',P.deal);
-  if(T==='land'){
+  if(P.deal==='단기임대'&&P.rent==null&&!NOBLD(T))add({id:'B5b',lv:'w',cat:'명시사항',t:'단기임대 — 전세인지 월세인지와 차임이 보이지 않습니다',d:P.f.price?P.f.price.v:'',b:'명시사항 고시 제6조3호·5호 (임대차는 전세·월세로 구분, 보증금과 차임으로 가격 표시)',fine:50,fix:'월세 형태면 "보증금 500만원 / 월 120만원"처럼 보증금과 차임을 나눠 쓰고, 전세 형태면 "전세"로 쓰세요.'});
+  if(T==='tree'){
+    const tr=findLine(P,/수종|수량|수령|입목\s*내역/);
+    const okAll=tr&&/수종/.test(t)&&/수량/.test(t)&&/수령/.test(t);
+    list.push({g:'매물',k:'입목내역(수종·수량·수령)',ok:okAll?true:false,v:tr?tr.text.trim():''});
+    if(!okAll)add({id:'B4T',lv:'v',cat:'명시사항',t:'입목의 수종·수량·수령이 없습니다',d:tr?tr.text.trim():'',b:'명시사항 고시 제7조4호 (입목등기부의 수종·수량·수령)',fine:50,fix:'입목등기부대로 "수종 잣나무 · 수량 1,200주 · 수령 25년"처럼 쓰세요.'});
+  }
+  else if(T==='estate'){list.push({g:'매물',k:'명시사항',ok:'na',v:'소재지·가격·거래형태만 (고시 제8조·제9조)'});}
+  else if(T==='land'){
     const JM=/(?:^|[\s(:：,])(전|답|과수원|목장용지|임야|광천지|염전|대|공장용지|학교용지|주차장|주유소용지|창고용지|도로|철도용지|제방|하천|구거|유지|양어장|수도용지|공원|체육용지|유원지|종교용지|사적지|묘지|잡종지)(?=$|[\s),/])/;
     const jm=(uv&&JM.exec(' '+uv+' '))||JM.exec(t);
     if(jm)list.push({g:'매물',k:'중개대상물 종류(지목)',ok:true,v:jm[1]});else{list.push({g:'매물',k:'중개대상물 종류(지목)',ok:false,v:uv});add({id:'B4L',lv:'v',cat:'명시사항',t:'토지의 지목이 없습니다',d:uv,b:'명시사항 고시 제5조4호 (토지대장 지목으로 구분)',fine:50,fix:'토지대장의 지목을 그대로 쓰세요. 예) 대, 전, 답, 임야'});}
