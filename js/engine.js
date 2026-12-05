@@ -136,9 +136,9 @@ function parse(text,forceType,S){
   // 층
   P.floor={};
   if(f.wfloor){const v=f.wfloor.v.replace(/\s/g,'');const m=v.match(/^(-?\d*)\/(-?\d*)/);if(m){const a=m[1]===''?null:Math.abs(+m[1]),b=m[2]===''?null:Math.abs(+m[2]);if(/^지상/.test(f.wfloor.label)){P.floor.total=a;P.floor.under=b;}else{P.floor.under=a;P.floor.total=b;}}P.floor.wholeRaw=f.wfloor.v;}
-  if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
+  if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
   if(P.floor.cur&&/^-\d+$/.test(P.floor.cur))P.floor.cur='지하'+P.floor.cur.slice(1);
-  if(!P.floor.total&&!f.wfloor){const fm=t.match(/(지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
+  if(!P.floor.total&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
   if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*건물/);if(m)P.floor.total=+(m[1]||m[2]);}
   // 방/욕실
   P.rooms={};

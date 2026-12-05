@@ -18,6 +18,44 @@ async function bankFetch(no){
   if(html.length<3000&&/요청이\s*과도|자동\s*차단/.test(html))throw new Error('BLOCKED');
   return {url,html};
 }
+/* 당근부동산: 공개 매물 화면 읽기 + 우리 중개소 매물 목록(프로필 화면을 잠깐 열어 읽음) */
+const DG='https://realty.daangn.com/';
+async function dgArticle(id){
+  if(!/^\d{4,10}$/.test(String(id)))throw new Error('BADNO');
+  let r;try{r=await fetch(DG+'articles/'+id,{credentials:'omit',cache:'no-store'});}catch(e){throw new Error('NET');}
+  if(r.status===404||r.status===410)throw new Error('NOTFOUND');if(!r.ok)throw new Error('NET');
+  return {url:DG+'articles/'+id,html:await r.text()};
+}
+let dgBusy=null;
+function dgCollect(biz){
+  if(dgBusy)return dgBusy;
+  dgBusy=(async()=>{
+    let win=null;
+    try{
+      win=await chrome.windows.create({url:DG+'biz-profiles/'+biz,type:'popup',width:520,height:820,focused:true});
+      const tabId=win.tabs&&win.tabs[0]&&win.tabs[0].id;if(tabId==null)throw new Error('NOTAB');
+      const t0=Date.now();let res=null;
+      while(Date.now()-t0<130000){
+        await new Promise(r=>setTimeout(r,1500));
+        let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}
+        if(tab.status!=='complete')continue;
+        try{res=await chrome.tabs.sendMessage(tabId,{dgCollect:true});}catch(e){res=null;}
+        if(res)break;
+      }
+      if(!res)throw new Error('TIMEOUT');if(!res.ok)throw new Error(res.error||'ERR');
+      return res.items||[];
+    }finally{if(win&&win.id!=null){try{await chrome.windows.remove(win.id);}catch(e){}}dgBusy=null;}
+  })();
+  return dgBusy;
+}
+async function dgIndex(force){
+  const co=await loadCompany();const biz=String(co.daangn||'').replace(/\D/g,'');
+  if(!biz)throw new Error('NODG');
+  const c=await getLocal('dg_index');
+  if(!force&&c&&c.biz===biz&&Date.now()-c.at<6*3600*1000)return c;
+  const items=(await dgCollect(biz)).map(x=>({id:String(x.id).replace(/\D/g,''),t:String(x.t||'').slice(0,300)})).filter(x=>x.id);
+  const v={biz,at:Date.now(),items};await setLocal({dg_index:v});return v;
+}
 const getLocal=k=>new Promise(res=>chrome.storage.local.get([k],r=>res(r&&r[k])));
 const setLocal=o=>new Promise(res=>chrome.storage.local.set(o,res));
 const delLocal=k=>new Promise(res=>chrome.storage.local.remove(k,res));
@@ -33,6 +71,8 @@ async function handle(type,p){
     case 'deleteHistory':await deleteHistory(String(p.no));await delLocal('stash_'+p.no);return true;
     case 'clearHistory':await clearHistory();return true;
     case 'openOptions':chrome.runtime.openOptionsPage();return true;
+    case 'dgArticle':return await dgArticle(String(p.id||''));
+    case 'dgIndex':return await dgIndex(!!p.force);
     case 'getLockState':return {locked:!!(await loadLock()),empty:companyEmpty(await loadCompany())};
     case 'getBatch':return (await getLocal('batch'))||null;
     case 'saveBatch':{const b=await getLocal('batch');if(!b)return false;const res=(p.results&&typeof p.results==='object')?p.results:{};b.results=res;await setLocal({batch:b});return true;}

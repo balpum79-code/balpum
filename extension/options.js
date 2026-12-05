@@ -1,9 +1,9 @@
 {
 const $=s=>document.querySelector(s);
-const CF={coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants'};
+const CF={coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn'};
 let CO={},LOCK=null,UNLOCKED=false;
 const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);};
-const read=()=>{const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();return o;};
+const read=()=>{const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';return o;};
 const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
 const canEdit=()=>!LOCK||UNLOCKED;
 function applyLock(){

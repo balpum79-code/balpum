@@ -1,6 +1,6 @@
 /* 회사 기준값은 이 파일에 넣지 않습니다(설치 파일이 인터넷에 공개되므로).
    대표가 설정에서 입력하고 "설정 코드"로 직원 PC에 나눠 줍니다. */
-const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:''};
+const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:'',daangn:''};
 function loadCompany(){return new Promise(res=>{try{chrome.storage.sync.get(['company'],r=>{res(Object.assign({},DEFAULT_COMPANY,(r&&r.company)||{}));});}catch(e){res(Object.assign({},DEFAULT_COMPANY));}});}
 function loadMe(){return new Promise(res=>{try{chrome.storage.local.get(['me'],r=>res((r&&r.me)||''));}catch(e){res('');}});}
 function loadHistory(){return new Promise(res=>{try{chrome.storage.local.get(['history'],r=>res((r&&r.history)||[]));}catch(e){res([]);}});}
