@@ -80,9 +80,9 @@ function daangnExtract(html){
 /* 프로필 목록 카드 글 → 비교용 값 */
 function dgCard(it){const t=dgNorm(String(it.t||'').replace(/\n/g,' ¦ '));const parts=t.split('¦').map(s=>s.trim()).filter(s=>s&&s!=='·');
   const dealPart=parts.find(p=>/^(매매|전세|월세|단기)/.test(p))||'';const D=dgDeal(dealPart)||{};
-  const am=t.match(/(전용|공급|계약)\s*[\d.]+\s*평\s*\(([\d.]+)\s*㎡\)/);const fm=t.match(/(반지하|지하\s*\d*|옥탑|저층|중층|고층|\d+)\s*층/);
+  const am=t.match(/(전용|공급|계약|연|대지)\s*[\d.]+\s*평\s*\(([\d.]+)\s*㎡\)/);const fm=t.match(/(반지하|옥탑|저층|중층|고층|지하\s*\d+\s*층|\d+\s*층)/);
   const di=parts.indexOf(dealPart);const where=di>=0&&parts[di+1]&&!/평|층/.test(parts[di+1])?parts[di+1]:'';
-  return {id:String(it.id),kind:parts[0]||'',D,areaKind:am?am[1]:'',area:am?parseFloat(am[2]):null,floor:fm?fm[1].replace(/\s/g,''):'',where,raw:t};}
+  return {id:String(it.id),kind:parts[0]||'',D,areaKind:am?am[1]:'',area:am?parseFloat(am[2]):null,floor:fm?fm[1].replace(/\s/g,'').replace(/^(\d+)층$/,'$1'):'',where,raw:t};}
 
 /* 부동산뱅크 추출값 → 비교 기준 */
 function dgBankKey(x){const f=x.fields||{};const g=k=>f[k]||'';
@@ -104,8 +104,9 @@ function dgCandidates(k,items,samePrice){
   for(const it of items){const c=dgCard(it);if(!c.D.deal||c.D.deal!==k.deal)continue;
     if(samePrice&&!dgPriceEq(k,c.D))continue;
     let s=samePrice?3:0;
-    const base=c.areaKind==='공급'||c.areaKind==='계약'?k.supply:(k.excl!=null?k.excl:k.gross);
-    if(c.area!=null&&base!=null){const dA=Math.abs(c.area-base);if(dA<=1.01)s+=2;else if(dA<=3)s+=0.5;else s-=3;}
+    /* 당근 카드는 평은 공급, ㎡는 전용인 경우가 있어 뱅크의 전용·공급·연면적 중 가장 가까운 값과 비교 */
+    const bases=[k.excl,k.supply,k.gross].filter(v=>v!=null);
+    if(c.area!=null&&bases.length){const dA=Math.min(...bases.map(b=>Math.abs(c.area-b)));if(dA<=1.01)s+=2;else if(dA<=3)s+=0.5;else s-=3;}
     const fe=dgFloorEq(k.floor,c.floor);if(fe===true)s+=1;else if(fe===false)s-=1;
     if(k.dong&&c.where&&c.where.includes(k.dong))s+=1;
     if(!samePrice&&s<2.5)continue;
