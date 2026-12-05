@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.1.1';
+const APP_VERSION='2.1.2';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null};
@@ -38,6 +38,12 @@ async function getBatch(){if(!EXT.ready)throw new Error('NOEXT');return await ex
 async function saveBatch(results){if(!EXT.ready)return;try{await ext('saveBatch',{results});}catch(e){}}
 async function clearBatch(){if(!EXT.ready)return;try{await ext('clearBatch');}catch(e){}}
 async function startBatchList(pin,items){if(!EXT.ready)throw new Error('NOEXT');return await ext('startBatchList',{pin,items});}
+/* 부동산뱅크 중개회원 관리자의 매물 수정 화면 (관리자 목록의 "수정" 버튼과 같은 주소) */
+const AGENCY_BASE='https://agency.neonet.co.kr/novo-agency/view/offerings/';
+function gbnFrom(url){return (String(url||'').match(/[?&]offerings_gbn=([A-Z]{2})(?![A-Za-z])/)||[])[1]||'';}
+function agencyEditUrl(no,gbn){no=String(no||'').replace(/\D/g,'');if(!no||!/^[A-Z]{2}$/.test(gbn||''))return AGENCY_BASE+'NaverOfferingsList.neo';return AGENCY_BASE+'OfferingsRegister.neo?offerings_cd='+no+'&offerings_gbn='+gbn+'&page=1&call_gbn=naver_list&write_gbn=MOD';}
+function openEditWin(u,name){try{const w=window.open('about:blank',name||'bp_edit','width=1280,height=920,left=40,top=30,scrollbars=yes,resizable=yes');if(!w)return false;w.opener=null;w.location.href=u;w.focus();return true;}catch(e){return false;}}
+function armEditLink(a){if(a.dataset.armed)return;a.dataset.armed='1';a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;if(openEditWin(a.href,a.dataset.win))e.preventDefault();});}
 function openOptions(){if(EXT.ready)ext('openOptions').catch(()=>{});}
 /* 두 번 눌러야 실행되는 버튼 */
 function armButton(btn,label,armedLabel,fn){let t=null;btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(btn.dataset.armed){clearTimeout(t);delete btn.dataset.armed;btn.textContent=label;fn();return;}btn.dataset.armed='1';btn.textContent=armedLabel;t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=label;},3000);});}
