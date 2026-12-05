@@ -1,0 +1,133 @@
+/* 대표용 사무소 매물 일괄 점검 — 확장 프로그램이 부동산뱅크를 천천히 읽고, 이 화면이 검수합니다. */
+{
+const $=s=>document.querySelector(s);
+const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GAP=9000,JIT=3000,BLOCK_WAIT=11*60*1000;
+let CO=null,B=null,RES={},RUN=false,STOP=false,FILTER='all',CURNO=null;
+
+/* 백그라운드 탭에서도 느려지지 않는 대기 (Worker 타이머) */
+let W=null;try{W=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data),e.data.ms)'],{type:'text/javascript'})));}catch(e){W=null;}
+let _wid=0;const _wp={};if(W)W.onmessage=e=>{const f=_wp[e.data.id];if(f){delete _wp[e.data.id];f();}};
+const sleep=ms=>new Promise(r=>{if(W){const id=++_wid;_wp[id]=r;W.postMessage({id,ms});}else setTimeout(r,ms);});
+async function wait(ms,label){const end=Date.now()+ms;while(!STOP&&Date.now()<end){if(label)status(label(Math.ceil((end-Date.now())/1000)));await sleep(Math.min(1000,end-Date.now()));}}
+
+function status(t,err){const s=$('#status');s.textContent=t||'';s.style.color=err?'var(--red)':'';}
+const ERRN={BLOCKED:'부동산뱅크 일시 차단',NOTFOUND:'노출 안 됨(종료·비공개·번호 오류)',PARSE:'화면을 읽지 못함',NET:'연결 실패',TIMEOUT:'응답 없음',BADNO:'번호 오류'};
+const fmtDur=s=>s>=3600?Math.floor(s/3600)+'시간 '+Math.round(s%3600/60)+'분':s>=60?Math.round(s/60)+'분':s+'초';
+const pad=n=>String(n).padStart(2,'0');
+const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+
+function cls(r){if(!r)return 'wait';if(r.st==='err')return 'err';return r.v?'v':r.w?'w':'ok';}
+function counts(){const c={all:B.items.length,v:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
+function draw(){
+  const c=counts();
+  $('#cAll').textContent=c.all;$('#cV').textContent=c.v;$('#cW').textContent=c.w;$('#cOk').textContent=c.ok;$('#cErr').textContent=c.err;
+  $('#barI').style.width=(c.all?Math.round(c.done/c.all*100):0)+'%';
+  const left=c.all-c.done;$('#eta').textContent=c.done+' / '+c.all+'건 점검'+(left?' · 남은 시간 약 '+fmtDur(Math.round(left*(GAP+JIT/2+1500)/1000)):'')+(B.at?' · 목록 '+stamp(new Date(B.at)):'');
+  $('#retryBtn').hidden=RUN||!c.err;
+  $('#goBtn').textContent=c.done&&left?'이어서 점검':c.done&&!left?'처음부터 다시':'점검 시작';
+  const rows=B.items.map((it,i)=>({it,i,r:RES[it.no]})).filter(x=>FILTER==='all'||cls(x.r)===FILTER);
+  $('#rows').innerHTML=rows.map(({it,i,r})=>{
+    const k=cls(r);
+    const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':k==='v'?'<span class="chip v">위반 '+r.v+'</span>'+(r.w?' <span class="chip w">확인 '+r.w+'</span>':''):k==='w'?'<span class="chip w">확인 '+r.w+'</span>':'<span class="chip r">통과</span>';
+    const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':r&&r.top&&r.top.length?'<ul class="iss">'+r.top.map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(r.more?'<li class="sm mut">외 '+r.more+'건</li>':'')+'</ul>':'';
+    const title=(r&&r.title)||it.name||'';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a></td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(it.addr)+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
+  }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
+}
+document.querySelectorAll('.tally button').forEach(b=>b.addEventListener('click',()=>{FILTER=b.dataset.f;document.querySelectorAll('.tally button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
+
+async function checkOne(it){
+  const g=await bankFetch(it.no);
+  const x=bankExtract(g.html);if(!x.ok)throw new Error('PARSE');
+  const r=check(x.text,CO,x.type);
+  const rank={v:0,w:1,r:2};
+  const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now()};
+}
+async function runAll(onlyErr){
+  if(RUN)return;RUN=true;STOP=false;
+  $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
+  if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await saveBatch(RES);}
+  const todo=B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
+  let first=true,blocked=0;
+  for(let i=0;i<todo.length&&!STOP;i++){
+    const it=todo[i];
+    if(!first)await wait(GAP+Math.round(Math.random()*JIT),s=>'다음 매물까지 '+s+'초 · '+(i)+'/'+todo.length);
+    if(STOP)break;first=false;
+    CURNO=it.no;draw();status('매물 '+it.no+' 읽는 중… ('+(i+1)+'/'+todo.length+')');
+    try{RES[it.no]=await checkOne(it);blocked=0;}
+    catch(e){
+      const m=(e&&e.message)||'NET';
+      if(m==='BLOCKED'){
+        blocked++;
+        if(blocked>=3){RES[it.no]={st:'err',err:'BLOCKED',at:Date.now()};status('부동산뱅크 차단이 계속됩니다. 오늘은 멈추고 나중에 "이어서 점검"을 누르세요.',true);STOP=true;break;}
+        await wait(BLOCK_WAIT,s=>'부동산뱅크가 잠시 차단했습니다. '+fmtDur(s)+' 뒤 저절로 이어서 합니다. (이 사이 한 건 검수도 쉬어 주세요)');
+        i--;continue;
+      }
+      if(m==='NOEXT'||m==='TIMEOUT'){status('확장 프로그램이 응답하지 않습니다. chrome://extensions에서 검수기를 새로고침한 뒤 "이어서 점검"을 누르세요.',true);STOP=true;break;}
+      RES[it.no]={st:'err',err:m,at:Date.now()};
+    }
+    CURNO=null;await saveBatch(RES);draw();
+  }
+  CURNO=null;RUN=false;
+  $('#goBtn').disabled=false;$('#stopBtn').disabled=true;$('#clrBtn').disabled=false;
+  const c=counts();
+  if(c.done===c.all)status('점검 끝 · '+stamp(new Date())+' — 위반 있음 '+c.v+'건, 확인 필요 '+c.w+'건, 통과 '+c.ok+'건'+(c.err?', 못 읽음 '+c.err+'건':''));
+  else if(!$('#status').style.color)status('멈췄습니다. '+c.done+'/'+c.all+'건 점검했습니다. "이어서 점검"을 누르면 남은 매물부터 합니다.');
+  draw();
+}
+$('#goBtn').addEventListener('click',()=>runAll(false));
+$('#retryBtn').addEventListener('click',()=>runAll(true));
+$('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=true;status('멈추는 중…');});
+
+function table(){
+  const head=['순번','매물번호','거래','종류','매물','소재지','결과','위반','확인','권고','주요 지적','링크'];
+  const out=[head];
+  B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);
+    out.push([i+1,it.no,it.deal||'',it.kind||'',(r&&r.title)||it.name||'',it.addr||'',{v:'위반',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'}[k],r&&r.st==='ok'?r.v:'',r&&r.st==='ok'?r.w:'',r&&r.st==='ok'?r.r:'',
+      r?(r.st==='err'?(ERRN[r.err]||r.err):(r.top||[]).map(o=>o.id+' '+o.t).join(' / ')+(r.more?' 외 '+r.more+'건':'')):'',location.origin+location.pathname.replace(/batch\.html$/,'')+'?no='+it.no]);});
+  return out;
+}
+$('#copyBtn').addEventListener('click',async()=>{
+  const c=counts();const lines=['[사무소 매물 일괄 점검] '+stamp(new Date())+' · 기준 '+RULES_DATE,'전체 '+c.all+' · 위반 있음 '+c.v+' · 확인 필요 '+c.w+' · 통과 '+c.ok+(c.err?' · 못 읽음 '+c.err:''),''];
+  for(const it of B.items){const r=RES[it.no];const k=cls(r);if(k!=='v'&&k!=='w')continue;lines.push(it.no+' '+((r&&r.title)||it.name||'')+' — '+(k==='v'?'위반 '+r.v:'확인 '+r.w));for(const o of r.top||[])lines.push('  · '+o.t);}
+  try{await navigator.clipboard.writeText(lines.join('\n'));$('#ctlMsg').textContent='위반·확인 매물 목록을 복사했습니다.';}catch(e){$('#ctlMsg').textContent='복사하지 못했습니다.';}
+  setTimeout(()=>$('#ctlMsg').textContent='',3000);
+});
+$('#csvBtn').addEventListener('click',()=>{
+  const esc=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  const csv='﻿'+table().map(r=>r.map(esc).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const d=new Date();a.download='매물광고_일괄점검_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.csv';document.body.appendChild(a);a.click();a.remove();
+});
+armButton($('#clrBtn'),'점검 목록 지우기','한 번 더 누르면 지웁니다',async()=>{if(RUN)return;await clearBatch();B=null;RES={};$('#run').hidden=true;$('#start').hidden=false;});
+
+$('#listGo').addEventListener('click',async()=>{
+  const nos=[...new Set(($('#nos').value.match(/\d{6,12}/g)||[]))];
+  if(!nos.length){$('#listMsg').textContent='매물번호를 넣어 주세요.';return;}
+  try{await startBatchList($('#pin').value.trim(),nos.map(no=>({no})));$('#pin').value='';await load();}
+  catch(e){const m=e&&e.message;$('#listMsg').textContent=m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':m==='UNKNOWN'?'확장 프로그램을 2.1 이상으로 다시 설치하세요.':'시작하지 못했습니다.';}
+});
+
+async function load(){
+  B=await getBatch();
+  if(!B||!Array.isArray(B.items)||!B.items.length){B=null;$('#start').hidden=false;$('#run').hidden=true;return;}
+  RES=(B.results&&typeof B.results==='object')?B.results:{};
+  $('#start').hidden=true;$('#run').hidden=false;
+  const c=counts();
+  status(c.done?(c.done===c.all?'지난 점검 결과입니다. 다시 점검하려면 "처음부터 다시"를 누르세요.':c.done+'/'+c.all+'건까지 점검했습니다. "이어서 점검"을 누르세요.'):'서비스중인 매물 '+c.all+'건을 점검합니다. "점검 시작"을 누르세요.');
+  draw();
+}
+window.addEventListener('beforeunload',e=>{if(RUN){e.preventDefault();e.returnValue='';}});
+
+(async()=>{
+  const hasExt=await waitExt(1500);
+  $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
+  if(!hasExt||verLt(EXT.version,NEED_EXT)){$('#noext').hidden=false;return;}
+  const cfg=await loadConfig();CO=cfg.company;
+  if(!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
+  try{await load();}catch(e){$('#noext').hidden=false;}
+})();
+}
