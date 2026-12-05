@@ -486,10 +486,24 @@ function check(text,S,forceType){
     const a=P.areas[key];if(!a||a.val==null)continue;
     for(const x of findAllLines(P,re,fl)){const v=+x.m[1].replace(/,/g,'');if(Math.abs(v-a.val)>0.06){add({id:'D2',lv:'v',cat:'불일치',t:'광고 안의 '+lab+'이 서로 다릅니다',d:lab+'란 '+a.val+'㎡ / 본문 '+v+'㎡',mark:x.m[1],b:'부당광고 고시 제6조①2호 (공부상 면적과 다른 면적) — 300만원',fine:300,fix:'건축물대장·토지대장 면적으로 맞추세요.'});break;}}
   }
-  // 방/욕실
+  // 방/욕실 — 층별·방별로 나눠 쓴 경우(1층 방2 + 2층 방1)는 합계로 비교
   if(P.rooms.r!=null||P.rooms.b!=null){
-    const rr=findAllLines(P,/방\s*(\d+)\s*(?:개)?(?:\s*[,/·]?\s*(?:욕실|화장실|화)\s*(\d+))?/,fl).filter(x=>!/방향|방법/.test(x.text));
-    for(const x of rr){const a=+x.m[1],b=x.m[2]!=null?+x.m[2]:null;if((P.rooms.r!=null&&a!==P.rooms.r)||(b!=null&&P.rooms.b!=null&&b!==P.rooms.b)){add({id:'D3',lv:'v',cat:'불일치',t:'방·욕실 수가 서로 다릅니다',d:'구조란 '+P.rooms.r+'/'+P.rooms.b+' / 본문 "'+x.hit+'"',mark:x.hit,b:'명시사항 고시 제6조8호 · 부당광고 고시 제6조①',fine:50,fix:'건축물 현황도 기준으로 하나로 맞추세요.'});break;}}
+    const NB=/방향|방법|방범|방음|방충|방문|방송/;
+    const SPLIT=/(?:^|[^\d])[1-4]\s*층\s*(?:엔|에|은|는|:|-|으로)|복층|위층|아래층|윗층|상층|하층|다락|[12]\s*F\b|큰\s*방|작은\s*방|안\s*방|알파\s*룸|드레스\s*룸/;
+    const QUAL=/(?:큰|작은|안|드레스|알파|서재|아이|옷)\s*방\s*$/;
+    const ms=(re,hit)=>{const out=[];for(let i=0;i<P.lines.length;i++){if(fl.has(i))continue;const t=P.lines[i];if(/관리비/.test(t))continue;re.lastIndex=0;let m;while((m=re.exec(t))){const pre=t.slice(Math.max(0,m.index-6),m.index+m[0].length);if(hit(m,pre,t))out.push({v:+m[1],line:i,text:t,hit:m[0].trim(),split:SPLIT.test(t)||QUAL.test(t.slice(0,m.index+1))});}}return out;};
+    const rm=ms(/방\s*(\d{1,2})(?!\d)\s*(?:개)?(?!\s*(?:층|호|동|평|㎡|m))/g,(m,pre)=>!NB.test(pre));
+    const bm=ms(/(?:욕실|화장실|(?<![가-힣A-Za-z])화)\s*(\d{1,2})(?!\d)\s*(?:개)?(?!\s*(?:층|호|동|평|㎡|m))/g,()=>true);
+    const judge=(xs,tot)=>{if(tot==null||!xs.length)return null;const rest=xs.filter(x=>x.v!==tot);if(!rest.length)return null;
+      const sum=rest.reduce((a,x)=>a+x.v,0);if(sum===tot&&rest.length>1)return null;
+      return {x:rest[0],lv:rest.every(x=>x.split)?'w':'v',sum,split:rest.length>1};};
+    const jr=judge(rm,P.rooms.r),jb=P.rooms.bShared?null:judge(bm,P.rooms.b);
+    const j=jr||jb;
+    if(j){const isR=j===jr;const tot=isR?P.rooms.r:P.rooms.b;
+      add({id:'D3',lv:j.lv,cat:'불일치',t:(isR?'방':'욕실')+' 수가 서로 다릅니다'+(j.lv==='w'?' (층별·방별 설명 합계 확인)':''),
+        d:'구조란 '+(P.rooms.r!=null?'방 '+P.rooms.r:'')+(P.rooms.b!=null?' / 욕실 '+P.rooms.b:'')+' · 본문 "'+j.x.hit+'"'+(j.split?' (본문 합계 '+j.sum+')':''),mark:j.x.hit,
+        b:'명시사항 고시 제6조8호 · 부당광고 고시 제6조①',fine:j.lv==='v'?50:0,
+        fix:j.lv==='w'?'층별·방별로 나눠 썼다면 합계가 구조란('+tot+'개)과 맞는지 확인하세요.':'건축물 현황도 기준으로 하나로 맞추세요.'});}
   }
   // 방향
   if(P.dir){const dl=findAllLines(P,/(?:정)?(?:북동|북서|남동|남서|동|서|남|북)\s*향/,fl);for(const x of dl){const d=findDir(x.text);if(d&&angDiff(d.ang,P.dir.ang)>=90){add({id:'D4',lv:'v',cat:'불일치',t:'방향이 90도 이상 다릅니다',d:'방향란 '+P.dir.name+' / 본문 '+d.name,mark:d.raw,b:'부당광고 고시 제6조②3호 (현저한 과장) — 300만원',fine:300,fix:'같은 기준(주실)으로 확인해 하나로 쓰세요.'});break;}}}
