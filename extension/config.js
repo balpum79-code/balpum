@@ -17,3 +17,7 @@ async function pinHash(pin,salt){const d=new TextEncoder().encode(salt+'|'+Strin
 async function makeLock(pin){const salt=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');return {salt,hash:await pinHash(pin,salt)};}
 async function checkPin(pin){const l=await loadLock();if(!l)return false;return (await pinHash(pin,l.salt))===l.hash;}
 function companyEmpty(c){return !c||!(c.name||'').trim();}
+
+/* 대표 PC 표시 — 이 PC에만 저장(설정 코드로 퍼지지 않음). 켜진 PC에서만 일괄 점검 상자·메뉴가 보임 */
+function loadBoss(){return new Promise(res=>{try{chrome.storage.local.get(['boss'],r=>res(!!(r&&r.boss)));}catch(e){res(false);}});}
+function saveBoss(v){return new Promise(res=>chrome.storage.local.set({boss:!!v},res));}

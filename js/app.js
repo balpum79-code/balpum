@@ -161,7 +161,7 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   const cfg=await loadConfig();CO=cfg.company;ME=cfg.me||'';
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
-  if(hasExt&&verLt(EXT.version,NEED_EXT_DG))$('#oldext').hidden=false;
+  if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   drawHist();
   const q=new URLSearchParams(location.search).get('no');

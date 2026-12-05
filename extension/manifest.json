@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "발품 매물광고 검수기",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "부동산뱅크·당근부동산 매물 광고를 검수합니다. 검수 기준(법령·고시·가이드·사례)은 웹에서 자동으로 최신화됩니다.",
   "action": {
     "default_popup": "popup.html",

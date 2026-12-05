@@ -1,6 +1,8 @@
 /* 부동산뱅크 중개회원 관리자 > 매물관리 화면 — "광고 일괄 점검(대표)" 버튼 */
-(function(){
+(async function(){
   if(document.getElementById('balpum-batch'))return;
+  const st=await new Promise(r=>{try{chrome.storage.local.get(['boss','lock'],x=>r(x||{}));}catch(e){r({});}});
+  if(!st.boss||!st.lock)return; /* 대표 PC가 아니면 상자를 띄우지 않음 */
   const findTable=doc=>[...doc.querySelectorAll('table')].find(t=>/매물번호/.test(t.textContent)&&/진행상황/.test(t.textContent));
   function parseRows(doc){
     const tbl=findTable(doc);if(!tbl)return [];
