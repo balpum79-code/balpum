@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>검수기 설정</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;max-width:900px;margin-top:16px}
+.form label{display:block;font-weight:700;margin-bottom:4px}
+.form input,.form textarea{width:100%}
+.full{grid-column:1/-1}
+h2{font-size:22px;margin-top:30px}
+@media(max-width:700px){.form{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <h1 style="font-size:32px">검수기 설정</h1>
+
+  <h2>내 정보</h2>
+  <div class="form"><div><label for="me">검수자 이름</label><input id="me" placeholder="예: 홍길동"><p class="sm mut">검수 결과와 복사 내용에 함께 남습니다. 이 PC에만 저장됩니다.</p></div></div>
+
+  <p id="emptyWarn" hidden style="margin-top:18px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값이 비어 있습니다.</b> 대표에게 받은 설정 코드를 아래 "설정 가져오기"에 붙여넣으세요.</p>
+
+  <h2>대표 비밀번호</h2>
+  <div id="lockBox" class="form"></div>
+  <p class="sm mut">비밀번호를 정하면 회사 기준값 변경, 설정 코드 만들기, 사무소 매물 일괄 점검은 대표만 할 수 있습니다. 비밀번호는 저장되지 않고 확인용 값만 저장됩니다. 잊어버리면 확장 프로그램을 삭제 후 다시 설치하고 설정 코드를 다시 넣어야 합니다.</p>
+
+  <h2>회사 기준값</h2>
+  <p class="mut">검수기가 광고를 이 값과 대조합니다. 직원은 대표에게 받은 설정 코드를 아래 "설정 가져오기"에 붙여넣으세요.</p>
+  <form class="form" id="coForm">
+    <div><label for="coName">중개사무소 명칭 (등록증)</label><input id="coName"></div>
+    <div><label for="coCeo">대표자 성명</label><input id="coCeo"></div>
+    <div><label for="coReg">등록번호</label><input id="coReg"></div>
+    <div><label for="coPh">신고된 전화번호 <span class="sm mut">(쉼표로 여러 개)</span></label><input id="coPh"></div>
+    <div class="full"><label for="coAddr">사무소 소재지 확인 단어 <span class="sm mut">(광고에 이 중 하나는 있어야 함, 쉼표로 구분)</span></label><input id="coAddr"></div>
+    <div><label for="coAg">소속공인중개사 명단 <span class="sm mut">(한 줄에 "이름 번호")</span></label><textarea id="coAg" rows="6"></textarea></div>
+    <div><label for="coAs">중개보조원 명단 <span class="sm mut">(광고에 나오면 위반)</span></label><textarea id="coAs" rows="6"></textarea></div>
+    <div class="full row"><button class="pri" type="submit" id="coSave">저장</button><span id="msg" class="sm"></span></div>
+  </form>
+
+  <h2>직원에게 설정 나눠주기</h2>
+  <p class="mut">대표가 위 값을 맞춘 뒤 "설정 코드 만들기"를 눌러 코드를 복사해 직원에게 보내면, 직원은 "설정 가져오기"에 붙여넣기만 하면 됩니다. 대표 비밀번호가 있으면 코드에 잠금도 함께 들어가 직원 PC도 같은 비밀번호로 잠깁니다.</p>
+  <div class="form">
+    <div class="full row"><button type="button" id="exp">설정 코드 만들기</button><span id="expMsg" class="sm"></span></div>
+    <div class="full"><label for="code">설정 코드</label><textarea id="code" rows="4" placeholder="받은 설정 코드를 여기에 붙여넣으세요"></textarea></div>
+    <div class="full row"><button type="button" id="imp">설정 가져오기</button><span id="impMsg" class="sm"></span></div>
+  </div>
+
+  <h2>검수 기록</h2>
+  <p class="mut">이 PC에서 검수한 매물 기록 <b id="hN">0</b>건. 하나씩 지우려면 검수 화면의 "검수 기록"이나 아이콘 팝업의 × 를 쓰세요. <a href="https://balpum79-code.github.io/balpum/" target="_blank">검수 화면</a> · <a href="https://balpum79-code.github.io/balpum/kb.html" target="_blank">근거 자료집</a></p>
+  <div class="row"><button type="button" class="x" id="hClear">기록 전체 삭제</button><span id="hMsg" class="sm"></span></div>
+</div></main>
+<script src="config.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

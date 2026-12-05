@@ -6,6 +6,8 @@
 - 근거 자료집: https://balpum79-code.github.io/balpum/kb.html
 - 설치 안내: https://balpum79-code.github.io/balpum/install.html
 
+이어서 개발할 때는 [DEVNOTES.md](DEVNOTES.md)를 먼저 읽으세요.
+
 ## 구성
 
 | 경로 | 내용 |
@@ -15,6 +17,8 @@
 | `js/kb.js` | 근거 자료집 (법령·고시·문답·해석·판례·사례) |
 | `js/extract.js` | 부동산뱅크 상세화면 읽기 |
 | `js/bridge.js` | 확장 프로그램 연결 |
-| `download/balpum-checker.zip` | 크롬 확장 프로그램 (부동산뱅크 읽기 전용, 거의 바뀌지 않음) |
+| `batch.html`, `js/batch.js` | 대표용 사무소 매물 일괄 점검 |
+| `extension/` | 크롬 확장 프로그램 소스 (부동산뱅크 읽기·설정·대표 잠금) |
+| `download/balpum-checker.zip` | `extension/`을 압축한 배포본 |
 
 회사 정보(등록번호·직원 연락처)는 이 저장소에 두지 않고 각 PC의 확장 프로그램 설정에만 저장합니다.

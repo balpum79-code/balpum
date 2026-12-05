@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "발품 매물광고 검수기",
+  "version": "2.1.0",
+  "description": "부동산뱅크 매물번호로 광고를 검수합니다. 검수 기준(법령·고시·가이드·사례)은 웹에서 자동으로 최신화됩니다.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "매물광고 검수",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_page": "options.html",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.neonet.co.kr/*"
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.neonet.co.kr/novo-rebank/view/offerings/OfferingsDetail.neo*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://agency.neonet.co.kr/novo-agency/view/offerings/NaverOfferingsList.neo*"
+      ],
+      "js": [
+        "agency.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://balpum79-code.github.io/balpum/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

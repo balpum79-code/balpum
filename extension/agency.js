@@ -1,0 +1,60 @@
+/* 부동산뱅크 중개회원 관리자 > 매물관리 화면 — "광고 일괄 점검(대표)" 버튼 */
+(function(){
+  if(document.getElementById('balpum-batch'))return;
+  const findTable=doc=>[...doc.querySelectorAll('table')].find(t=>/매물번호/.test(t.textContent)&&/진행상황/.test(t.textContent));
+  function parseRows(doc){
+    const tbl=findTable(doc);if(!tbl)return [];
+    const head=[...tbl.querySelectorAll('thead th, tr:first-child th')].map(th=>th.textContent.replace(/\s+/g,''));
+    const idx=k=>head.findIndex(h=>h.startsWith(k));
+    const iNo=idx('매물번호'),iDeal=idx('거래'),iKind=idx('물건종류'),iAddr=idx('소재지'),iName=idx('매물명'),iSt=idx('진행상황');
+    const out=[];
+    for(const tr of tbl.querySelectorAll('tbody tr')){
+      const tds=[...tr.children];if(tds.length<5)continue;
+      const cell=i=>i>=0&&tds[i]?tds[i].textContent.replace(/\s+/g,' ').trim():'';
+      const m=(cell(iNo)||tr.textContent).match(/\b(1\d{8})\b/);if(!m)continue;
+      const st=cell(iSt);
+      out.push({no:m[1],deal:cell(iDeal),kind:cell(iKind),addr:cell(iAddr),name:cell(iName),status:st,live:/서비스중/.test(st)});
+    }
+    return out;
+  }
+  function pageBase(){
+    const a=[...document.querySelectorAll('a[href*="NaverOfferingsList.neo"]')].map(x=>x.href).find(h=>/[?&]page=\d+/.test(h));
+    return a||null;
+  }
+  async function fetchDoc(url){
+    const r=await fetch(url,{credentials:'include'});const buf=await r.arrayBuffer();
+    let cs=(r.headers.get('content-type')||'').match(/charset=([\w-]+)/i);cs=cs?cs[1]:(document.characterSet||'utf-8');
+    let html;try{html=new TextDecoder(cs).decode(buf);}catch(e){html=new TextDecoder('utf-8').decode(buf);}
+    return new DOMParser().parseFromString(html,'text/html');
+  }
+  const box=document.createElement('div');box.id='balpum-batch';
+  box.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483647;width:300px;padding:14px;border-radius:14px;border:3px solid #0b0c0c;background:#b8f5d0;color:#0b0c0c;font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)';
+  box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">광고 일괄 점검 (대표)</b><button type="button" data-x style="border:0;background:none;font-size:18px;cursor:pointer">×</button></div>'+
+    '<div style="margin:6px 0">서비스중인 매물만 부동산뱅크 화면 그대로 검수합니다. 부동산뱅크 차단을 피하려고 매물 사이 간격을 두어 50건에 약 10분 걸립니다.</div>'+
+    '<input type="password" inputmode="numeric" data-pin placeholder="대표 비밀번호" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #0b0c0c;border-radius:8px;margin:4px 0">'+
+    '<div style="display:flex;gap:6px;margin-top:4px"><button type="button" data-one style="flex:1;padding:8px;border-radius:8px;border:2px solid #0b0c0c;background:#fff;font-weight:700;cursor:pointer">이 화면 매물</button><button type="button" data-all style="flex:1;padding:8px;border-radius:8px;border:2px solid #0b0c0c;background:#0b0c0c;color:#fff;font-weight:700;cursor:pointer">전체 페이지</button></div>'+
+    '<div data-msg style="margin-top:8px;font-weight:700"></div>';
+  document.body.appendChild(box);
+  const msg=t=>{box.querySelector('[data-msg]').textContent=t;};
+  box.querySelector('[data-x]').addEventListener('click',()=>box.remove());
+  async function start(all){
+    const pin=box.querySelector('[data-pin]').value.trim();
+    msg('매물 목록을 모으는 중…');
+    let rows=parseRows(document);
+    if(all){const base=pageBase();if(base){const acc=[],seenNo=new Set();
+      for(let p=1;p<=40;p++){msg('목록 '+p+'쪽 읽는 중…');let got=[];
+        try{got=parseRows(await fetchDoc(base.replace(/([?&]page=)\d+/,'$1'+p)));}catch(e){break;}
+        const fresh=got.filter(r=>!seenNo.has(r.no));if(!fresh.length)break;
+        fresh.forEach(r=>{seenNo.add(r.no);acc.push(r);});await new Promise(r=>setTimeout(r,700));}
+      if(acc.length)rows=acc;}}
+    const seen=new Set();const items=rows.filter(r=>r.live&&!seen.has(r.no)&&seen.add(r.no));
+    if(!items.length){msg('서비스중인 매물을 찾지 못했습니다.');return;}
+    try{chrome.runtime.sendMessage({batchStart:{items,at:Date.now()},pin},r=>{
+      if(chrome.runtime.lastError){msg('검수기를 새로고침(chrome://extensions)한 뒤 다시 눌러 주세요.');return;}
+      if(r&&r.ok)msg(items.length+'건 점검을 새 탭에서 시작했습니다.');
+      else msg(r&&r.error==='NOLOCK'?'먼저 검수기 설정에서 대표 비밀번호를 정하세요.':r&&r.error==='PIN'?'대표 비밀번호가 맞지 않습니다.':'시작하지 못했습니다.');
+    });}catch(e){msg('검수기를 새로고침(chrome://extensions)한 뒤 다시 눌러 주세요.');}
+  }
+  box.querySelector('[data-one]').addEventListener('click',()=>start(false));
+  box.querySelector('[data-all]').addEventListener('click',()=>start(true));
+})();

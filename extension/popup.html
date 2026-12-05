@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>매물광고 검수</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{width:360px;padding:16px}
+h1{font-size:20px;margin-bottom:10px}
+#f{display:flex;gap:8px}
+#no{flex:1;font-size:18px;font-weight:700}
+.me{margin:10px 0 0;font-size:14px}
+ul{list-style:none;padding:0;margin:14px 0 0}
+li{border-top:1px solid var(--line);padding:8px 0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;cursor:pointer}
+li button.x{min-height:30px;padding:0 9px}
+li:hover{background:var(--pan)}
+li .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+li .d{font-size:12px;color:var(--mut)}
+.foot{margin-top:12px;display:flex;justify-content:space-between;font-size:14px}
+</style>
+</head>
+<body>
+<h1>매물광고 검수</h1>
+<form id="f" autocomplete="off"><input id="no" inputmode="numeric" placeholder="부동산뱅크 매물번호" maxlength="12" aria-label="부동산뱅크 매물번호"><button class="pri">검수</button></form>
+<p class="me mut" id="me"></p>
+<div id="recent"></div>
+<p style="margin:8px 0 0"><button type="button" class="x" id="clear" hidden>기록 전체 삭제</button></p>
+<div class="foot"><a href="#" id="newtab">검수 화면 열기</a><a href="#" id="kb">근거 자료집</a><a href="#" id="batch">일괄 점검</a><a href="#" id="opt">설정</a></div>
+<script src="config.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

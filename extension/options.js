@@ -1,0 +1,39 @@
+{
+const $=s=>document.querySelector(s);
+const CF={coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants'};
+let CO={},LOCK=null,UNLOCKED=false;
+const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);};
+const read=()=>{const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();return o;};
+const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
+const canEdit=()=>!LOCK||UNLOCKED;
+function applyLock(){
+  const ed=canEdit();
+  for(const id of Object.keys(CF))$('#'+id).disabled=!ed;
+  $('#coSave').disabled=!ed;$('#exp').disabled=!ed;
+  const b=$('#lockBox');
+  if(!LOCK){b.innerHTML='<div><label for="p1">새 비밀번호 (숫자 4자리 이상)</label><input id="p1" type="password" inputmode="numeric" autocomplete="new-password"></div><div><label for="p2">한 번 더</label><input id="p2" type="password" inputmode="numeric" autocomplete="new-password"></div><div class="full row"><button type="button" id="setPin" class="pri">비밀번호 정하기</button><span id="pinMsg" class="sm"></span></div>';
+    $('#setPin').addEventListener('click',async()=>{const a=$('#p1').value.trim(),c=$('#p2').value.trim();if(!/^\d{4,12}$/.test(a)){$('#pinMsg').textContent='숫자 4~12자리로 정하세요.';return;}if(a!==c){$('#pinMsg').textContent='두 번 입력한 값이 다릅니다.';return;}LOCK=await makeLock(a);await saveLock(LOCK);UNLOCKED=true;applyLock();$('#pinMsg2')&&($('#pinMsg2').textContent='비밀번호를 정했습니다. 지금은 잠금이 풀려 있습니다.');});}
+  else if(!UNLOCKED){b.innerHTML='<div><label for="pu">대표 비밀번호</label><input id="pu" type="password" inputmode="numeric" autocomplete="current-password"></div><div class="row" style="align-items:end"><button type="button" id="unlock" class="pri">잠금 해제</button><span id="pinMsg" class="sm">회사 기준값이 잠겨 있습니다.</span></div>';
+    const go=async()=>{if(await checkPin($('#pu').value.trim())){UNLOCKED=true;applyLock();}else $('#pinMsg').textContent='비밀번호가 맞지 않습니다.';};
+    $('#unlock').addEventListener('click',go);$('#pu').addEventListener('keydown',e=>{if(e.key==='Enter')go();});}
+  else{b.innerHTML='<div class="full row"><b>잠금 해제됨</b><button type="button" id="relock">다시 잠그기</button><button type="button" id="chg">비밀번호 바꾸기</button><span id="pinMsg2" class="sm"></span></div><div id="chgBox" class="full" hidden><div class="row"><input id="n1" type="password" inputmode="numeric" placeholder="새 비밀번호" autocomplete="new-password"><input id="n2" type="password" inputmode="numeric" placeholder="한 번 더" autocomplete="new-password"><button type="button" id="chgGo">바꾸기</button></div></div>';
+    $('#relock').addEventListener('click',()=>{UNLOCKED=false;applyLock();});
+    $('#chg').addEventListener('click',()=>{$('#chgBox').hidden=false;});
+    $('#chgGo').addEventListener('click',async()=>{const a=$('#n1').value.trim(),c=$('#n2').value.trim();if(!/^\d{4,12}$/.test(a)||a!==c){$('#pinMsg2').textContent='숫자 4~12자리, 두 번 같게 넣으세요.';return;}LOCK=await makeLock(a);await saveLock(LOCK);$('#chgBox').hidden=true;$('#pinMsg2').textContent='비밀번호를 바꿨습니다. 직원 PC에도 새 설정 코드를 다시 보내 주세요.';});}
+}
+Promise.all([loadCompany(),loadLock()]).then(([c,l])=>{CO=c;LOCK=l;fill();applyLock();});
+loadMe().then(me=>{$('#me').value=me;});
+$('#me').addEventListener('change',()=>chrome.storage.local.set({me:$('#me').value.trim()}));
+$('#coForm').addEventListener('submit',async e=>{e.preventDefault();if(!canEdit()){$('#msg').textContent='대표 비밀번호로 잠금을 해제해야 바꿀 수 있습니다.';return;}CO=read();await save(CO);fill();$('#msg').textContent='저장했습니다.';});
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.parse(decodeURIComponent(escape(atob(t))));
+$('#exp').addEventListener('click',async()=>{if(!canEdit())return;const o=Object.assign(read(),LOCK?{lock:LOCK}:{});const code='BALPUM2:'+enc(o);$('#code').value=code;try{await navigator.clipboard.writeText(code);$('#expMsg').textContent='코드를 복사했습니다. 직원에게 보내세요.';}catch(e){$('#expMsg').textContent='아래 코드를 직접 복사하세요.';}});
+$('#imp').addEventListener('click',async()=>{const t=$('#code').value.trim();
+  if(LOCK&&!UNLOCKED){$('#impMsg').textContent='이 PC는 잠겨 있습니다. 대표 비밀번호로 잠금을 해제한 뒤 가져오세요.';return;}
+  try{const m=t.match(/^BALPUM([12]):(.+)$/s);if(!m)throw 0;const o=dec(m[2].trim());const c={};for(const k of Object.values(CF))if(typeof o[k]==='string')c[k]=o[k];
+    CO=Object.assign({},DEFAULT_COMPANY,c);await save(CO);
+    if(o.lock&&o.lock.salt&&o.lock.hash){LOCK={salt:String(o.lock.salt),hash:String(o.lock.hash)};await saveLock(LOCK);UNLOCKED=false;}
+    fill();applyLock();$('#impMsg').textContent='설정을 가져와 저장했습니다.'+(o.lock?' 대표 비밀번호 잠금도 적용됐습니다.':'');}
+  catch(e){$('#impMsg').textContent='코드가 올바르지 않습니다.';}});
+const hc=()=>loadHistory().then(h=>{$('#hN').textContent=h.length;});hc();
+armButton($('#hClear'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(()=>{hc();$('#hMsg').textContent='검수 기록을 모두 지웠습니다.';}));
+}

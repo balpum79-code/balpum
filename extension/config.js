@@ -1,0 +1,19 @@
+/* 회사 기준값은 이 파일에 넣지 않습니다(설치 파일이 인터넷에 공개되므로).
+   대표가 설정에서 입력하고 "설정 코드"로 직원 PC에 나눠 줍니다. */
+const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:''};
+function loadCompany(){return new Promise(res=>{try{chrome.storage.sync.get(['company'],r=>{res(Object.assign({},DEFAULT_COMPANY,(r&&r.company)||{}));});}catch(e){res(Object.assign({},DEFAULT_COMPANY));}});}
+function loadMe(){return new Promise(res=>{try{chrome.storage.local.get(['me'],r=>res((r&&r.me)||''));}catch(e){res('');}});}
+function loadHistory(){return new Promise(res=>{try{chrome.storage.local.get(['history'],r=>res((r&&r.history)||[]));}catch(e){res([]);}});}
+function saveHistory(item){return loadHistory().then(h=>{h=h.filter(x=>x.no!==item.no);h.unshift(item);h=h.slice(0,30);return new Promise(res=>chrome.storage.local.set({history:h},res));});}
+function deleteHistory(no){return loadHistory().then(h=>new Promise(res=>chrome.storage.local.set({history:h.filter(x=>x.no!==no)},res)));}
+function clearHistory(){return new Promise(res=>chrome.storage.local.set({history:[]},res));}
+/* 두 번 눌러야 실행되는 버튼 (확인 창 대신) */
+function armButton(btn,label,armedLabel,fn){let t=null;btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(btn.dataset.armed){clearTimeout(t);delete btn.dataset.armed;btn.textContent=label;fn();return;}btn.dataset.armed='1';btn.textContent=armedLabel;t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=label;},3000);});}
+
+/* 대표 비밀번호 잠금 — 비밀번호 자체는 저장하지 않고 해시만 저장 */
+function loadLock(){return new Promise(res=>{try{chrome.storage.local.get(['lock'],r=>res((r&&r.lock)||null));}catch(e){res(null);}});}
+function saveLock(lock){return new Promise(res=>chrome.storage.local.set({lock},res));}
+async function pinHash(pin,salt){const d=new TextEncoder().encode(salt+'|'+String(pin));const h=await crypto.subtle.digest('SHA-256',d);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+async function makeLock(pin){const salt=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');return {salt,hash:await pinHash(pin,salt)};}
+async function checkPin(pin){const l=await loadLock();if(!l)return false;return (await pinHash(pin,l.salt))===l.hash;}
+function companyEmpty(c){return !c||!(c.name||'').trim();}
