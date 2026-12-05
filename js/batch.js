@@ -32,7 +32,7 @@ function draw(){
     const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':k==='v'?'<span class="chip v">위반 '+r.v+'</span>'+(r.w?' <span class="chip w">확인 '+r.w+'</span>':''):k==='w'?'<span class="chip w">확인 '+r.w+'</span>':'<span class="chip r">통과</span>';
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':r&&r.top&&r.top.length?'<ul class="iss">'+r.top.map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(r.more?'<li class="sm mut">외 '+r.more+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
-    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(it.addr)+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
 }
@@ -83,12 +83,20 @@ $('#goBtn').addEventListener('click',()=>runAll(false));
 $('#retryBtn').addEventListener('click',()=>runAll(true));
 $('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=true;status('멈추는 중…');});
 
+/* "부천시 원미구춘의동" → "부천시 원미구 춘의동" (관리자 목록 칸의 줄바꿈이 붙어서 생긴 것) */
+const addrFix=a=>String(a||'').replace(/(^|\s)([가-힣]+?[시군구])([가-힣0-9]+(?:동|읍|면|리|가))(?=\s|$)/g,'$1$2 $3');
+const APPBASE=()=>location.origin+location.pathname.replace(/batch\.html$/,'');
 function table(){
-  const head=['순번','매물번호','거래','종류','매물','소재지','결과','위반','확인','권고','주요 지적','링크'];
-  const out=[head];
-  B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);
-    out.push([i+1,it.no,it.deal||'',it.kind||'',(r&&r.title)||it.name||'',it.addr||'',{v:'위반',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'}[k],r&&r.st==='ok'?r.v:'',r&&r.st==='ok'?r.w:'',r&&r.st==='ok'?r.r:'',
-      r?(r.st==='err'?(ERRN[r.err]||r.err):(r.top||[]).map(o=>o.id+' '+o.t).join(' / ')+(r.more?' 외 '+r.more+'건':'')):'',location.origin+location.pathname.replace(/batch\.html$/,'')+'?no='+it.no]);});
+  const head=['순번','매물번호','거래','종류','매물','소재지','결과','위반','확인','권고','주요 지적','검수 결과','부동산뱅크 수정','처리 메모'];
+  const H1=head.map(h=>({v:h,s:'head'}));const out=[H1];
+  const LB={v:'위반',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'};
+  B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);const ok=r&&r.st==='ok';
+    out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',addrFix(it.addr),
+      {v:LB[k],s:k==='wait'?'err':k},ok?{v:r.v,s:'num'}:'',ok?{v:r.w,s:'num'}:'',ok?{v:r.r,s:'num'}:'',
+      {v:r?(r.st==='err'?(ERRN[r.err]||r.err):(r.top||[]).map(o=>'['+o.id+'] '+o.t).join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
+      {v:'검수 결과 보기',link:APPBASE()+'?no='+it.no},
+      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
+      '']);});
   return out;
 }
 $('#copyBtn').addEventListener('click',async()=>{
@@ -98,10 +106,10 @@ $('#copyBtn').addEventListener('click',async()=>{
   setTimeout(()=>$('#ctlMsg').textContent='',3000);
 });
 $('#csvBtn').addEventListener('click',()=>{
-  const esc=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
-  const csv='﻿'+table().map(r=>r.map(esc).join(',')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const d=new Date();a.download='매물광고_일괄점검_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.csv';document.body.appendChild(a);a.click();a.remove();
+  const d=new Date();const day=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+  const blob=makeXlsx({sheet:'일괄점검 '+day,title:'매물광고 일괄 점검 '+stamp(d),rows:table(),cols:[6,12,7,15,34,22,10,6,6,6,62,14,15,28],freeze:1,filter:true});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='매물광고_일괄점검_'+day+'.xlsx';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 });
 armButton($('#clrBtn'),'점검 목록 지우기','한 번 더 누르면 지웁니다',async()=>{if(RUN)return;await clearBatch();B=null;RES={};$('#run').hidden=true;$('#start').hidden=false;});
 
