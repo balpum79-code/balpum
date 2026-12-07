@@ -17,7 +17,7 @@ a{color:inherit}
 .scroll{overflow-x:auto}
 mark{background:var(--hl);color:inherit;padding:0 2px;border-radius:3px}
 .chip{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap;height:fit-content;text-align:center}
-.chip.v{background:var(--red);color:#fff}.chip.w{border:1.5px solid var(--amb);color:var(--amb)}.chip.r{border:1.5px solid var(--line);color:var(--mut)}
+.chip.v{background:var(--red);color:#fff}.chip.i{background:var(--amb);color:#fff}.chip.w{border:1.5px solid var(--amb);color:var(--amb)}.chip.r{border:1.5px solid var(--line);color:var(--mut)}
 .ok{color:var(--grn);font-weight:700}.no{color:var(--red);font-weight:700}.wa{color:var(--amb);font-weight:700}
 table{width:100%;border-collapse:collapse}
 th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}

@@ -41,9 +41,9 @@ const shop=(dir)=>['소재지: 경기도 부천시 원미구 춘의동','거래�
 t('상가 출입구 기준은 통과',()=>assert.deepStrictEqual(ids(shop('남향(주된 출입구 기준)')),[]));
 t('상가 거실 기준은 B12b 위반 소지',()=>assert.strictEqual(find(shop('남향(거실 기준)'),'B12b').lv,'w'));
 const risky=['독점 매물입니다','대박 투자처','개발 확정 지역','실투자금 3천만원','무권리 상가','주차 걱정 없음','완벽한 입지'];
-const want=['C27','C3','C28','C29','C30','C31','C3'];
+const want=['C32','C3','C33','C34','C35','C36','C3'];
 risky.forEach((s,i)=>t('위험 표현 "'+s+'" → '+want[i],()=>assert.ok(ids(apt([s])).includes(want[i]))));
-t('확정일자는 C28 아님',()=>assert.ok(!ids(apt(['확정일자 가능'])).includes('C28')));
+t('확정일자는 C33 아님',()=>assert.ok(!ids(apt(['확정일자 가능'])).includes('C33')));
 t('주차 세대당 1.2대를 총 2대로 읽지 않음',()=>{const r=check(apt([],{park:'세대당 1.2대'}),S,'auto');assert.strictEqual(r.P.park.per,1.2);assert.strictEqual(r.P.park.total,null);});
 t('주차 총 12대(세대당 2.4대)',()=>{const r=check(apt([],{park:'총 12대(세대당 2.4대)'}),S,'auto');assert.strictEqual(r.P.park.total,12);assert.strictEqual(r.P.park.per,2.4);});
 const land=(deal,price)=>['소재지: 경기도 김포시 통진읍 마송리 123','거래유형: '+deal,(deal==='매매'?'매매가: ':'보증금/월세: ')+price,'지목: 대','토지면적: 330㎡',OFFICE].join('\n');

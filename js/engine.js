@@ -1,6 +1,6 @@
 /* ===== 검수 엔진 (DOM 없음) ===== */
 const RULES_DATE='2026.12.05'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
-const LVN={v:'위반',w:'위반 소지',r:'권고'};
+const LVN={v:'위반',i:'중요',w:'위반 소지',r:'권고'};
 const LVO={v:0,w:1,r:2};
 const BASIS={
   mark:'공인중개사법 제18조의2①② · 명시사항 고시(2025.1.1)',
@@ -136,13 +136,19 @@ function parse(text,forceType,S){
   P.mixed=/상가주택|점포주택|주상복합(?!\s*아파트)/.test((f.kindv?f.kindv.v:'')+' '+(f.hkind?f.hkind.v:'')+' '+t.slice(0,200));
   const unitFloor=!!(f.floor&&/해당층/.test(f.floor.label));
   P.whole=!!f.wfloor||(!!(P.areas.gross&&P.areas.gross.val!=null)&&!unitFloor)||/건물\s*전체|통\s*(?:매매|건물|임대)|건물\s*통/.test(t.slice(0,500));
+  /* 건물·호실의 일부("1층 일부", "101호 일부", "일부 임대") — 건물 전체로 보지 않음 */
+  {const PRE=/(\d+\s*층|지하\s*\d*\s*층|\d+\s*호|[가-힣A-Za-z0-9]+동)\s*(?:의\s*)?일부|일부\s*(?:임대|사용|층|호|공간)|부분\s*임대/;
+   /* 소재지·층·매물명에서만 찾음(본문의 중개사무소 주소 "104호 일부" 같은 것을 잘못 잡지 않게) */
+   const src=[f.addr&&f.addr.v,f.floor&&f.floor.v,f.wfloor&&f.wfloor.v,f.title&&f.title.v].filter(Boolean).join(' \n ');
+   const pm=src.match(PRE);P.partial=pm?pm[0].replace(/\s+/g,' ').trim():'';
+   if(P.partial)P.whole=false;}
   P.area=P.whole&&P.areas.gross&&P.areas.gross.val!=null?Object.assign({basis:'gross'},P.areas.gross):(P.areas.excl?Object.assign({basis:'excl'},P.areas.excl):null);
   // 층
   P.floor={};
   if(f.wfloor){const v=f.wfloor.v.replace(/\s/g,'');const m=v.match(/^(-?\d*)\/(-?\d*)/);if(m){const a=m[1]===''?null:Math.abs(+m[1]),b=m[2]===''?null:Math.abs(+m[2]);if(/^지상/.test(f.wfloor.label)){P.floor.total=a;P.floor.under=b;}else{P.floor.under=a;P.floor.total=b;}}P.floor.wholeRaw=f.wfloor.v;}
-  if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
+  if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
   if(P.floor.cur&&/^-\d+$/.test(P.floor.cur))P.floor.cur='지하'+P.floor.cur.slice(1);
-  if(!P.floor.total&&!f.wfloor){const fm=t.match(/(지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
+  if(!P.floor.total&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
   if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*건물/);if(m)P.floor.total=+(m[1]||m[2]);}
   // 방/욕실
   P.rooms={};
@@ -204,11 +210,11 @@ const KW=[
  {id:'C8',re:/비공개\s*(?:매물|로)|광고\s*(?:못|안)\s*하는|다른\s*매물|더\s*(?:좋은|많은)\s*매물|공개된\s*매물\s*이외/,lv:'r',t:'다른 매물 유도 문구',b:'부당광고 고시 제5조②4호·③ — 광고 매물 문의 시 다른 매물만 권유하면 위반',fine:null,fix:'문구 자체는 위반이 아닙니다. 광고 매물 문의에는 반드시 그 매물부터 안내하세요.'},
  {id:'C12',re:/연예인|유명인|셀럽|교수\s*댁|의사\s*부부|이혼|사망|경매\s*직전/,lv:'r',t:'매도인·거주자 사생활 노출',b:'개인정보·사생활 보호 (분쟁 소지)',fine:null,fix:'거주자 신상은 광고에서 빼세요.'},
  {id:'C22',re:/테라스|옥탑|다락|복층|확장\s*(?:형|됨|완료)|발코니\s*확장|베란다\s*확장|개조|증축/,lv:'w',t:'위반건축물 여부 확인 필요 표현',b:'명시사항 고시 제6조4호 — 대장에 위반사항이 있으면 "위반건축물" 표시 의무',fine:50,fix:'건축물대장 위반사항란을 확인하세요. 위반이 있으면 종류에 "위반건축물"을 표시하세요.',skipIf:/위반\s*건축물/},
- {id:'C27',re:/독점\s*(?:매물|중개|공급|물건|분양)|독점\s*!|단독\s*매물|여기(?:서)?만\s*(?:있는|볼\s*수)/,lv:'w',t:'"독점·단독 매물" 표현',b:'법 제18조의2④2호(사실을 과장되게 하는 광고) · 부당광고 고시 제4조① · 표시광고법 제3조',fine:300,fix:'전속중개계약서 등 근거가 있을 때만 쓰고, 근거가 없으면 빼세요. 예) "전속중개 매물(전속중개계약 체결)"'},
- {id:'C28',re:/(?:개발|투자|호재|착공|개통|지정|인가|확장)\s*확정|확정\s*(?:개발|호재|착공|개통)/,lv:'w',t:'개발·투자 "확정" 단정 표현',b:'법 제18조의2④2호 · 부당광고 고시 제7조 (입지·생활여건 오인)',fine:300,fix:'고시·인가 등 공식 근거와 날짜가 있으면 그대로 쓰고("○○지구 지구지정 고시 2026.3.2"), 없으면 "추진 중(시기 미정)"처럼 쓰세요.'},
- {id:'C29',re:/실\s*투자금?\s*[:：]?\s*\d|실투\s*\d|월\s*(?:순)?수익\s*[:：]?\s*\d|순수익\s*[:：]?\s*(?:월\s*)?\d/,lv:'w',t:'실투자금·월 수익 금액 제시',b:'부당광고 고시 제6조②·제7조 (거래조건 과장·기만)',fine:300,fix:'계산 근거(매매가·보증금·대출액·금리·현 임대료와 만기)를 함께 쓰고 "예시"임을 밝히세요. 근거가 없으면 빼세요.'},
- {id:'C30',re:/무\s*권리|권리금\s*(?:없음|없는|없어|無|0\s*원?|제로|X)/,lv:'w',t:'"무권리·권리금 없음" 단정',b:'부당광고 고시 제7조 (거래조건 오인) — 사실과 다르면 법 제18조의2④2호',fine:300,fix:'현 임차인에게 권리금 요구가 없는지 확인한 기록(확인서·문자)을 보관하고, 확인한 날짜를 함께 쓰세요.'},
- {id:'C31',re:/주차\s*(?:무제한|걱정\s*(?:없|NO|노|zero|제로|끝))|무제한\s*주차/i,lv:'w',t:'"주차 무제한·걱정 없음" 표현',b:'명시사항 고시 제6조10호 (대장상 주차대수 표시) · 법 제18조의2④2호',fine:300,fix:'건축물대장 주차대수와 실제 사용 가능 대수를 숫자로 쓰세요. 예) "총 12대(세대당 2.4대), 실사용 세대당 1대"'},
+ {id:'C32',re:/독점\s*(?:매물|중개|공급|물건|분양)|독점\s*!|단독\s*매물|여기(?:서)?만\s*(?:있는|볼\s*수)/,lv:'w',t:'"독점·단독 매물" 표현',b:'법 제18조의2④2호(사실을 과장되게 하는 광고) · 부당광고 고시 제4조① · 표시광고법 제3조',fine:300,fix:'전속중개계약서 등 근거가 있을 때만 쓰고, 근거가 없으면 빼세요. 예) "전속중개 매물(전속중개계약 체결)"'},
+ {id:'C33',re:/(?:개발|투자|호재|착공|개통|지정|인가|확장)\s*확정|확정\s*(?:개발|호재|착공|개통)/,lv:'w',t:'개발·투자 "확정" 단정 표현',b:'법 제18조의2④2호 · 부당광고 고시 제7조 (입지·생활여건 오인)',fine:300,fix:'고시·인가 등 공식 근거와 날짜가 있으면 그대로 쓰고("○○지구 지구지정 고시 2026.3.2"), 없으면 "추진 중(시기 미정)"처럼 쓰세요.'},
+ {id:'C34',re:/실\s*투자금?\s*[:：]?\s*\d|실투\s*\d|월\s*(?:순)?수익\s*[:：]?\s*\d|순수익\s*[:：]?\s*(?:월\s*)?\d/,lv:'w',t:'실투자금·월 수익 금액 제시',b:'부당광고 고시 제6조②·제7조 (거래조건 과장·기만)',fine:300,fix:'계산 근거(매매가·보증금·대출액·금리·현 임대료와 만기)를 함께 쓰고 "예시"임을 밝히세요. 근거가 없으면 빼세요.'},
+ {id:'C35',re:/무\s*권리|권리금\s*(?:없음|없는|없어|無|0\s*원?|제로|X)/,lv:'w',t:'"무권리·권리금 없음" 단정',b:'부당광고 고시 제7조 (거래조건 오인) — 사실과 다르면 법 제18조의2④2호',fine:300,fix:'현 임차인에게 권리금 요구가 없는지 확인한 기록(확인서·문자)을 보관하고, 확인한 날짜를 함께 쓰세요.'},
+ {id:'C36',re:/주차\s*(?:무제한|걱정\s*(?:없|NO|노|zero|제로|끝))|무제한\s*주차/i,lv:'w',t:'"주차 무제한·걱정 없음" 표현',b:'명시사항 고시 제6조10호 (대장상 주차대수 표시) · 법 제18조의2④2호',fine:300,fix:'건축물대장 주차대수와 실제 사용 가능 대수를 숫자로 쓰세요. 예) "총 12대(세대당 2.4대), 실사용 세대당 1대"'},
  {id:'C24',re:/숙박|생활\s*숙박|레지던스/,lv:'w',t:'숙박시설 관련 표현',b:'2026 최다 적발: 숙박시설을 주택으로 광고 (부당광고 고시 제6조①)',fine:300,fix:'건축물대장 용도대로 표시하세요. 주거용으로 쓸 수 없는 용도면 주거 표현을 빼세요.',onlyIfUseNot:/숙박/},
 ];
 
@@ -493,6 +499,21 @@ function check(text,S,forceType,opt){
   const now=new Date();const nowYM=now.getFullYear()*12+now.getMonth()+1;
   const dd=findAllLines(P,/((?:20)?\d{2})\s*년\s*(\d{1,2})\s*월/).filter(x=>/입주|이사|까지|가능|협의|오셔도/.test(x.text)&&!/승인|준공|사용검사|분양|모집|거래일/.test(x.text));
   for(const x of dd){let y=+x.m[1];if(y<100)y+=2000;if(y*12+(+x.m[2])<nowYM){add({id:'C20',lv:'r',cat:'부당광고',t:'이미 지난 날짜가 적혀 있습니다',d:x.text.trim(),mark:x.hit,b:'명시사항 고시 제6조7호 · 오래된 광고 방치 위험',fix:'입주가능일과 문구를 지금 기준으로 고치세요.'});break;}}
+  // 건물·호실 일부 — 면적은 그 부분의 면적(실측·계약서 기준), 전체를 뜻하는 표현과 섞지 않기
+  if(P.partial&&T!=='land'){
+    ok('일부 물건',P.partial);
+    const whole=findLine(P,/(?:\d+\s*층|\d+\s*호)\s*전체|통\s*임대|통\s*으로\s*(?:임대|사용)|전\s*층\s*(?:임대|사용)|단독\s*사용|층\s*전체/);
+    if(whole&&!/일부/.test(whole.text))add({id:'B13a',lv:'w',cat:'부당광고',t:'일부 물건인데 "전체·통임대"로 읽히는 표현이 있습니다',d:'표시 '+P.partial+' · 본문 "'+whole.text.trim().slice(0,60)+'"',mark:whole.hit,b:'부당광고 고시 제6조 (사실과 다르게·오인 우려)',fine:0,fix:'실제로 쓰는 범위(예: "1층 일부, 약 1/3 구역")를 한 가지로 맞춰 적으세요.'});
+    const ex=A.excl,gr=A.gross;
+    if(has(ex)&&has(gr)&&Math.abs(ex.val-gr.val)<=0.05)add({id:'B13c',lv:'w',cat:'명시사항',t:'일부 물건인데 전용면적이 건물 전체 연면적과 같습니다',d:'전용 '+ex.raw+' / 연면적 '+gr.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fine:50,fix:'임대하는 부분만의 면적(실측·계약서 기준)을 전용면적에 적으세요.'});
+    else if(!has(ex)&&has(gr)&&!out.some(o=>o.id==='B2'))add({id:'B13d',lv:'v',cat:'명시사항',t:'일부 물건인데 그 부분의 전용면적이 없습니다',d:P.partial,b:'명시사항 고시 제6조2호 (전용면적) · 감시센터 문답(실측·계약서상 전용면적 가능)',fine:50,fix:'임대하는 부분의 면적을 실측·계약서 기준으로 "전용 66㎡"처럼 ㎡로 적으세요.'});
+    else if(has(ex)&&!/실측|계약서|도면|임대\s*면적\s*기준|대장\s*면적|전유\s*면적/.test(t))add({id:'B13b',lv:'r',cat:'명시사항',t:'일부 물건 — 면적의 근거를 적어 두세요',d:P.partial+' · 전용 '+ex.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fix:'예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});
+  }
+  // 면적을 "약 N㎡"로 — 구분등기 안 된 건물 일부 등은 실측·계약서상 면적을 근거와 함께 정확히
+  {const am=findLine(P,/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
+   if(am){const m=am.text.match(/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
+     add({id:'C27',lv:'r',cat:'명시사항',t:'면적을 "약"으로 적었습니다',d:am.text.trim(),mark:m?m[0]:am.hit,b:'명시사항 고시 제6조2호 (전용면적 ㎡) · 감시센터 문답(대장으로 확인이 어려우면 실측·계약서상 전용면적)',
+       fix:'"약" 대신 면적 칸과 같은 숫자에 근거를 붙이세요. 예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});}}
   // 임대면적 in 매매
   if(P.deal==='매매'){const im=findLine(P,/임대\s*면적/);if(im)add({id:'C10',lv:'r',cat:'부당광고',t:'매매 광고에 "임대면적" 용어',d:im.text.trim(),mark:im.hit,b:'용어 오인',fix:'"공급면적"(오피스텔은 "계약면적")으로 쓰세요.'});}
 
@@ -597,4 +618,50 @@ function compare(texts,S){
   return rows.map(([k,fn])=>{const vals=ps.map(p=>p?fn(p):null);const norm=v=>v==null?null:String(v).replace(/\s/g,'');const nn=vals.map(norm).filter(v=>v!=null);let diff=new Set(nn).size>1;if(k==='사용승인'){const ys=vals.filter(Boolean).map(v=>String(v).slice(0,4));diff=new Set(ys).size>1;}if(k==='입주가능일')diff=false;return {k,vals,diff};});
 }
 
-if(typeof module!=='undefined')module.exports={parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};
+/* 같은 매물의 두 광고(부동산뱅크·당근 등) 비교 판정
+   표시·광고 위반 기준(법 제18조의2④, 부당광고 고시 제6조)에 해당하면 v(위반),
+   위반 기준에는 바로 해당하지 않지만 서로 다르면 i(중요), 표기 차이만 있으면 null */
+function crossJudge(rw,pa,pb){
+  if(!rw.diff||rw.vals[0]==null||rw.vals[1]==null||!pa||!pb)return null;
+  const a=String(rw.vals[0]).replace(/\s/g,''),b=String(rw.vals[1]).replace(/\s/g,''),k=rw.k,FX='실제와 맞는 쪽으로 두 광고를 똑같이 고치세요.';
+  const V=(t,bs,fix)=>({lv:'v',t,b:bs+' — 같은 매물이므로 적어도 한쪽 광고는 사실과 다름',fine:300,fix:fix||FX});
+  const I=(t,why)=>({lv:'i',t,b:(why?why+' — ':'')+'표시·광고 위반으로 바로 보기는 어렵지만 같은 매물을 서로 다르게 광고함',fine:0,fix:FX});
+  if(k==='가격')return V('가격이 두 광고에서 다릅니다','부당광고 고시 제6조①1호 (의뢰 가격과 다른 가격)','현재 의뢰 가격으로 두 광고를 똑같이 고치세요.');
+  if(k==='대지면적'||/^면적/.test(k)){
+    const A=k==='대지면적'?pa.areas&&pa.areas.land:pa.area,B=k==='대지면적'?pb.areas&&pb.areas.land:pb.area;
+    if(A&&B&&A.basis&&B.basis&&A.basis!==B.basis)return I('면적 기준이 두 광고에서 다릅니다','한쪽은 연면적, 한쪽은 전용면적으로 적혀 기준이 다름');
+    if(A&&B&&A.val!=null&&B.val!=null&&Math.abs(A.val-B.val)<=0.06)return null;
+    return V((k==='대지면적'?'대지면적':'면적')+'이 두 광고에서 다릅니다','부당광고 고시 제6조①2호 (공부상 면적과 다른 면적)','건축물대장·토지대장(공부) 면적으로 두 광고를 똑같이 고치세요.');
+  }
+  if(k==='해당층/총층'){
+    const fl=s=>s.replace(/^B(\d+)$/,'지하$1'),NUM=/^(\d+|지하\d+|반지하)$/,kn=s=>!!s&&s!=='?';
+    const [ac,at]=a.split('/'),[bc,bt]=b.split('/'),ca=fl(ac||'?'),cb=fl(bc||'?'),tk=kn(at)&&kn(bt);   /* 총층이 양쪽 다 읽혀야 확실히 판정 */
+    const FB='법 제18조의2④2호 (가격 등 내용을 사실과 다르게 표시) · 명시사항 고시 제6조 (층수·총층수)';
+    if(tk&&at!==bt)return V('총층수가 두 광고에서 다릅니다',FB);
+    if(NUM.test(ca)&&NUM.test(cb)&&ca!==cb)return tk?V('층수가 두 광고에서 다릅니다',FB):I('층수가 두 광고에서 다릅니다','한쪽 총층을 읽지 못해 확실하지 않음');
+    const band=(c,t)=>{if(!/^\d+$/.test(c)||!/^\d+$/.test(t||'')||+t<1)return null;const g=Math.max(1,Math.round(+t/3));return +c<=g?'저':+c>+t-g?'고':'중';};   /* 저·중·고와 숫자 층이 서로 맞으면 표기 차이일 뿐 */
+    const t=kn(at)?at:bt;
+    for(const [x,y] of [[ca,cb],[cb,ca]])if(/^[저중고]$/.test(x)){const g=band(y,t);if(g&&g!==x)return I('층 표기가 두 광고에서 서로 맞지 않습니다','저·중·고 표기는 의뢰인이 원하면 쓸 수 있지만(명시사항 고시 제6조), 다른 광고의 숫자 층과 맞지 않음');}
+    return null;   /* 한쪽에만 값이 있거나 표기만 다름 */
+  }
+  if(k==='방/욕실'){
+    const A=a.split('/'),B=b.split('/');
+    for(let n=0;n<2;n++)if(/^\d+$/.test(A[n]||'')&&/^\d+$/.test(B[n]||'')&&A[n]!==B[n])return V((n?'욕실':'방')+' 수가 두 광고에서 다릅니다','법 제18조의2④2호 (사실과 다르게 표시) · 명시사항 고시 제6조 (방·욕실 수)');
+    return null;   /* 한쪽에만 값이 있음 — 빠진 쪽은 명시사항 점검에서 따로 지적 */
+  }
+  if(k==='방향'){
+    const x=pa.dir&&pb.dir?Math.abs(pa.dir.ang-pb.dir.ang)%360:null,d=x==null?null:Math.min(x,360-x);
+    if(d!=null&&d>=90)return V('방향이 두 광고에서 90도 이상 다릅니다','부당광고 고시 제6조②3호 (방향 90도 이상 차이)');
+    return I('방향이 두 광고에서 다릅니다','부당광고 고시는 90도 이상 차이만 위반 예시로 듦 · 방향 기준(거실·안방)이 다를 수 있음');
+  }
+  if(k==='사용승인')return V('사용승인 연도가 두 광고에서 다릅니다','법 제18조의2④2호 (사실과 다르게 표시) · 명시사항 고시 제6조 (사용승인일)','건축물대장의 사용승인일로 두 광고를 똑같이 고치세요.');
+  if(k==='관리비')return I('관리비가 두 광고에서 다릅니다','부당광고 고시 제6조②2호는 관리비가 "현저하게" 다를 때 위반 — 차이가 크면 위반이 될 수 있음');
+  if(k==='주차'){
+    const A=pa.park||{},B=pb.park||{};
+    if(A.total!=null&&B.total!=null&&A.total!==B.total||A.per!=null&&B.per!=null&&Math.abs(A.per-B.per)>0.01)return I('주차대수가 두 광고에서 다릅니다','명시사항 고시 제6조 (주차대수)');
+    return null;   /* 한쪽에만 세대당 대수 등이 있음 */
+  }
+  return I(k+' 항목이 두 광고에서 다릅니다','');
+}
+
+if(typeof module!=='undefined')module.exports={crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};

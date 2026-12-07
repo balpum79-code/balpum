@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GAP=9000,JIT=3000,BLOCK_WAIT=11*60*1000;
-let CO=null,B=null,RES={},RUN=false,STOP=false,FILTER='all',CURNO=null;
+let CO=null,B=null,RES={},RUN=false,STOP=false,FILTER='all',CURNO=null,DGIDX=null,DGNOTE='';
 
 /* 백그라운드 탭에서도 느려지지 않는 대기 (Worker 타이머) */
 let W=null;try{W=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data),e.data.ms)'],{type:'text/javascript'})));}catch(e){W=null;}
@@ -17,11 +17,19 @@ const fmtDur=s=>s>=3600?Math.floor(s/3600)+'시간 '+Math.round(s%3600/60)+'분'
 const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 
-function cls(r){if(!r)return 'wait';if(r.st==='err')return 'err';return r.v?'v':r.w?'w':'ok';}
-function counts(){const c={all:B.items.length,v:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
+/* 결과 등급: 위반(뱅크·당근) > 중요(두 광고가 다름) > 확인 > 통과 */
+function cls(r){if(!r)return 'wait';if(r.st==='err')return 'err';const d=r.dg||{};return (r.v||d.v)?'v':d.i?'i':(r.w||d.w)?'w':'ok';}
+const nums=r=>{const d=r&&r.dg||{};return {v:(r&&r.v||0)+(d.v||0),i:d.i||0,w:(r&&r.w||0)+(d.w||0),r:(r&&r.r||0)+(d.r||0)};};
+/* 화면·엑셀에 보일 지적: 두 광고 비교 → 부동산뱅크 → 당근 광고 자체 */
+const kShort=k=>String(k||'').replace(/\(.*\)/,'').replace('해당층/총층','층').trim();
+function dgDiffLine(d){const xs=d&&d.x||[];if(!xs.length)return null;const vv=xs.filter(o=>o.lv==='v').map(o=>kShort(o.k)),ii=xs.filter(o=>o.lv==='i').map(o=>kShort(o.k));
+  return {lv:vv.length?'v':'i',id:'당근',t:'[당근과 다름] '+[vv.length?'위반: '+vv.join('·'):'',ii.length?'중요: '+ii.join('·'):''].filter(Boolean).join(' / ')};}
+function dgOwnLine(d){const t=d&&d.top||[];if(!t.length)return null;const n=t.length+(d.more||0);return {lv:t[0].lv,id:'당근',t:'[당근 광고] '+t[0].t+(n>1?' 외 '+(n-1)+'건':'')};}
+function issues(r){const d=r&&r.dg||{};return [dgDiffLine(d),...(r&&r.top||[]),dgOwnLine(d)].filter(Boolean);}
+function counts(){const c={all:B.items.length,v:0,i:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
 function draw(){
   const c=counts();
-  $('#cAll').textContent=c.all;$('#cV').textContent=c.v;$('#cW').textContent=c.w;$('#cOk').textContent=c.ok;$('#cErr').textContent=c.err;
+  $('#cAll').textContent=c.all;$('#cV').textContent=c.v;$('#cI').textContent=c.i;$('#cW').textContent=c.w;$('#cOk').textContent=c.ok;$('#cErr').textContent=c.err;
   $('#barI').style.width=(c.all?Math.round(c.done/c.all*100):0)+'%';
   const left=c.all-c.done;$('#eta').textContent=c.done+' / '+c.all+'건 점검'+(left?' · 남은 시간 약 '+fmtDur(Math.round(left*(GAP+JIT/2+1500)/1000)):'')+(B.at?' · 목록 '+stamp(new Date(B.at)):'');
   $('#retryBtn').hidden=RUN||!c.err;
@@ -29,10 +37,14 @@ function draw(){
   const rows=B.items.map((it,i)=>({it,i,r:RES[it.no]})).filter(x=>FILTER==='all'||cls(x.r)===FILTER);
   $('#rows').innerHTML=rows.map(({it,i,r})=>{
     const k=cls(r);
-    const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':k==='v'?'<span class="chip v">위반 '+r.v+'</span>'+(r.w?' <span class="chip w">확인 '+r.w+'</span>':''):k==='w'?'<span class="chip w">확인 '+r.w+'</span>':'<span class="chip r">통과</span>';
-    const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':r&&r.top&&r.top.length?'<ul class="iss">'+r.top.map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(r.more?'<li class="sm mut">외 '+r.more+'건</li>':'')+'</ul>':'';
+    const n=nums(r),d=r&&r.dg||{};
+    const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':
+      ((n.v?'<span class="chip v">위반 '+n.v+'</span> ':'')+(n.i?'<span class="chip i">중요 '+n.i+'</span> ':'')+(n.w?'<span class="chip w">확인 '+n.w+'</span>':'')||'<span class="chip r">통과</span>')+
+      (d.id?'<div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">당근 수정 ↗</a></div>':d.none?'<div class="sm mut">당근 못 찾음</div>':'');
+    const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
+    const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
-    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(it.addr)+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
 }
@@ -45,13 +57,39 @@ async function checkOne(it){
   const rank={v:0,w:1,r:2};
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
-    gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now()};
+    gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    dg:DGIDX?await dgOne(x,r).catch(()=>({none:1})):undefined};
+}
+/* 당근부동산 같은 매물 찾기 → 당근 광고 검수 + 두 광고 비교 (한 건 검수와 같은 방법) */
+async function dgPrep(){
+  DGIDX=null;DGNOTE='';
+  if(!(CO&&String(CO.daangn||'').trim())){DGNOTE=' (설정에 당근 중개소 번호가 없어 부동산뱅크만 점검)';return;}
+  if(!dgReady()){DGNOTE=' (확장 프로그램이 옛 버전이라 당근은 빼고 점검)';return;}
+  status('당근부동산 매물 목록을 불러오는 중… 당근 중개소 화면이 잠깐 열렸다 닫힐 수 있습니다.');
+  try{DGIDX=await dgIndex(false);}catch(e){DGNOTE=' (당근 목록을 불러오지 못해 부동산뱅크만 점검)';}
+}
+async function dgOne(x,br){
+  const k=dgBankKey(x),items=DGIDX.items||[],tried=new Set();
+  for(const same of [true,false])for(const c of dgCandidates(k,items,same).slice(0,3)){
+    if(tried.has(c.c.id))continue;tried.add(c.c.id);
+    let g;try{g=await dgFetch(c.c.id);}catch(e){continue;}
+    const dx=daangnExtract(g.html);
+    if(!dx.ok||!dgVerify(k,dx).ok||!dgIdOk(x,dx,!same)){await sleep(400);continue;}
+    const {r,cm}=dgReview(x,dx,CO);
+    const bankIds=new Set((br&&br.out||[]).map(o=>o.id));
+    const own=r.out.filter(o=>!/^DG[123]$/.test(o.id)&&(o.lv==='v'||o.lv==='w')&&!bankIds.has(o.id)).sort((a,b)=>(a.lv==='v'?0:1)-(b.lv==='v'?0:1));
+    const xs=cm.diff.map(rw=>({lv:rw.j.lv,k:rw.k,t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1]}));
+    return {id:String(dx.no||c.c.id),v:xs.filter(o=>o.lv==='v').length+own.filter(o=>o.lv==='v').length,i:xs.filter(o=>o.lv==='i').length,w:own.filter(o=>o.lv==='w').length,r:r.cnt.r,
+      x:xs,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3)};
+  }
+  return {none:1};
 }
 async function runAll(onlyErr){
   if(RUN)return;RUN=true;STOP=false;
   $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
   if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await saveBatch(RES);}
   const todo=B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
+  if(todo.length)await dgPrep();
   let first=true,blocked=0;
   for(let i=0;i<todo.length&&!STOP;i++){
     const it=todo[i];
@@ -75,7 +113,7 @@ async function runAll(onlyErr){
   CURNO=null;RUN=false;
   $('#goBtn').disabled=false;$('#stopBtn').disabled=true;$('#clrBtn').disabled=false;
   const c=counts();
-  if(c.done===c.all)status('점검 끝 · '+stamp(new Date())+' — 위반 있음 '+c.v+'건, 확인 필요 '+c.w+'건, 통과 '+c.ok+'건'+(c.err?', 못 읽음 '+c.err+'건':''));
+  if(c.done===c.all)status('점검 끝 · '+stamp(new Date())+' — 위반 있음 '+c.v+'건, 중요 '+c.i+'건, 확인 필요 '+c.w+'건, 통과 '+c.ok+'건'+(c.err?', 못 읽음 '+c.err+'건':'')+DGNOTE);
   else if(!$('#status').style.color)status('멈췄습니다. '+c.done+'/'+c.all+'건 점검했습니다. "이어서 점검"을 누르면 남은 매물부터 합니다.');
   draw();
 }
@@ -83,25 +121,35 @@ $('#goBtn').addEventListener('click',()=>runAll(false));
 $('#retryBtn').addEventListener('click',()=>runAll(true));
 $('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=true;status('멈추는 중…');});
 
+/* "부천시 원미구춘의동" → "부천시 원미구 춘의동" (관리자 목록 칸의 줄바꿈이 붙어서 생긴 것) */
+const addrFix=a=>String(a||'').replace(/(^|\s)([가-힣]+?[시군구])([가-힣0-9]+(?:동|읍|면|리|가))(?=\s|$)/g,'$1$2 $3');
+const APPBASE=()=>location.origin+location.pathname.replace(/batch\.html$/,'');
 function table(){
-  const head=['순번','매물번호','거래','종류','매물','소재지','결과','위반','확인','권고','주요 지적','링크'];
-  const out=[head];
-  B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);
-    out.push([i+1,it.no,it.deal||'',it.kind||'',(r&&r.title)||it.name||'',it.addr||'',{v:'위반',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'}[k],r&&r.st==='ok'?r.v:'',r&&r.st==='ok'?r.w:'',r&&r.st==='ok'?r.r:'',
-      r?(r.st==='err'?(ERRN[r.err]||r.err):(r.top||[]).map(o=>o.id+' '+o.t).join(' / ')+(r.more?' 외 '+r.more+'건':'')):'',location.origin+location.pathname.replace(/batch\.html$/,'')+'?no='+it.no]);});
+  const head=['순번','매물번호','거래','종류','매물','결과','위반','중요','확인','권고','주요 지적','결과 보기','뱅크 수정','당근 수정','처리 메모'];
+  const H1=head.map(h=>({v:h,s:'head'}));const out=[H1];
+  const LB={v:'위반',i:'중요',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'};
+  B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);const ok=r&&r.st==='ok';const n=nums(r),d=(r&&r.dg)||{};
+    const lines=ok?[dgDiffLine(d),...(r.top||[]).map(o=>({t:'['+o.id+'] '+o.t})),dgOwnLine(d)].filter(Boolean).map(o=>o.t):[];
+    out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',
+      {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.i,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
+      {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
+      {v:'결과 보기',link:APPBASE()+'?no='+it.no},
+      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
+      d.id?{v:'수정하기',link:dgEditUrl(d.id)}:(d.none?'없음':''),
+      '']);});
   return out;
 }
 $('#copyBtn').addEventListener('click',async()=>{
-  const c=counts();const lines=['[사무소 매물 일괄 점검] '+stamp(new Date())+' · 기준 '+RULES_DATE,'전체 '+c.all+' · 위반 있음 '+c.v+' · 확인 필요 '+c.w+' · 통과 '+c.ok+(c.err?' · 못 읽음 '+c.err:''),''];
-  for(const it of B.items){const r=RES[it.no];const k=cls(r);if(k!=='v'&&k!=='w')continue;lines.push(it.no+' '+((r&&r.title)||it.name||'')+' — '+(k==='v'?'위반 '+r.v:'확인 '+r.w));for(const o of r.top||[])lines.push('  · '+o.t);}
-  try{await navigator.clipboard.writeText(lines.join('\n'));$('#ctlMsg').textContent='위반·확인 매물 목록을 복사했습니다.';}catch(e){$('#ctlMsg').textContent='복사하지 못했습니다.';}
+  const c=counts();const lines=['[사무소 매물 일괄 점검] '+stamp(new Date())+' · 기준 '+RULES_DATE,'전체 '+c.all+' · 위반 있음 '+c.v+' · 중요 '+c.i+' · 확인 필요 '+c.w+' · 통과 '+c.ok+(c.err?' · 못 읽음 '+c.err:''),''];
+  for(const it of B.items){const r=RES[it.no];const k=cls(r);if(k!=='v'&&k!=='i'&&k!=='w')continue;const n=nums(r);lines.push(it.no+' '+((r&&r.title)||it.name||'')+' — '+[n.v?'위반 '+n.v:'',n.i?'중요 '+n.i:'',n.w?'확인 '+n.w:''].filter(Boolean).join(' · '));for(const o of issues(r))lines.push('  · '+o.t);}
+  try{await navigator.clipboard.writeText(lines.join('\n'));$('#ctlMsg').textContent='위반·중요·확인 매물 목록을 복사했습니다.';}catch(e){$('#ctlMsg').textContent='복사하지 못했습니다.';}
   setTimeout(()=>$('#ctlMsg').textContent='',3000);
 });
 $('#csvBtn').addEventListener('click',()=>{
-  const esc=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
-  const csv='﻿'+table().map(r=>r.map(esc).join(',')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const d=new Date();a.download='매물광고_일괄점검_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.csv';document.body.appendChild(a);a.click();a.remove();
+  const d=new Date();const day=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+  const blob=makeXlsx({sheet:'일괄점검 '+day,title:'매물광고 일괄 점검 '+stamp(d),rows:table(),cols:[8,12,8,13,36,11,8,8,8,8,62,12,12,12,24],freeze:1,filter:true});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='매물광고_일괄점검_'+day+'.xlsx';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 });
 armButton($('#clrBtn'),'점검 목록 지우기','한 번 더 누르면 지웁니다',async()=>{if(RUN)return;await clearBatch();B=null;RES={};$('#run').hidden=true;$('#start').hidden=false;});
 
@@ -129,6 +177,7 @@ window.addEventListener('beforeunload',e=>{if(RUN){e.preventDefault();e.returnVa
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt||verLt(EXT.version,NEED_EXT)){$('#noext').hidden=false;return;}
   const cfg=await loadConfig();CO=cfg.company;
+  if(await licGate(CO,()=>location.reload()))return;
   if(!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   try{await load();}catch(e){$('#noext').hidden=false;}
 })();

@@ -7,6 +7,7 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();const no=$('#no').value
 $('#newtab').addEventListener('click',e=>{e.preventDefault();open('');});
 $('#kb').addEventListener('click',e=>{e.preventDefault();open('kb.html');});
 $('#batch').addEventListener('click',e=>{e.preventDefault();open('batch.html');});
+loadBoss().then(v=>{$('#batch').hidden=!v;});
 $('#opt').addEventListener('click',e=>{e.preventDefault();chrome.runtime.openOptionsPage();window.close();});
 $('#no').focus();
 Promise.all([loadMe(),loadCompany()]).then(([me,co])=>{

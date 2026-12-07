@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let CO=null,ME='',CUR=null,FORCE=false;
-const GN={v:'위반 — 고치세요',w:'위반 소지·확인 필요',r:'권고'};
+const GN={v:'위반 — 고치세요',i:'중요 — 같은 매물인데 두 광고가 서로 다름',w:'위반 소지·확인 필요',r:'권고'};
 const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 
@@ -23,7 +23,7 @@ function srcHTML(id){if(typeof kbFor!=='function')return '';const xs=kbFor(id);i
 function findingsHTML(r){
   if(!r.out.length)return '<p>지적 사항이 없습니다. 아래 "자동으로 못 보는 것"만 확인하세요.</p>';
   let h='';
-  for(const lv of ['v','w','r']){const xs=r.out.filter(o=>o.lv===lv);if(!xs.length)continue;
+  for(const lv of ['v','i','w','r']){const xs=r.out.filter(o=>o.lv===lv);if(!xs.length)continue;
     h+='<div class="grp"><span class="chip '+lv+'">'+LVN[lv]+'</span>'+GN[lv]+' '+xs.length+'건</div>';
     for(const o of xs)h+='<div class="item"><div><span class="chip '+lv+'">'+H(o.id)+'</span></div><div><h3>'+H(o.t)+'</h3>'+(o.d?'<div class="q">'+hl(o.d,o.mark)+(o.more?' <span class="mut sm">외 '+o.more+'곳</span>':'')+'</div>':'')+'<dl class="meta"><dt>고치는 법</dt><dd>'+H(o.fix||'')+'</dd><dt>근거</dt><dd>'+H(o.b||'')+'</dd>'+(o.fine?'<dt>과태료</dt><dd>'+o.fine+'만원 기준</dd>':'')+'</dl>'+srcHTML(o.id)+'</div></div>';}
   return h;
@@ -40,10 +40,9 @@ function render(no,x,r,url){
   $('#vTitle').textContent=r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과';
   $('#vSub').textContent='판별: '+TYPEN[r.type]+(r.P.whole?' · 건물 전체':' · 호실·일부')+(r.P.deal?' · '+r.P.deal:'')+(x.kind?' (부동산뱅크: '+x.kind+(x.fields&&x.fields['주택구분']?'/'+x.fields['주택구분']:'')+')':'');
   $('#vFine').innerHTML=r.maxV?'이 광고 기준 예상 과태료 최대 <b style="font-size:20px">'+r.maxV+'만원</b><br><span class="sm">한 광고의 여러 위반은 가장 무거운 1개만 부과가 원칙. 고친 뒤 다시 검수하세요.</span>':r.maxW?'확정 위반은 없지만, 확인 항목이 위반으로 판단되면 최대 <b>'+r.maxW+'만원</b>':'자동 점검 범위에서는 과태료 대상이 보이지 않습니다.';
-  $('#open').href=url;
   {const gbn=gbnFrom(url),a=$('#edit');a.href=agencyEditUrl(no,gbn);a.dataset.win='bp_edit_'+no;armEditLink(a);
    a.textContent=gbn?'부동산뱅크에서 이 매물 수정 ↗':'중개회원 관리자 매물관리 열기 ↗';
-   $('#editNote').textContent=gbn?'새 창에서 중개회원 관리자의 수정 화면이 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
+   $('#editNote').textContent=gbn?'새 창에서 수정 화면이 열립니다(당근은 당근 중개사 계정으로 로그인된 크롬에서). 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
   $('#findings').innerHTML=findingsHTML(r);
   $('#chk').innerHTML=r.list.map(z=>'<tr><td>'+H(z.g)+' · '+H(z.k)+'</td><td class="'+(z.ok===true?'ok':z.ok===false?'no':z.ok==='na'?'mut':'wa')+'">'+(z.ok===true?'표시됨':z.ok===false?'문제':z.ok==='na'?'생략 가능':'확인')+'</td><td>'+H(z.v)+'</td></tr>').join('');
   $('#raw').textContent=x.text;
@@ -51,7 +50,9 @@ function render(no,x,r,url){
   document.title='검수 '+no+' · '+(r.cnt.v?'위반 '+r.cnt.v:r.cnt.w?'확인 '+r.cnt.w:'통과');
   try{Promise.resolve(saveHistory({no,title:$('#pTitle').textContent,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}
 }
+let LICBLOCK=false;
 async function run(no){
+  if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
   no=String(no||'').replace(/\D/g,'');
   if(no.length<6){status('매물번호를 숫자로 넣어 주세요.',true);$('#no').focus();return;}
   $('#no').value=no;history.replaceState(null,'','?no='+no);
@@ -67,6 +68,7 @@ async function run(no){
     const sel=$('#type').value;const r=check(x.text,CO,sel==='auto'?x.type:sel);
     render(no,x,r,url);
     status('검수 완료 · '+stamp(new Date()));
+    dgStart(no,x).catch(()=>{});
   }catch(e){
     const m=e&&e.message;
     status(m==='NOEXT'?'이 PC에 검수기 확장 프로그램이 없어 매물번호로 불러올 수 없습니다. 아래 "광고 글 붙여넣어 검수"를 쓰거나, 설치 안내를 따라 확장 프로그램을 설치하세요.':m==='TIMEOUT'?'확장 프로그램이 응답하지 않습니다. 크롬을 다시 열거나 chrome://extensions에서 검수기를 새로고침하세요.':m==='BLOCKED'?'부동산뱅크가 짧은 시간에 요청이 많다고 이 인터넷(IP)을 잠시 차단했습니다(보통 10분). 잠시 뒤 다시 시도하세요.':m==='NOTFOUND'?'부동산뱅크에 노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).':m==='PARSE'?'매물 화면을 읽지 못했습니다. 부동산뱅크 화면 구조가 바뀌었을 수 있습니다.':'부동산뱅크에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.',true);
@@ -78,11 +80,13 @@ $('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;con
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
   const head=['[매물광고 검수] 부동산뱅크 '+CUR.no+' '+$('#pTitle').textContent,'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
   const body=r.out.map(o=>'('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||'')+(typeof kbFor==='function'&&kbFor(o.id).length?' / 참고: '+kbFor(o.id).slice(0,3).map(e=>e.t).join(', '):''));
+  if(DG&&DG.no===CUR.no){const d=DG.r;body.push('','[당근부동산 '+DG.id+'] 위반 '+d.cnt.v+' / 중요 '+d.cnt.i+' / 소지 '+d.cnt.w+' / 권고 '+d.cnt.r);
+    for(const o of d.out)body.push('('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||''));}
   try{await navigator.clipboard.writeText(head.concat(body).join('\n'));$('#copy').textContent='복사됨';setTimeout(()=>$('#copy').textContent='결과 복사',1500);}catch(e){$('#copy').textContent='복사 안 됨';}});
 $('#cmpGo').addEventListener('click',()=>{if(!CUR)return;const t=$('#other').value;if(!t.trim()){$('#cmpSum').textContent='비교할 광고를 붙여넣어 주세요.';return;}
-  const rs=compare([{text:CUR.x.text},{text:t}],CO);const bad=[];
-  $('#cmpOut').innerHTML=rs.map(z=>{if(z.diff)bad.push(z.k);return '<tr class="'+(z.diff?'diff':'')+'"><td>'+H(z.k)+'</td><td>'+H(z.vals[0]==null?'-':z.vals[0])+'</td><td>'+H(z.vals[1]==null?'-':z.vals[1])+'</td><td class="'+(z.diff?'no':'ok')+'">'+(z.diff?'다름':'같음')+'</td></tr>';}).join('');
-  $('#cmpSum').textContent=bad.length?'다른 항목: '+bad.join(', ')+' — 한쪽을 갱신하거나 삭제하세요. 가격이 다르면 거짓 가격 광고(300만원) 대상입니다.':'비교한 항목이 모두 같습니다.';});
+  const rs=compare([{text:CUR.x.text},{text:t}],CO);const pa=parse(CUR.x.text),pb=parse(t);const bv=[],bi=[];
+  $('#cmpOut').innerHTML=rs.map(z=>{const j=crossJudge(z,pa,pb);if(j)(j.lv==='v'?bv:bi).push(z.k);return '<tr class="'+(j?'diff '+j.lv:'')+'"><td>'+H(z.k)+'</td><td>'+H(z.vals[0]==null?'-':z.vals[0])+'</td><td>'+H(z.vals[1]==null?'-':z.vals[1])+'</td><td>'+(j?'<span class="chip '+j.lv+'" title="'+H(j.b)+'">'+LVN[j.lv]+'</span>':(z.vals[0]!=null&&z.vals[1]!=null?'<span class="ok">'+(z.diff?'표기만 다름':'같음')+'</span>':'-'))+'</td></tr>';}).join('');
+  $('#cmpSum').textContent=bv.length||bi.length?[bv.length?'위반: '+bv.join(', ')+' (같은 매물이라 한쪽은 사실과 다른 광고 — 300만원 대상)':'',bi.length?'중요: '+bi.join(', ')+' (위반 기준엔 못 미치지만 서로 다름)':''].filter(Boolean).join(' · ')+' — 실제와 맞는 쪽으로 똑같이 고치세요.':'비교한 항목이 모두 같습니다.';});
 $('#cmpCheck').addEventListener('click',()=>{const t=$('#other').value;if(!t.trim())return;const r=check(t,CO,'auto');$('#otherRes').innerHTML='<h3 style="font-size:20px;margin:18px 0 0">붙여넣은 광고 검수: 위반 '+r.cnt.v+' · 소지 '+r.cnt.w+' · 권고 '+r.cnt.r+'</h3>'+findingsHTML(r);});
 
 function drawHist(){loadHistory().then(h=>{
@@ -97,16 +101,66 @@ $('#pasteGo').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim
 $('#noco-opt').addEventListener('click',e=>{e.preventDefault();openOptions();});
 $('#optBtn').addEventListener('click',e=>{e.preventDefault();if(EXT.ready)openOptions();else status('설정은 확장 프로그램에서 합니다. 먼저 확장 프로그램을 설치하세요.',true);});
 $('#bug').addEventListener('click',async()=>{const r=CUR&&CUR.r;const lines=['[검수기 오류·개선 의견]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'매물번호: '+(CUR?CUR.no:'-')+' '+(CUR?$('#pTitle').textContent:''),'판별: '+(r?TYPEN[r.type]+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'-'),'결과: '+(r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'-'),'','무엇이 이상한가요? → (여기에 적어 주세요)'];try{await navigator.clipboard.writeText(lines.join('\n'));$('#bug').textContent='복사됨 — 대표에게 보내 주세요';setTimeout(()=>$('#bug').textContent='오류·개선 의견 복사',2500);}catch(e){$('#bug').textContent='복사 안 됨';}});
+/* ── 당근부동산 같은 매물 ── */
+let DG=null,DGRUN=0;
+const dgMsg=(h,err)=>{const m=$('#dgMsg');m.innerHTML=h||'';m.style.color=err?'var(--red)':'';};
+const DGERR={NODG:'설정에서 당근부동산 중개소 번호를 넣어 주세요.',TIMEOUT:'당근 화면에서 매물 목록을 읽지 못했습니다(시간 초과). "당근 목록 다시 불러오기"를 눌러 주세요.',CLOSED:'당근 화면이 닫혀 목록을 읽지 못했습니다. "당근 목록 다시 불러오기"를 눌러 주세요.',NOCARDS:'당근 중개소 화면에 매물이 보이지 않습니다. 중개소 번호를 확인하세요.',NOTFOUND:'당근에 없는 매물번호입니다(삭제·거래완료·번호 오류).',NET:'당근부동산에 연결하지 못했습니다.',BADNO:'당근 매물번호를 숫자로 넣어 주세요.',OLDEXT:'당근 검수는 확장 프로그램 2.2부터 됩니다. <a href="install.html">설치 안내</a>에서 다시 받아 설치해 주세요.'};
+async function dgShow(no,x,id,pre,note){
+  const g=pre||await dgFetch(id);if(!CUR||CUR.no!==no)return;
+  const dx=daangnExtract(g.html);if(!dx.ok){dgMsg('당근 매물 화면을 읽지 못했습니다. 당근 화면 구조가 바뀌었을 수 있습니다.',true);return;}
+  const {r,cm}=dgReview(x,dx,CO);
+  const xv=cm.diff.filter(d=>d.j.lv==='v').length,xi=cm.diff.length-xv;
+  DG={no,id:dx.no||id,dx,r,url:g.url};
+  {const e=$('#dgEdit');e.href=dgEditUrl(DG.id);e.dataset.win='dg_edit_'+DG.id;armEditLink(e);dgBtn('edit');}
+  $('#dgRes').hidden=false;
+  const tot=(r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'')+(r.cnt.i?'<span class="chip i">중요 '+r.cnt.i+'</span>':'');const tw=r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
+  $('#dgHead').innerHTML='<b>당근 '+H(DG.id)+'</b> '+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+
+    ' <a href="'+H(DG_BASE+'articles/'+DG.id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a> <a href="'+H(dgEditUrl(DG.id))+'" target="_blank" rel="noopener">당근에서 수정 ↗</a>';
+  $('#dgCmp').innerHTML=cm.keep.length?'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>부동산뱅크</th><th>당근</th><th>판정</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
+  $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(r.cnt.v||r.cnt.i||r.cnt.w);
+  dgMsg((note||'같은 매물을 찾아 함께 검수했습니다.')+(cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.'));
+}
+/* 부동산뱅크 수정 버튼 옆 당근 버튼: 찾는 중 → 수정 / 다시 찾기 / 매물 없음 */
+function dgBtn(st){for(const [id,k] of [['#dgEdit','edit'],['#dgRe','retry'],['#dgBusy','busy'],['#dgNone','none']])$(id).hidden=st!==k;}
+async function dgStart(no,x,opt){
+  const box=$('#dg');const run=++DGRUN;DG=null;$('#dgRes').hidden=true;dgBtn('hide');
+  if(!EXT.ready){box.hidden=true;return;}
+  box.hidden=false;
+  if(!dgReady()){dgMsg(DGERR.OLDEXT);return;}
+  if(!(CO&&String(CO.daangn||'').trim())){dgMsg('설정에서 <b>당근부동산 중개소 번호</b>를 넣으면 같은 매물을 찾아 함께 검수합니다. 대표에게 받은 새 설정 코드를 넣어도 됩니다.');return;}
+  const k=dgBankKey(x);
+  dgMsg('당근부동산에서 같은 매물을 찾는 중…'+(opt&&opt.force?' 당근 중개소 화면이 잠깐 열렸다 닫힙니다.':' (오랜만이면 당근 중개소 화면이 잠깐 열렸다 닫힙니다)'));
+  dgBtn('busy');
+  let idx;try{idx=await dgIndex(opt&&opt.force);}catch(e){if(run===DGRUN){dgMsg(DGERR[e&&e.message]||'당근 목록을 불러오지 못했습니다.',true);dgBtn(e&&e.message==='NODG'?'hide':'retry');}return;}
+  if(run!==DGRUN||!CUR||CUR.no!==no)return;
+  const items=idx.items||[];const age=Math.round((Date.now()-idx.at)/60000);
+  const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건)';
+  const tryList=async(cands,priceDiff)=>{for(const c of cands.slice(0,3)){let g;try{g=await dgFetch(c.c.id);}catch(e){continue;}if(run!==DGRUN)return true;const dx0=daangnExtract(g.html);const v=dgVerify(k,dx0);if(v.ok&&dgIdOk(x,dx0,priceDiff)){await dgShow(no,x,c.c.id,g,priceDiff?'가격만 다른 당근 매물을 찾았습니다 — 한쪽 가격이 옛것일 수 있습니다.':null);return true;}await new Promise(r=>setTimeout(r,400));}return false;};
+  if(await tryList(dgCandidates(k,items,true),false))return;
+  if(run!==DGRUN)return;
+  if(await tryList(dgCandidates(k,items,false),true))return;
+  if(run!==DGRUN)return;
+  dgBtn((opt&&opt.force)||Date.now()-idx.at<120000?'none':'retry');
+  dgMsg('당근부동산에서 같은 매물을 찾지 못했습니다'+ageTxt+'. 당근에 올리지 않았거나, 최근에 올렸으면 "당근 목록 다시 불러오기"를, 번호를 알면 위 칸에 넣어 주세요.');
+}
+$('#dgRefresh').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});
+$('#dgRe').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});
+$('#dgGo').addEventListener('click',async()=>{if(!CUR)return;const id=dgArticleId($('#dgNo').value);if(!id){dgMsg(DGERR.BADNO,true);return;}
+  DGRUN++;$('#dgRes').hidden=true;dgMsg('당근 매물 '+id+'을 불러오는 중…');try{await dgShow(CUR.no,CUR.x,id,null,'입력한 번호의 당근 매물을 검수했습니다.');}catch(e){dgMsg(DGERR[e&&e.message]||'당근 매물을 불러오지 못했습니다.',true);}});
+$('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();});
+
 (async()=>{
   if(await checkUpdate())return;
   const hasExt=await waitExt(1500);
   const cfg=await loadConfig();CO=cfg.company;ME=cfg.me||'';
+  LICBLOCK=await licGate(CO,()=>{LICBLOCK=false;$('#go').disabled=!hasExt;$('#pasteGo').disabled=false;});
+  if(LICBLOCK){$('#go').disabled=true;$('#pasteGo').disabled=true;}
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
-  if(hasExt&&verLt(EXT.version,NEED_EXT))$('#oldext').hidden=false;
+  if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   drawHist();
   const q=new URLSearchParams(location.search).get('no');
-  if(q)run(q);else $('#no').focus();
+  if(q&&!LICBLOCK)run(q);else $('#no').focus();
 })();
 }

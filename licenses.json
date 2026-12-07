@@ -1,0 +1,24 @@
+{
+ "v": 1,
+ "graceUntil": "2026-12-31",
+ "kdf": {
+  "salt": "uNtWvB5HhlYqqW2U7Y/Yuw==",
+  "iter": 200000
+ },
+ "keys": {
+  "1573f943e93364c8b8614fb37c83a155dbdb48a8a4aa37a328e3fd5ba301959e": {
+   "on": true,
+   "exp": "",
+   "n": "J1rLV46So8lwU4UF.96W/eMetbTVs6b3pZ4VmVSfrdRade6qRTL/gQMqeZ0AGs9mJXJBZ2SibJQ==",
+   "c": "xNGQKe4MN36slPb7.YbrSa6IRmIw0O20HVQGE8P+M55kBOQcYtrdN+5A4OJ8C",
+   "t": "2026-12-07"
+  },
+  "9202d46cd857936af68344e5d9549c7fbde0929663fab5d4038ba6db2f3cbae2": {
+   "on": true,
+   "exp": "",
+   "n": "e/rq6BfMAbUcvIi1.J9fTUVRp96aYj3gyxnqUupczV/OT9hxShXubx7GzoiOJ0bBSZoU=",
+   "c": "qic5BFj+GLy2uzsL.2+fZdxjdrAEYdjIwJ6STzBFKectgr2E7TTb/gq8kxxI2",
+   "t": "2026-12-07"
+  }
+ }
+}

@@ -1,0 +1,153 @@
+/* 당근부동산 — 공개 매물 화면 읽기, 같은 매물 찾기 (부동산뱅크와 대조) */
+const DG_BASE='https://realty.daangn.com/';
+function dgArticleId(s){s=String(s||'').trim();const m=s.match(/articles\/(\d{4,10})/)||s.match(/^(\d{4,10})$/);return m?m[1]:'';}
+function dgBizId(s){s=String(s||'').trim();const m=s.match(/biz-profiles\/(\d{3,10})/)||s.match(/^(\d{3,10})$/);return m?m[1]:'';}
+const dgNorm=s=>String(s==null?'':s).replace(/ /g,' ').replace(/m²|m2(?![\d])/g,'㎡').replace(/[ \t]+/g,' ').trim();
+
+/* 금액 "2억 2,000" / "1,000 / 30" → 만원 숫자 */
+function dgMan(s){s=String(s||'').replace(/,/g,'').replace(/만\s*원?/g,'').trim();const m=s.match(/(?:(\d+(?:\.\d+)?)\s*억)?\s*(\d+)?/);if(!m||(m[1]==null&&m[2]==null))return null;return Math.round((m[1]?parseFloat(m[1])*10000:0)+(m[2]?+m[2]:0));}
+/* "매매 2억 2,000만원" "월세 1,000 / 30만원" "전세 2억" → {deal,price,dep,rent} */
+function dgDeal(s){s=dgNorm(s);const m=s.match(/(매매|전세|월세|단기\s*임대|단기)\s*(.*)$/);if(!m)return null;const deal=/단기/.test(m[1])?'단기':m[1];const rest=m[2];
+  if(deal==='월세'||deal==='단기'||/\//.test(rest)){const p=rest.split('/');return {deal,dep:dgMan(p[0]),rent:dgMan(p[1]||'')};}
+  return {deal,price:dgMan(rest)};}
+
+/* 관리비 상세보기(화면 데이터에 들어 있는 값) → "부과방식 : … / 포함항목(사용료) : … / 별도 부과 : …" */
+const DG_FEE={WATERWORKS:'수도',ELECTRIC:'전기',GAS:'가스',INTERNET:'인터넷',TV:'TV',BOILER:'난방',HEATING:'난방',COMMON:'일반(공용) 관리비',CLEANING:'청소비',ELEVATOR:'승강기',PARKING:'주차비',ETC:'기타'};
+function dgFeeDetail(html,no){try{
+  let rid='';if(no){const m=html.match(new RegExp('__typename:"Article",originalId:"'+no+'"[\\s\\S]{0,4000}?\\bid:"([\\w-]+)"'));if(m)rid=m[1];}
+  const a=no?html.indexOf('__typename:"Article",originalId:"'+no+'"'):-1;const seg=a>=0?html.slice(a,a+20000):html;
+  const ct=(seg.match(/manageCostChargeType:"?(\w+)"?/)||[])[1]||'';
+  const re=rid?new RegExp('__id:"client:'+rid+':includeManageCostOptionV3:\\d+"[^}]*\\}','g'):/__typename:"ArticleManageCostOptionDetail"[^}]*\}/g;
+  const inc=[],sep=[];for(const m of html.matchAll(re)){const o=m[0];const op=(o.match(/option:"(\w+)"/)||[])[1];const pay=(o.match(/payOption:"?(\w+)"?/)||[])[1];const fc=(o.match(/fixedCost:"?([\d.]+)"?/)||[])[1];const cn=(o.match(/customOptionName:"([^"]+)"/)||[])[1];
+    const nm=cn||DG_FEE[op]||op;if(!nm||pay==='NONE')continue;if(pay==='FIXED'||pay==='INCLUDED')inc.push(nm+(fc?' '+fc+'만원':''));else sep.push(nm);}
+  if(!ct&&!inc.length&&!sep.length)return '';
+  const typ={FIXED:'정액',ETC:'기타 부과',ACTUAL:'실비',AVERAGE:'월평균'}[ct]||ct;
+  return [typ?'부과방식 : '+typ:'',inc.length?'포함항목(사용료) : '+inc.join(', '):'',sep.length?'별도 부과 : '+sep.join(', ')+' (사용량에 따라)':''].filter(Boolean).join(' / ');
+}catch(e){return '';}}
+
+/* 공개 매물 화면 HTML → 검수용 텍스트(부동산뱅크와 같은 "항목\t값" 형식) */
+function daangnExtract(html){
+  const d=new DOMParser().parseFromString(html,'text/html');
+  const ld=[];for(const s of d.querySelectorAll('script[type="application/ld+json"]')){try{const j=JSON.parse(s.textContent);for(const x of (j['@graph']||[j]))if(x)ld.push(x);}catch(e){}}
+  const place=ld.find(x=>Array.isArray(x.additionalProperty))||{};
+  const listing=ld.find(x=>[].concat(x['@type']||[]).includes('RealEstateListing'))||{};
+  const AP={};(place.additionalProperty||[]).forEach(p=>{if(p&&p.name)AP[p.name]=dgNorm(p.value);});
+  const sec=name=>d.querySelector('[data-guide-section="'+name+'"]');
+  const rows={};d.querySelectorAll('[data-guide-row]').forEach(r=>{const k=r.getAttribute('data-guide-row').trim();const kids=[...r.children];const v=dgNorm((kids.length>1?kids.slice(1).map(x=>x.textContent).join(' '):r.textContent.replace(k,'')).replace(/상세보기|복사/g,''));if(k&&!(k in rows))rows[k]=v;});
+  const h1=dgNorm((d.querySelector('h1')||{}).textContent);
+  const h2=[...d.querySelectorAll('h2')].map(h=>dgNorm(h.textContent));
+  const dealTxt=h2.find(t=>/^(매매|전세|월세|단기)/.test(t))||(h1.match(/(매매|전세|월세|단기)[^|]*$/)||[''])[0];
+  const D=dgDeal(dealTxt)||{};
+  const T=el=>{if(!el)return '';const c=el.cloneNode(true);c.querySelectorAll('script,style,svg,h2,button').forEach(x=>x.remove());c.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));c.querySelectorAll('p,div,li').forEach(x=>x.append('\n'));return c.textContent.replace(/ /g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();};
+  const descEl=sec('매물 설명');const descP=descEl&&descEl.querySelector('p');
+  const desc=descP?descP.textContent.replace(/ /g,' ').replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim():T(descEl);
+  const locEl=sec('위치');let loc=AP.streetAddress||'';
+  const addr=(place.address&&place.address.streetAddress)||dgNorm(place.name)||'';
+  if(locEl){const a=[...locEl.querySelectorAll('span')].map(x=>dgNorm(x.textContent)).find(t=>/(시|군|구)\s/.test(t)&&/\d|동|리/.test(t)&&t.length<120);loc=a||addr;}else loc=addr;
+  loc=dgNorm(loc).replace(/[\s·]+$/,'');
+  const kind=AP.propertyType||'';const use=rows['건축물 용도']||AP.buildingUsage||'';
+  const L=[];const fields={};const put=(k,v)=>{v=dgNorm(v);if(!v)return;fields[k]=v;L.push(k+'\t'+v);};
+  put('매물종류',kind);
+  put('소재지',loc||addr);
+  put('거래유형',D.deal||'');
+  if(D.deal==='매매')put('매매가',D.price!=null?D.price.toLocaleString()+' 만원':'');
+  else if(D.deal==='전세')put('전세가',D.price!=null?D.price.toLocaleString()+' 만원':'');
+  else if(D.deal)put('보증금/월세',(D.dep!=null?D.dep.toLocaleString():'')+'/'+(D.rent!=null?D.rent.toLocaleString():'')+' 만원');
+  put('건축물용도',use);
+  const R=k=>rows[k]||'';
+  const area=v=>dgNorm(v).replace(/\s*\([\d.]+\s*평\)/,'');
+  if(R('전용면적')||place.floorSize)put('전용면적',R('전용면적')?area(R('전용면적')):(place.floorSize.value+' ㎡'));
+  if(R('공급면적')||AP.supplyArea)put('공급/계약면적',area(R('공급면적')||AP.supplyArea));
+  if(R('대지면적'))put('대지면적',area(R('대지면적')));
+  if(R('연면적'))put('연면적',area(R('연면적')));
+  {const fl=R('층')||((AP.floor||'')+(AP.topFloor?' / '+AP.topFloor:''));const m=fl.match(/^\s*(.+?)\s*\/\s*(\d+)\s*층/);put('해당층/총층',m?(m[1].replace(/층$/,'')+' / '+m[2]+'층'):fl);}
+  {const rb=R('방/욕실 수');const r=(rb.match(/방\s*(\d+)/)||[])[1]??(place.numberOfRooms!=null?String(place.numberOfRooms):'');const b=(rb.match(/욕실\s*(\d+)/)||[])[1]??(place.numberOfBathroomsTotal!=null?String(place.numberOfBathroomsTotal):'');if(r!=='')put('방수',r+'개');if(b!=='')put('욕실수',b+'개');}
+  put('방향',R('방향')||AP.buildingOrientation);
+  {const pk=R('총 주차 대수')||AP.parking;put('총주차대수',/^(불가|불가능|없음)$/.test(pk)?'주차 '+pk:pk);}
+  put('관리비',R('관리비')||AP.manageCost);
+  {const fd=dgFeeDetail(html,R('매물번호'));if(fd)put('관리비 상세',fd);}
+  put('입주가능일',R('입주 가능일')||AP.moveInDate);
+  put('사용승인일',(R('사용승인일 (연식)')||R('사용승인일')||'').replace(/\s*\(\d+년차\)/,'')||(place.yearBuilt?place.yearBuilt+'년':''));
+  for(const k of ['권리금','융자금','현재 업종','업종','난방','해당 동','동']){if(R(k))put(k.replace(/\s+/g,''),R(k));}
+  const no=R('매물번호')||(String(listing.url||'').match(/articles\/(\d+)/)||[])[1]||'';
+  const seller=listing.offers&&listing.offers.seller&&listing.offers.seller.name||'';
+  if(desc){L.push('상세설명');L.push(desc);}
+  if(seller)L.push('중개사무소\t'+seller);
+  return {ok:!!(D.deal&&(rows['매물번호']||place.additionalProperty)),no,title:h1,text:L.join('\n'),fields,kind,seller,
+    type:typeof kindToType==='function'?kindToType(/빌라|투룸/.test(kind)?'빌라':kind,use,''):'auto',D};
+}
+
+/* 프로필 목록 카드 글 → 비교용 값 */
+function dgCard(it){const t=dgNorm(String(it.t||'').replace(/\n/g,' ¦ '));const parts=t.split('¦').map(s=>s.trim()).filter(s=>s&&s!=='·');
+  const dealPart=parts.find(p=>/^(매매|전세|월세|단기)/.test(p))||'';const D=dgDeal(dealPart)||{};
+  const am=t.match(/(전용|공급|계약|연|대지)\s*[\d.]+\s*평\s*\(([\d.]+)\s*㎡\)/);const fm=t.match(/(반지하|옥탑|저층|중층|고층|지하\s*\d+\s*층|\d+\s*층)/);
+  const di=parts.indexOf(dealPart);const where=di>=0&&parts[di+1]&&!/평|층/.test(parts[di+1])?parts[di+1]:'';
+  return {id:String(it.id),kind:parts[0]||'',D,areaKind:am?am[1]:'',area:am?parseFloat(am[2]):null,floor:fm?fm[1].replace(/\s/g,'').replace(/^(\d+)층$/,'$1'):'',where,raw:t};}
+
+/* 부동산뱅크 추출값 → 비교 기준 */
+function dgBankKey(x){const f=x.fields||{};const g=k=>f[k]||'';
+  const dealRaw=g('거래유형');const deal=/매매/.test(dealRaw)?'매매':/전세/.test(dealRaw)?'전세':/월세/.test(dealRaw)?'월세':/단기/.test(dealRaw)?'단기':'';
+  let price=null,dep=null,rent=null;
+  if(deal==='매매')price=dgMan(g('매매가')||g('매물가'));else if(deal==='전세')price=dgMan(g('전세가')||g('보증금')||g('매물가'));
+  else{const v=g('보증금/월세')||g('매물가');const p=v.split('/');dep=dgMan(p[0]);rent=dgMan(p[1]||'');}
+  const num=s=>{const m=String(s||'').replace(/,/g,'').match(/([\d.]+)\s*㎡/)||String(s||'').replace(/,/g,'').match(/([\d.]+)/);return m?parseFloat(m[1]):null;};
+  const excl=num(g('전용면적'));const supply=num((g('공급/계약면적')||g('공급면적')||g('계약면적')).split('/')[0]);const gross=num(g('연면적'));
+  const fl=g('해당층/총층')||g('지하층/총층');const floor=(fl.match(/^\s*([^/]+?)\s*\//)||[])[1]||'';
+  const addr=g('소재지');const dong=(addr.match(/([가-힣0-9]+(?:동|리|가))(?:\s|$|\d)/)||[])[1]||'';
+  return {deal,price,dep,rent,excl,supply,gross,floor:floor.replace(/층$/,'').trim(),dong,addr};}
+
+const dgPriceEq=(k,D)=>k.deal&&D.deal===k.deal&&(k.deal==='매매'||k.deal==='전세'?(k.price!=null&&k.price===D.price):(k.dep===D.dep&&k.rent===D.rent));
+function dgFloorEq(a,b){a=String(a||'').replace(/층/g,'');b=String(b||'').replace(/층/g,'');if(!a||!b)return null;const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return +a===+b;return a.replace(/\s/g,'')===b.replace(/\s/g,'');}
+/* 후보 고르기: 같은 거래·가격 → 면적·층으로 순위. samePrice=false 면 가격 빼고(가격 바뀐 매물 찾기) */
+function dgCandidates(k,items,samePrice){
+  const out=[];
+  for(const it of items){const c=dgCard(it);if(!c.D.deal||c.D.deal!==k.deal)continue;
+    if(samePrice&&!dgPriceEq(k,c.D))continue;
+    let s=samePrice?3:0;
+    /* 당근 카드는 평은 공급, ㎡는 전용인 경우가 있어 뱅크의 전용·공급·연면적 중 가장 가까운 값과 비교 */
+    const bases=[k.excl,k.supply,k.gross].filter(v=>v!=null);
+    if(c.area!=null&&bases.length){const dA=Math.min(...bases.map(b=>Math.abs(c.area-b)));if(dA<=1.01)s+=2;else if(dA<=3)s+=0.5;else s-=3;}
+    const fe=dgFloorEq(k.floor,c.floor);if(fe===true)s+=1;else if(fe===false)s-=1;
+    if(k.dong&&c.where&&c.where.includes(k.dong))s+=1;
+    if(!samePrice&&s<2.5)continue;
+    out.push({c,s});}
+  return out.sort((a,b)=>b.s-a.s);
+}
+/* 후보 화면을 열어 확정: 전용면적(0.06㎡ 이내)과 동이 같아야 같은 매물 */
+function dgVerify(k,dx){const f=dx.fields||{};const num=s=>{const m=String(s||'').replace(/,/g,'').match(/([\d.]+)/);return m?parseFloat(m[1]):null;};
+  const e=num(f['전용면적']);const sameArea=(k.excl!=null&&e!=null)?Math.abs(k.excl-e)<=0.06:(k.supply!=null&&num(f['공급/계약면적'])!=null?Math.abs(k.supply-num(f['공급/계약면적']))<=0.06:null);
+  const sameDong=k.dong?String(f['소재지']||'').includes(k.dong):null;
+  return {sameArea,sameDong,ok:sameArea!==false&&sameDong!==false&&(sameArea===true||sameDong===true)};}
+
+function dgPost(r,dx){
+  /* 당근 화면에는 사무소 정보가 링크로만 보임 → 개별 "없음" 대신 하나로 묶어 확인 필요로 */
+  const off=r.out.filter(o=>/^A[2-5]$/.test(o.id));
+  r.out=r.out.filter(o=>!/^A[2-5]$/.test(o.id)&&o.id!=='B4w');
+  if(off.length){const names=off.map(o=>o.t.replace(/이?가? 없습니다.*$/,'').replace(/^등록관청에 신고된 /,'').replace(/\(개업공인중개사\)\s*/,'').trim());
+    r.out.unshift({id:'DG1',lv:'w',cat:'명시사항',t:'당근 매물 화면에 바로 보이지 않는 사무소 정보: '+names.join(', '),d:'당근은 이 정보를 "중개사무소 정보"(프로필)·"전화번호 보기"로만 보여 줍니다',b:'영 제17조의2①1호 · 명시사항 고시 제4조 — 링크 표시로 충분한지는 확인되지 않음',fix:'매물 설명 끝에 "중개사무소 명칭·소재지·등록번호·대표자·전화번호"를 함께 적어 두세요.'});}
+  r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  return r;}
+/* 당근 중개사 화면의 매물 수정 주소 (매물번호 = 공개 매물 화면 번호) */
+const dgEditUrl=id=>DG_BASE+'ceo/articles/'+String(id).replace(/\D/g,'')+'/edit';
+/* 같은 매물인지 한 번 더: 건물 정보(사용승인 연도·총층)가 둘 다 있는데 다르면 다른 건물일 가능성이 큼.
+   가격까지 다른 후보는 하나만 달라도 제외, 가격이 같은 후보는 둘 다 다를 때 제외 */
+function dgIdOk(x,dx,priceDiff){
+  const a=parse(x.text),b=parse(dx.text);let c=0;
+  if(a.appr&&b.appr&&a.appr.y&&b.appr.y&&+a.appr.y!==+b.appr.y)c++;
+  if(a.floor&&b.floor&&a.floor.total&&b.floor.total&&+a.floor.total!==+b.floor.total)c++;
+  return priceDiff?c===0:c<2;
+}
+/* 부동산뱅크 광고(x)와 당근 광고(dx)를 함께 검수: 당근 광고 자체 지적 + 두 광고 비교(위반 DG2 / 중요 DG3) — 한 건 검수·일괄 점검 공용 */
+function dgReview(x,dx,S){
+  const r=dgPost(check(dx.text,S,dx.type),dx);
+  const rows=compare([{text:x.text},{text:dx.text}],S)||[];
+  const pa=parse(x.text),pb=parse(dx.text);
+  const keep=rows.filter(rw=>rw.vals[0]!=null||rw.vals[1]!=null);
+  for(const rw of keep)rw.j=crossJudge(rw,pa,pb);
+  const diff=keep.filter(rw=>rw.j);
+  r.out=diff.map(rw=>({id:rw.j.lv==='v'?'DG2':'DG3',lv:rw.j.lv,cat:'두 광고 불일치',t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1],b:rw.j.b,fine:rw.j.fine,fix:rw.j.fix,k:rw.k})).concat(r.out);
+  r.cnt={v:r.out.filter(o=>o.lv==='v').length,i:r.out.filter(o=>o.lv==='i').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  return {r,cm:{keep,diff}};
+}
+
+if(typeof module!=='undefined')module.exports={dgEditUrl,dgIdOk,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};

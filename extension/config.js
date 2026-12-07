@@ -1,6 +1,6 @@
 /* 회사 기준값은 이 파일에 넣지 않습니다(설치 파일이 인터넷에 공개되므로).
    대표가 설정에서 입력하고 "설정 코드"로 직원 PC에 나눠 줍니다. */
-const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:''};
+const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:'',daangn:''};
 function loadCompany(){return new Promise(res=>{try{chrome.storage.sync.get(['company'],r=>{res(Object.assign({},DEFAULT_COMPANY,(r&&r.company)||{}));});}catch(e){res(Object.assign({},DEFAULT_COMPANY));}});}
 function loadMe(){return new Promise(res=>{try{chrome.storage.local.get(['me'],r=>res((r&&r.me)||''));}catch(e){res('');}});}
 function loadHistory(){return new Promise(res=>{try{chrome.storage.local.get(['history'],r=>res((r&&r.history)||[]));}catch(e){res([]);}});}
@@ -17,3 +17,7 @@ async function pinHash(pin,salt){const d=new TextEncoder().encode(salt+'|'+Strin
 async function makeLock(pin){const salt=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');return {salt,hash:await pinHash(pin,salt)};}
 async function checkPin(pin){const l=await loadLock();if(!l)return false;return (await pinHash(pin,l.salt))===l.hash;}
 function companyEmpty(c){return !c||!(c.name||'').trim();}
+
+/* 대표 PC 표시 — 이 PC에만 저장(설정 코드로 퍼지지 않음). 켜진 PC에서만 일괄 점검 상자·메뉴가 보임 */
+function loadBoss(){return new Promise(res=>{try{chrome.storage.local.get(['boss'],r=>res(!!(r&&r.boss)));}catch(e){res(false);}});}
+function saveBoss(v){return new Promise(res=>chrome.storage.local.set({boss:!!v},res));}
