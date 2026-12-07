@@ -72,5 +72,5 @@ $('#connect').addEventListener('click',connect);
 $('#forget').addEventListener('click',()=>{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);TOK='';PASS='';$('#main').hidden=true;$('#setMsg').textContent='이 PC에서 접근 키와 관리 비밀번호를 지웠습니다.';});
 window.addEventListener('beforeunload',e=>{if(/저장하지 않은/.test($('#saveMsg').textContent)){e.preventDefault();e.returnValue='';}});
 try{TOK=localStorage.getItem(K_TOK)||'';PASS=localStorage.getItem(K_PASS)||'';}catch(e){}
-if(TOK&&PASS)connect();
+(async()=>{if(typeof checkUpdate==='function'&&await checkUpdate())return;if(TOK&&PASS)connect();})();
 }
