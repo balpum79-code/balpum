@@ -16,7 +16,7 @@ function seal(r){
     :'<text x="100" y="118" text-anchor="middle" font-size="36" font-weight="800" fill="'+c+'">통과</text><text x="100" y="160" text-anchor="middle" font-size="15" font-weight="700" fill="'+c+'">발품부동산</text>');
 }
 function hl(line,mark){const e=H(line);if(!mark)return e;const m=H(mark);const i=e.indexOf(m);return i<0?e:e.slice(0,i)+'<mark>'+m+'</mark>'+e.slice(i+m.length);}
-function kbItem(e){return '<li><span class="chip k">'+H(KB_KINDS[e.k]||e.k)+'</span> <b>'+H(e.t)+'</b> <span class="mut sm">'+H(e.d||'')+'</span><span class="g">'+H(e.g)+'</span>'+(e.u?'<a href="'+H(e.u)+'" target="_blank" rel="noopener">원문 보기</a>':'')+'</li>';}
+function kbItem(e){return '<li><span class="chip k">'+H(KB_KINDS[e.k]||e.k)+'</span> <b>'+H(e.t)+'</b> <span class="mut sm">'+H(e.d||'')+'</span><span class="g">'+H(e.g)+'</span>'+(e.x?'<span class="x">⚠ '+H(e.x)+'</span>':'')+(e.u?'<a href="'+H(e.u)+'" target="_blank" rel="noopener">원문 보기</a>':'')+'</li>';}
 function srcHTML(id){if(typeof kbFor!=='function')return '';const xs=kbFor(id);if(!xs.length)return '';
   const kinds=[...new Set(xs.map(e=>KB_KINDS[e.k]))].slice(0,4).join('·');
   return '<details class="src"><summary>관련 근거 '+xs.length+'건 — '+H(kinds)+'</summary><ul>'+xs.map(kbItem).join('')+'</ul></details>';}

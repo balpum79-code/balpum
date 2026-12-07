@@ -31,6 +31,7 @@ summary{cursor:pointer;font-weight:700;font-size:18px}
 .src li,.kbl li{border-left:3px solid var(--line);padding:6px 0 6px 12px;margin:6px 0;font-size:14px}
 .src li b,.kbl li b{font-weight:700}
 .src .g,.kbl .g{display:block;margin-top:2px}
+.src .x,.kbl .x{display:block;margin-top:4px;padding:4px 8px;border-radius:6px;background:#fff4e5;color:#8a4b00;font-size:13px}
 .src a,.kbl a{white-space:nowrap}
 button.x{min-height:32px;padding:0 10px;font-size:14px;border-color:var(--line);font-weight:600}
 button.x[data-armed]{border-color:var(--red);color:var(--red)}
