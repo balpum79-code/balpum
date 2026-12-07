@@ -132,6 +132,12 @@ function parse(text,forceType,S){
   P.mixed=/상가주택|점포주택|주상복합(?!\s*아파트)/.test((f.kindv?f.kindv.v:'')+' '+(f.hkind?f.hkind.v:'')+' '+t.slice(0,200));
   const unitFloor=!!(f.floor&&/해당층/.test(f.floor.label));
   P.whole=!!f.wfloor||(!!(P.areas.gross&&P.areas.gross.val!=null)&&!unitFloor)||/건물\s*전체|통\s*(?:매매|건물|임대)|건물\s*통/.test(t.slice(0,500));
+  /* 건물·호실의 일부("1층 일부", "101호 일부", "일부 임대") — 건물 전체로 보지 않음 */
+  {const PRE=/(\d+\s*층|지하\s*\d*\s*층|\d+\s*호|[가-힣A-Za-z0-9]+동)\s*(?:의\s*)?일부|일부\s*(?:임대|사용|층|호|공간)|부분\s*임대/;
+   /* 소재지·층·매물명에서만 찾음(본문의 중개사무소 주소 "104호 일부" 같은 것을 잘못 잡지 않게) */
+   const src=[f.addr&&f.addr.v,f.floor&&f.floor.v,f.wfloor&&f.wfloor.v,f.title&&f.title.v].filter(Boolean).join(' \n ');
+   const pm=src.match(PRE);P.partial=pm?pm[0].replace(/\s+/g,' ').trim():'';
+   if(P.partial)P.whole=false;}
   P.area=P.whole&&P.areas.gross&&P.areas.gross.val!=null?Object.assign({basis:'gross'},P.areas.gross):(P.areas.excl?Object.assign({basis:'excl'},P.areas.excl):null);
   // 층
   P.floor={};
@@ -468,6 +474,21 @@ function check(text,S,forceType){
   const now=new Date();const nowYM=now.getFullYear()*12+now.getMonth()+1;
   const dd=findAllLines(P,/((?:20)?\d{2})\s*년\s*(\d{1,2})\s*월/).filter(x=>/입주|이사|까지|가능|협의|오셔도/.test(x.text)&&!/승인|준공|사용검사|분양|모집|거래일/.test(x.text));
   for(const x of dd){let y=+x.m[1];if(y<100)y+=2000;if(y*12+(+x.m[2])<nowYM){add({id:'C20',lv:'r',cat:'부당광고',t:'이미 지난 날짜가 적혀 있습니다',d:x.text.trim(),mark:x.hit,b:'명시사항 고시 제6조7호 · 오래된 광고 방치 위험',fix:'입주가능일과 문구를 지금 기준으로 고치세요.'});break;}}
+  // 건물·호실 일부 — 면적은 그 부분의 면적(실측·계약서 기준), 전체를 뜻하는 표현과 섞지 않기
+  if(P.partial&&T!=='land'){
+    ok('일부 물건',P.partial);
+    const whole=findLine(P,/(?:\d+\s*층|\d+\s*호)\s*전체|통\s*임대|통\s*으로\s*(?:임대|사용)|전\s*층\s*(?:임대|사용)|단독\s*사용|층\s*전체/);
+    if(whole&&!/일부/.test(whole.text))add({id:'B13a',lv:'w',cat:'부당광고',t:'일부 물건인데 "전체·통임대"로 읽히는 표현이 있습니다',d:'표시 '+P.partial+' · 본문 "'+whole.text.trim().slice(0,60)+'"',mark:whole.hit,b:'부당광고 고시 제6조 (사실과 다르게·오인 우려)',fine:0,fix:'실제로 쓰는 범위(예: "1층 일부, 약 1/3 구역")를 한 가지로 맞춰 적으세요.'});
+    const ex=A.excl,gr=A.gross;
+    if(has(ex)&&has(gr)&&Math.abs(ex.val-gr.val)<=0.05)add({id:'B13c',lv:'w',cat:'명시사항',t:'일부 물건인데 전용면적이 건물 전체 연면적과 같습니다',d:'전용 '+ex.raw+' / 연면적 '+gr.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fine:50,fix:'임대하는 부분만의 면적(실측·계약서 기준)을 전용면적에 적으세요.'});
+    else if(!has(ex)&&has(gr)&&!out.some(o=>o.id==='B2'))add({id:'B13d',lv:'v',cat:'명시사항',t:'일부 물건인데 그 부분의 전용면적이 없습니다',d:P.partial,b:'명시사항 고시 제6조2호 (전용면적) · 감시센터 문답(실측·계약서상 전용면적 가능)',fine:50,fix:'임대하는 부분의 면적을 실측·계약서 기준으로 "전용 66㎡"처럼 ㎡로 적으세요.'});
+    else if(has(ex)&&!/실측|계약서|도면|임대\s*면적\s*기준|대장\s*면적|전유\s*면적/.test(t))add({id:'B13b',lv:'r',cat:'명시사항',t:'일부 물건 — 면적의 근거를 적어 두세요',d:P.partial+' · 전용 '+ex.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fix:'예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});
+  }
+  // 면적을 "약 N㎡"로 — 구분등기 안 된 건물 일부 등은 실측·계약서상 면적을 근거와 함께 정확히
+  {const am=findLine(P,/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
+   if(am){const m=am.text.match(/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
+     add({id:'C27',lv:'r',cat:'명시사항',t:'면적을 "약"으로 적었습니다',d:am.text.trim(),mark:m?m[0]:am.hit,b:'명시사항 고시 제6조2호 (전용면적 ㎡) · 감시센터 문답(대장으로 확인이 어려우면 실측·계약서상 전용면적)',
+       fix:'"약" 대신 면적 칸과 같은 숫자에 근거를 붙이세요. 예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});}}
   // 임대면적 in 매매
   if(P.deal==='매매'){const im=findLine(P,/임대\s*면적/);if(im)add({id:'C10',lv:'r',cat:'부당광고',t:'매매 광고에 "임대면적" 용어',d:im.text.trim(),mark:im.hit,b:'용어 오인',fix:'"공급면적"(오피스텔은 "계약면적")으로 쓰세요.'});}
 
