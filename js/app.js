@@ -42,7 +42,7 @@ function render(no,x,r,url){
   $('#vFine').innerHTML=r.maxV?'이 광고 기준 예상 과태료 최대 <b style="font-size:20px">'+r.maxV+'만원</b><br><span class="sm">한 광고의 여러 위반은 가장 무거운 1개만 부과가 원칙. 고친 뒤 다시 검수하세요.</span>':r.maxW?'확정 위반은 없지만, 확인 항목이 위반으로 판단되면 최대 <b>'+r.maxW+'만원</b>':'자동 점검 범위에서는 과태료 대상이 보이지 않습니다.';
   {const gbn=gbnFrom(url),a=$('#edit');a.href=agencyEditUrl(no,gbn);a.dataset.win='bp_edit_'+no;armEditLink(a);
    a.textContent=gbn?'부동산뱅크에서 이 매물 수정 ↗':'중개회원 관리자 매물관리 열기 ↗';
-   $('#editNote').textContent=gbn?'새 창에서 중개회원 관리자의 수정 화면이 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
+   $('#editNote').textContent=gbn?'새 창에서 수정 화면이 열립니다(당근은 당근 중개사 계정으로 로그인된 크롬에서). 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
   $('#findings').innerHTML=findingsHTML(r);
   $('#chk').innerHTML=r.list.map(z=>'<tr><td>'+H(z.g)+' · '+H(z.k)+'</td><td class="'+(z.ok===true?'ok':z.ok===false?'no':z.ok==='na'?'mut':'wa')+'">'+(z.ok===true?'표시됨':z.ok===false?'문제':z.ok==='na'?'생략 가능':'확인')+'</td><td>'+H(z.v)+'</td></tr>').join('');
   $('#raw').textContent=x.text;
@@ -111,6 +111,7 @@ async function dgShow(no,x,id,pre,note){
   const {r,cm}=dgReview(x,dx,CO);
   const xv=cm.diff.filter(d=>d.j.lv==='v').length,xi=cm.diff.length-xv;
   DG={no,id:dx.no||id,dx,r,url:g.url};
+  {const e=$('#dgEdit');e.href=dgEditUrl(DG.id);e.dataset.win='dg_edit_'+DG.id;armEditLink(e);e.hidden=false;}
   $('#dgRes').hidden=false;
   const tot=(r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'')+(r.cnt.i?'<span class="chip i">중요 '+r.cnt.i+'</span>':'');const tw=r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
   $('#dgHead').innerHTML='<b>당근 '+H(DG.id)+'</b> '+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+
@@ -120,7 +121,7 @@ async function dgShow(no,x,id,pre,note){
   dgMsg((note||'같은 매물을 찾아 함께 검수했습니다.')+(cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.'));
 }
 async function dgStart(no,x,opt){
-  const box=$('#dg');const run=++DGRUN;DG=null;$('#dgRes').hidden=true;
+  const box=$('#dg');const run=++DGRUN;DG=null;$('#dgRes').hidden=true;$('#dgEdit').hidden=true;
   if(!EXT.ready){box.hidden=true;return;}
   box.hidden=false;
   if(!dgReady()){dgMsg(DGERR.OLDEXT);return;}
