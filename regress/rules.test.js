@@ -56,4 +56,23 @@ t('입목 수령 빠지면 B4T',()=>assert.ok(ids(tree('잣나무 1,000주')).in
 t('공장재단은 소재지·가격·거래형태만',()=>{const r=check(['공장재단 매매','소재지: 경기도 화성시 팔탄면 노하리','거래유형: 매매','매매가: 30억',OFFICE].join('\n'),S,'auto');assert.strictEqual(r.type,'factory');assert.deepStrictEqual(r.out.map(o=>o.id),[]);});
 t('현수막(인터넷 외)은 매물 명시사항을 검사하지 않음',()=>{const txt='춘의동 다세대 매매 급매\n'+OFFICE;assert.ok(ids(txt,'auto').some(i=>/^B/.test(i)));assert.ok(!ids(txt,'auto',{media:'offline'}).some(i=>/^B/.test(i)));});
 t('현수막도 사무소 명시사항은 검사',()=>assert.ok(ids('춘의동 다세대 매매 02-000-0000','auto',{media:'offline'}).includes('A1')));
+
+/* 2026.12.7 현행 법령 재확인분 */
+t('계약완료 표기는 위반 소지(w) — 2026.7.3 고시: 알고 광고·통보 후 3일·다른 매물 권유일 때 위반',()=>assert.strictEqual(find(apt(['계약완료! 비슷한 매물 문의 주세요']),'C7').lv,'w'));
+t('"100% 보장"은 C3',()=>assert.ok(ids(apt(['수익 100% 보장'])).includes('C3')));
+t('역 도보 N분은 C37 권고',()=>assert.strictEqual(find(apt(['춘의역 도보 3분']),'C37').lv,'r'));
+t('직선거리가 있으면 C37 대신 C1',()=>{const x=ids(apt(['춘의역 도보 3분, 직선거리 200m']));assert.ok(x.includes('C1'));assert.ok(!x.includes('C37'));});
+t('"시세 대비 저렴"은 C38',()=>assert.ok(ids(apt(['주변 시세 대비 1억 저렴'])).includes('C38')));
+t('시세 언급만으로는 C38 아님',()=>assert.ok(!ids(apt(['시세 확인 후 연락 주세요'])).includes('C38')));
+t('입주가능일 칸이 날짜인데 본문 즉시입주면 D9',()=>assert.ok(ids(apt(['즉시 입주 가능합니다'],{move:'2027.01.10'})).includes('D9')));
+t('입주가능일 칸이 즉시입주면 D9 아님',()=>assert.ok(!ids(apt(['즉시 입주 가능합니다'])).includes('D9')));
+{const fs=require('fs'),{KB,RULE_KB,kbFor}=require('../js/kb.js');
+ const eng=fs.readFileSync(__dirname+'/../js/engine.js','utf8');
+ const rids=[...new Set([...eng.matchAll(/id:'([A-Z]+\d+[A-Za-z]*)'/g)].map(m=>m[1]))];
+ t('근거 자료집: 연결된 근거 ID가 모두 있음',()=>{const have=new Set(KB.map(e=>e.id));for(const [r,a] of Object.entries(RULE_KB))for(const x of a)assert.ok(have.has(x),r+' → '+x);});
+ t('근거 자료집: 근거 ID 중복 없음',()=>assert.strictEqual(new Set(KB.map(e=>e.id)).size,KB.length));
+ t('모든 규칙에 근거가 연결됨',()=>{for(const id of rids)assert.ok(kbFor(id).length,id);});
+ t('C3x 규칙은 C3 근거를 빌려 쓰지 않음(명시 키)',()=>{for(const id of rids.filter(i=>/^C3\d/.test(i)))assert.ok(RULE_KB[id],id);});
+ t('없는 조항·옛 번호 인용 없음',()=>{assert.ok(!/고시 제7조②/.test(eng));assert.ok(!/문답 Q2\d|문답 Q1[13]\b|문답 Q11/.test(eng));assert.ok(!/지체\s*없이\s*삭제[^']*250/.test(eng));});
+}
 console.log('\n'+n+'개 통과');
