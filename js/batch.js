@@ -125,15 +125,15 @@ $('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=tru
 const addrFix=a=>String(a||'').replace(/(^|\s)([가-힣]+?[시군구])([가-힣0-9]+(?:동|읍|면|리|가))(?=\s|$)/g,'$1$2 $3');
 const APPBASE=()=>location.origin+location.pathname.replace(/batch\.html$/,'');
 function table(){
-  const head=['순번','매물번호','거래','종류','매물','소재지','결과','위반','중요','확인','권고','주요 지적','검수 결과','부동산뱅크 수정','당근 수정','처리 메모'];
+  const head=['순번','매물번호','거래','종류','매물','결과','위반','중요','확인','권고','주요 지적','결과 보기','뱅크 수정','당근 수정','처리 메모'];
   const H1=head.map(h=>({v:h,s:'head'}));const out=[H1];
   const LB={v:'위반',i:'중요',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'};
   B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);const ok=r&&r.st==='ok';const n=nums(r),d=(r&&r.dg)||{};
     const lines=ok?[dgDiffLine(d),...(r.top||[]).map(o=>({t:'['+o.id+'] '+o.t})),dgOwnLine(d)].filter(Boolean).map(o=>o.t):[];
-    out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',addrFix(it.addr),
+    out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',
       {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.i,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
-      {v:'검수 결과 보기',link:APPBASE()+'?no='+it.no},
+      {v:'결과 보기',link:APPBASE()+'?no='+it.no},
       r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
       d.id?{v:'수정하기',link:dgEditUrl(d.id)}:(d.none?'없음':''),
       '']);});
@@ -147,7 +147,7 @@ $('#copyBtn').addEventListener('click',async()=>{
 });
 $('#csvBtn').addEventListener('click',()=>{
   const d=new Date();const day=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
-  const blob=makeXlsx({sheet:'일괄점검 '+day,title:'매물광고 일괄 점검 '+stamp(d),rows:table(),cols:[6,12,7,15,34,22,10,6,6,6,6,62,14,15,11,28],freeze:1,filter:true});
+  const blob=makeXlsx({sheet:'일괄점검 '+day,title:'매물광고 일괄 점검 '+stamp(d),rows:table(),cols:[8,12,8,13,36,11,8,8,8,8,62,12,12,12,24],freeze:1,filter:true});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='매물광고_일괄점검_'+day+'.xlsx';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 });
