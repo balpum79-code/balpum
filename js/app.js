@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let CO=null,ME='',CUR=null,FORCE=false;
-const GN={v:'위반 — 고치세요',w:'위반 소지·확인 필요',r:'권고'};
+const GN={v:'위반 — 고치세요',i:'중요 — 같은 매물인데 두 광고가 서로 다름',w:'위반 소지·확인 필요',r:'권고'};
 const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 
@@ -23,7 +23,7 @@ function srcHTML(id){if(typeof kbFor!=='function')return '';const xs=kbFor(id);i
 function findingsHTML(r){
   if(!r.out.length)return '<p>지적 사항이 없습니다. 아래 "자동으로 못 보는 것"만 확인하세요.</p>';
   let h='';
-  for(const lv of ['v','w','r']){const xs=r.out.filter(o=>o.lv===lv);if(!xs.length)continue;
+  for(const lv of ['v','i','w','r']){const xs=r.out.filter(o=>o.lv===lv);if(!xs.length)continue;
     h+='<div class="grp"><span class="chip '+lv+'">'+LVN[lv]+'</span>'+GN[lv]+' '+xs.length+'건</div>';
     for(const o of xs)h+='<div class="item"><div><span class="chip '+lv+'">'+H(o.id)+'</span></div><div><h3>'+H(o.t)+'</h3>'+(o.d?'<div class="q">'+hl(o.d,o.mark)+(o.more?' <span class="mut sm">외 '+o.more+'곳</span>':'')+'</div>':'')+'<dl class="meta"><dt>고치는 법</dt><dd>'+H(o.fix||'')+'</dd><dt>근거</dt><dd>'+H(o.b||'')+'</dd>'+(o.fine?'<dt>과태료</dt><dd>'+o.fine+'만원 기준</dd>':'')+'</dl>'+srcHTML(o.id)+'</div></div>';}
   return h;
@@ -80,11 +80,13 @@ $('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;con
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
   const head=['[매물광고 검수] 부동산뱅크 '+CUR.no+' '+$('#pTitle').textContent,'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
   const body=r.out.map(o=>'('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||'')+(typeof kbFor==='function'&&kbFor(o.id).length?' / 참고: '+kbFor(o.id).slice(0,3).map(e=>e.t).join(', '):''));
+  if(DG&&DG.no===CUR.no){const d=DG.r;body.push('','[당근부동산 '+DG.id+'] 위반 '+d.cnt.v+' / 중요 '+d.cnt.i+' / 소지 '+d.cnt.w+' / 권고 '+d.cnt.r);
+    for(const o of d.out)body.push('('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||''));}
   try{await navigator.clipboard.writeText(head.concat(body).join('\n'));$('#copy').textContent='복사됨';setTimeout(()=>$('#copy').textContent='결과 복사',1500);}catch(e){$('#copy').textContent='복사 안 됨';}});
 $('#cmpGo').addEventListener('click',()=>{if(!CUR)return;const t=$('#other').value;if(!t.trim()){$('#cmpSum').textContent='비교할 광고를 붙여넣어 주세요.';return;}
-  const rs=compare([{text:CUR.x.text},{text:t}],CO);const bad=[];
-  $('#cmpOut').innerHTML=rs.map(z=>{if(z.diff)bad.push(z.k);return '<tr class="'+(z.diff?'diff':'')+'"><td>'+H(z.k)+'</td><td>'+H(z.vals[0]==null?'-':z.vals[0])+'</td><td>'+H(z.vals[1]==null?'-':z.vals[1])+'</td><td class="'+(z.diff?'no':'ok')+'">'+(z.diff?'다름':'같음')+'</td></tr>';}).join('');
-  $('#cmpSum').textContent=bad.length?'다른 항목: '+bad.join(', ')+' — 한쪽을 갱신하거나 삭제하세요. 가격이 다르면 거짓 가격 광고(300만원) 대상입니다.':'비교한 항목이 모두 같습니다.';});
+  const rs=compare([{text:CUR.x.text},{text:t}],CO);const pa=parse(CUR.x.text),pb=parse(t);const bv=[],bi=[];
+  $('#cmpOut').innerHTML=rs.map(z=>{const j=crossJudge(z,pa,pb);if(j)(j.lv==='v'?bv:bi).push(z.k);return '<tr class="'+(j?'diff '+j.lv:'')+'"><td>'+H(z.k)+'</td><td>'+H(z.vals[0]==null?'-':z.vals[0])+'</td><td>'+H(z.vals[1]==null?'-':z.vals[1])+'</td><td>'+(j?'<span class="chip '+j.lv+'" title="'+H(j.b)+'">'+LVN[j.lv]+'</span>':(z.vals[0]!=null&&z.vals[1]!=null?'<span class="ok">'+(z.diff?'표기만 다름':'같음')+'</span>':'-'))+'</td></tr>';}).join('');
+  $('#cmpSum').textContent=bv.length||bi.length?[bv.length?'위반: '+bv.join(', ')+' (같은 매물이라 한쪽은 사실과 다른 광고 — 300만원 대상)':'',bi.length?'중요: '+bi.join(', ')+' (위반 기준엔 못 미치지만 서로 다름)':''].filter(Boolean).join(' · ')+' — 실제와 맞는 쪽으로 똑같이 고치세요.':'비교한 항목이 모두 같습니다.';});
 $('#cmpCheck').addEventListener('click',()=>{const t=$('#other').value;if(!t.trim())return;const r=check(t,CO,'auto');$('#otherRes').innerHTML='<h3 style="font-size:20px;margin:18px 0 0">붙여넣은 광고 검수: 위반 '+r.cnt.v+' · 소지 '+r.cnt.w+' · 권고 '+r.cnt.r+'</h3>'+findingsHTML(r);});
 
 function drawHist(){loadHistory().then(h=>{
@@ -113,25 +115,28 @@ function dgPost(r,dx){
   return r;}
 function dgCompare(x,dx){
   const rows=compare([{text:x.text},{text:dx.text}],CO)||[];
+  const pa=parse(x.text),pb=parse(dx.text);
   const keep=rows.filter(rw=>rw.vals[0]!=null||rw.vals[1]!=null);
-  const diff=keep.filter(rw=>rw.diff&&rw.vals[0]!=null&&rw.vals[1]!=null);
+  for(const rw of keep)rw.j=crossJudge(rw,pa,pb);
+  const diff=keep.filter(rw=>rw.j);
   return {keep,diff};}
 async function dgShow(no,x,id,pre,note){
   const g=pre||await dgFetch(id);if(!CUR||CUR.no!==no)return;
   const dx=daangnExtract(g.html);if(!dx.ok){dgMsg('당근 매물 화면을 읽지 못했습니다. 당근 화면 구조가 바뀌었을 수 있습니다.',true);return;}
   const r=dgPost(check(dx.text,CO,dx.type),dx);
   const cm=dgCompare(x,dx);
-  if(cm.diff.length){const pd=cm.diff.find(d=>d.k==='가격');
-    r.out.unshift({id:pd?'DG2':'DG3',lv:'w',cat:'불일치',t:'부동산뱅크와 당근 광고 내용이 다릅니다: '+cm.diff.map(d=>d.k).join(', '),d:cm.diff.map(d=>d.k+' 뱅크 '+d.vals[0]+' / 당근 '+d.vals[1]).join(' · '),b:'부당광고 고시 제6조 (사실과 다른 내용) — 한쪽이 옛 정보일 수 있음',fine:0,fix:'실제와 맞는 쪽으로 두 광고를 똑같이 고치세요.'});
-    r.cnt.w++;}
+  /* 두 광고 불일치: 표시·광고 위반이면 위반(DG2), 아니면 중요(DG3) — 부동산뱅크 값 / 당근 값을 나란히 */
+  r.out=cm.diff.map(rw=>({id:rw.j.lv==='v'?'DG2':'DG3',lv:rw.j.lv,cat:'두 광고 불일치',t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1],b:rw.j.b,fine:rw.j.fine,fix:rw.j.fix})).concat(r.out);
+  r.cnt={v:r.out.filter(o=>o.lv==='v').length,i:r.out.filter(o=>o.lv==='i').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  const xv=cm.diff.filter(d=>d.j.lv==='v').length,xi=cm.diff.length-xv;
   DG={no,id:dx.no||id,dx,r,url:g.url};
   $('#dgRes').hidden=false;
-  const tot=r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'';const tw=r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
+  const tot=(r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'')+(r.cnt.i?'<span class="chip i">중요 '+r.cnt.i+'</span>':'');const tw=r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
   $('#dgHead').innerHTML='<b>당근 '+H(DG.id)+'</b> '+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+
     ' <a href="'+H(DG_BASE+'articles/'+DG.id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a> <a href="'+H(DG_BASE+'ceo/home')+'" target="_blank" rel="noopener">당근 중개소 관리(수정) ↗</a>';
-  $('#dgCmp').innerHTML=cm.keep.length?'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>부동산뱅크</th><th>당근</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.diff&&rw.vals[0]!=null&&rw.vals[1]!=null?' class="diff"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td></tr>').join('')+'</tbody></table></div>':'';
-  $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(r.cnt.v||r.cnt.w);
-  dgMsg(note||'같은 매물을 찾아 함께 검수했습니다.'+(cm.diff.length?' <b>두 광고 내용이 다른 항목이 있습니다.</b>':' 두 광고의 주요 내용이 같습니다.'));
+  $('#dgCmp').innerHTML=cm.keep.length?'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>부동산뱅크</th><th>당근</th><th>판정</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
+  $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(r.cnt.v||r.cnt.i||r.cnt.w);
+  dgMsg((note||'같은 매물을 찾아 함께 검수했습니다.')+(cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.'));
 }
 async function dgStart(no,x,opt){
   const box=$('#dg');const run=++DGRUN;DG=null;$('#dgRes').hidden=true;
