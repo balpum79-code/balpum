@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 발품 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.3.4">
+<link rel="stylesheet" href="css/style.css?v=2.3.5">
 <link rel="icon" href="data:,">
 <style>
 .note{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)}
@@ -20,6 +20,7 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
 .form2 label{display:block;white-space:nowrap;margin-bottom:6px}
 .form2 input{display:block;width:100%;box-sizing:border-box}
 .hint{margin:6px 0 0}
+p,li{word-break:keep-all}
 .form2>div:has(> button),.form2 .row{align-self:start;padding-top:26px}
 </style>
 </head>
@@ -32,20 +33,36 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
 
   <section id="setup">
     <h2 style="margin-top:20px">1. 연결 설정 <span class="sm mut">(이 PC에 한 번)</span></h2>
-    <p class="mut">사용 코드 목록은 GitHub 저장소의 <code>licenses.json</code>에 저장됩니다. 이 화면이 그 파일을 고칠 수 있도록 <b>GitHub 접근 키</b>와, 사무소 이름을 가려 두는 <b>관리 비밀번호</b>를 넣어 주세요. 둘 다 이 PC의 브라우저에만 저장됩니다. 공용 PC에서는 쓰지 마세요.</p>
+    <p class="mut">사용 코드 목록은 GitHub 저장소의 <code>licenses.json</code>에 저장됩니다. 이 화면이 그 파일을 고칠 수 있도록 <b>GitHub 접근 키</b>와, 사무소 이름을 가려 두는 <b>관리 비밀번호</b>를 넣어 주세요. 둘 다 이 PC의 브라우저에 저장되고, 관리 비밀번호는 <b>GitHub에도 보관</b>되어 몇 년 뒤 다른 PC에서도 접근 키만 넣으면 저절로 찾아집니다. 공용 PC에서는 쓰지 마세요.</p>
     <div class="form2">
       <div><label for="tok">GitHub 접근 키</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><p class="sm mut hint">아래 "만드는 법"을 따라 만든 키</p></div>
-      <div><label for="pass">관리 비밀번호</label><input id="pass" type="password" autocomplete="off"><p class="sm mut hint">잊으면 사무소 이름이 안 보입니다.</p></div>
+      <div><label for="pass">관리 비밀번호</label><input id="pass" type="password" autocomplete="off"><p class="sm mut hint">처음 한 번만 넣으면 됩니다</p></div>
       <div class="row" style="gap:8px"><button type="button" id="connect" class="pri">연결</button><button type="button" id="forget">이 PC에서 지우기</button></div>
     </div>
     <p class="sm" id="setMsg"></p>
+    <p class="sm" id="keep" hidden></p>
     <details style="margin-top:6px"><summary>GitHub 접근 키 만드는 법</summary>
       <ol class="sm">
         <li>github.com에 로그인 → 오른쪽 위 사진 → <b>Settings</b> → 맨 아래 <b>Developer settings</b> → <b>Personal access tokens → Fine-grained tokens</b> → <b>Generate new token</b></li>
         <li>Token name: <code>검수기 관리</code>, Expiration: 1년 등 원하는 기간</li>
         <li>Repository access: <b>Only select repositories</b> → <code>balpum79-code/balpum</code></li>
-        <li>Permissions → Repository permissions → <b>Contents: Read and write</b> (나머지는 그대로)</li>
+        <li>Permissions(권한)에서 <b>Contents</b>와 <b>Variables</b> 두 가지를 <b>Read and write</b>로 (나머지는 그대로)</li>
         <li><b>Generate token</b> → 나온 키(<code>github_pat_…</code>)를 복사해 위 칸에 붙여넣기. 이 키는 다시 볼 수 없으니 잃어버리면 새로 만드세요.</li>
+      </ol>
+    </details>
+    <details id="howAdd" style="margin-top:6px"><summary>이미 만든 키에 권한 더하는 법 (관리 비밀번호 GitHub 보관용)</summary>
+      <ol class="sm">
+        <li>github.com에 로그인 → 오른쪽 위 사진 → <b>Settings</b> → 맨 아래 <b>Developer settings</b> → <b>Personal access tokens → Fine-grained tokens</b></li>
+        <li>만들어 둔 키 이름(<code>검수기 관리</code>)을 누르고 → <b>Edit</b></li>
+        <li>Permissions(권한)에서 <b>Variables</b>를 <b>Read and write</b>로 → 맨 아래 <b>Update</b>. 키 글자는 그대로라 다시 넣을 필요가 없습니다.</li>
+        <li>이 화면을 새로고침하면 "✓ GitHub에 보관되어 있습니다"가 뜹니다.</li>
+      </ol>
+      <p class="sm mut">Edit 버튼이 안 보이면 위 "만드는 법"대로 새 키를 만들어 넣으셔도 됩니다.</p>
+    </details>
+    <details style="margin-top:6px"><summary>관리 비밀번호를 잊었을 때</summary>
+      <ol class="sm">
+        <li>관리 비밀번호 칸은 비워 두고 <b>GitHub 접근 키만</b> 넣고 "연결" → 보관된 비밀번호를 저절로 찾아옵니다. 접근 키 기한이 지났으면 위 "만드는 법"대로 새로 만드세요.</li>
+        <li>GitHub에서 직접 볼 수도 있습니다: github.com에 로그인 → 저장소 <code>balpum79-code/balpum</code> → <b>Settings</b> → <b>Secrets and variables → Actions</b> → <b>Variables</b> 탭 → <code>BALPUM_ADMIN_PASS</code>의 값. 이 값은 저장소 주인(대표님 계정)만 볼 수 있습니다.</li>
       </ol>
     </details>
   </section>
@@ -68,8 +85,8 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.3.4"></script>
-<script src="js/license.js?v=2.3.4"></script>
-<script src="js/admin.js?v=2.3.4"></script>
+<script src="js/bridge.js?v=2.3.5"></script>
+<script src="js/license.js?v=2.3.5"></script>
+<script src="js/admin.js?v=2.3.5"></script>
 </body>
 </html>

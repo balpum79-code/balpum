@@ -1,10 +1,13 @@
-/* 대표 전용: licenses.json 을 GitHub API로 읽고 고칩니다 (접근 키·관리 비밀번호는 이 브라우저에만 저장) */
+/* 대표 전용: licenses.json 을 GitHub API로 읽고 고칩니다.
+   접근 키·관리 비밀번호는 이 브라우저에 저장하고, 관리 비밀번호는 GitHub 저장소 변수(BALPUM_ADMIN_PASS)에도 보관합니다.
+   저장소 변수는 저장소 주인만 볼 수 있으므로, 몇 년 뒤 다른 PC에서도 접근 키만 넣으면 관리 비밀번호를 되찾습니다. */
 {
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const REPO='balpum79-code/balpum',PATH='licenses.json',API='https://api.github.com/repos/'+REPO+'/contents/'+PATH;
+const VAR='BALPUM_ADMIN_PASS',VAPI='https://api.github.com/repos/'+REPO+'/actions/variables';
 const K_TOK='balpum.admin.tok',K_PASS='balpum.admin.pass';
-let TOK='',PASS='',L=null,SHA='',KEY=null,VIEW=[];
+let TOK='',PASS='',L=null,SHA='',KEY=null,VIEW=[],BAD=0,KEPT='',VST='';
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s);};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const utf8b64=s=>b64e(new TextEncoder().encode(s));
@@ -14,20 +17,24 @@ async function encS(t){if(!t)return '';const iv=crypto.getRandomValues(new Uint8
 async function decS(s){if(!s)return '';try{const [iv,c]=s.split('.');return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(iv)},KEY,b64d(c)));}catch(e){return null;}}
 const A32='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>{const r=crypto.getRandomValues(new Uint8Array(12));let s='';for(let i=0;i<12;i++){s+=A32[r[i]%32];if(i%4===3&&i<11)s+='-';}return 'BP-'+s;};
-async function gh(method,body){const r=await fetch(API+(method==='GET'?'?ref=main&t='+Date.now():''),{method,cache:'no-store',headers:{'Authorization':'Bearer '+TOK,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
+async function call(url,method,body){const r=await fetch(url,{method,cache:'no-store',headers:{'Authorization':'Bearer '+TOK,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.message||('HTTP '+r.status));e.status=r.status;throw e;}return j;}
-async function load(){
+const gh=(method,body)=>call(API+(method==='GET'?'?ref=main&t='+Date.now():''),method,body);
+const vget=()=>call(VAPI+'/'+VAR+'?t='+Date.now(),'GET');
+const vput=(isNew,value)=>isNew?call(VAPI,'POST',{name:VAR,value}):call(VAPI+'/'+VAR,'PATCH',{name:VAR,value});
+async function fetchFile(){
   const j=await gh('GET');SHA=j.sha;L=JSON.parse(b64utf8(j.content));L.keys=L.keys||{};
   if(!L.kdf){L.kdf={salt:b64e(crypto.getRandomValues(new Uint8Array(16))),iter:200000};}
-  KEY=await deriveKey(PASS,L.kdf.salt,L.kdf.iter);
+}
+async function unlock(pass){   // 돌려주는 값: 풀지 못한 사무소 수
+  KEY=await deriveKey(pass,L.kdf.salt,L.kdf.iter);
   VIEW=[];let bad=0;
-  for(const [h,e] of Object.entries(L.keys)){const n=await decS(e.n),c=await decS(e.c);if((e.n&&n===null)||(e.c&&c===null))bad++;VIEW.push({h,e,name:n||'',code:c||''});}
+  for(const [h,e] of Object.entries(L.keys)){const n=await decS(e.n),c=await decS(e.c);const lost=(e.n&&n===null)||(e.c&&c===null);if(lost)bad++;VIEW.push({h,e,name:n||'',code:c||'',lost});}
   VIEW.sort((a,b)=>String(b.e.t||'').localeCompare(String(a.e.t||'')));
-  draw();
   return bad;
 }
 function draw(){
-  $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">(이름 없음)</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
+  $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
     '<td class="code">'+(x.code?H(x.code)+' <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</td>'+
     '<td><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></td>'+
     '<td class="sm">'+H(x.e.t||'')+'</td>'+
@@ -47,27 +54,69 @@ $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim()
   $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span> — "변경 저장"을 눌러야 쓸 수 있습니다. 이 코드를 그 사무소 대표에게 전달하세요.';
   $('#nName').value='';});
 $('#save').addEventListener('click',async()=>{
+  const lost=VIEW.filter(x=>x.lost&&(!x.name||!x.code)).length;
+  if(lost&&!confirm('관리 비밀번호가 달라 이름·코드를 풀지 못한 사무소가 '+lost+'곳 있습니다. 이대로 저장하면 그 사무소들의 이름·코드는 지워집니다(정지·재개 상태는 그대로). 계속할까요?'))return;
   $('#save').disabled=true;$('#saveMsg').textContent='저장하는 중…';
   try{
     const keys={};for(const x of VIEW){keys[x.h]={on:!!x.e.on,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};}
     const out={v:1,graceUntil:L.graceUntil||'',kdf:L.kdf,keys};
     const body={message:'사용 코드 변경 (관리 화면)',content:utf8b64(JSON.stringify(out,null,1)+'\n'),sha:SHA,branch:'main'};
     const r=await gh('PUT',body);SHA=r.content&&r.content.sha||SHA;L=out;
+    for(const x of VIEW){x.e=L.keys[x.h];x.lost=false;}
+    if(BAD){BAD=0;try{localStorage.setItem(K_PASS,PASS);}catch(e){}await keep();}
     $('#saveMsg').textContent='저장했습니다. 1~10분 안에 모든 PC에 반영됩니다.';
   }catch(e){$('#saveMsg').textContent=e.status===409||e.status===422?'그 사이 다른 곳에서 바뀌었습니다. 새로고침 후 다시 해 주세요.':e.status===401||e.status===403||e.status===404?'GitHub 접근 키가 맞지 않거나 권한(Contents: Read and write)이 없습니다.':'저장하지 못했습니다: '+e.message;}
   $('#save').disabled=false;
 });
+/* 관리 비밀번호를 GitHub 저장소 변수에 보관 (맞는 비밀번호로 확인된 뒤에만) */
+async function keep(){
+  if(!BAD&&PASS&&KEPT!==PASS&&(VST==='ok'||VST==='none')){
+    try{await vput(VST==='none',PASS);KEPT=PASS;VST='ok';}catch(e){VST=e.status===401||e.status===403||e.status===404?'noperm':'err';}
+  }
+  showKeep();
+}
+function showKeep(){
+  const k=$('#keep');let t='';
+  if(BAD)t='';
+  else if(VST==='ok'&&KEPT===PASS)t='<span class="on">✓</span> 관리 비밀번호가 GitHub에 보관되어 있습니다. 나중에 다른 PC에서는 접근 키만 넣으면 저절로 찾아집니다.';
+  else if(VST==='noperm'){t='<span class="offs">!</span> 관리 비밀번호가 아직 GitHub에 보관되지 않았습니다. 접근 키에 <b>Variables</b> 권한을 더해 주세요 — 아래 "이미 만든 키에 권한 더하는 법".';$('#howAdd').open=true;}
+  else if(VST==='err')t='관리 비밀번호를 GitHub에 보관하지 못했습니다. 잠시 뒤 새로고침해 보세요.';
+  if(PASS&&!BAD)t+=' <button type="button" class="sw" id="showPass">비밀번호 보기</button> <span class="code" id="passTxt" hidden></span>';
+  k.innerHTML=t;k.hidden=!t;
+  const sb=$('#showPass');if(sb)sb.addEventListener('click',()=>{const p=$('#passTxt');p.hidden=!p.hidden;p.textContent=PASS;sb.textContent=p.hidden?'비밀번호 보기':'숨기기';});
+}
 async function connect(){
-  TOK=$('#tok').value.trim()||TOK;PASS=$('#pass').value||PASS;
-  if(!TOK||!PASS){$('#setMsg').textContent='접근 키와 관리 비밀번호를 넣어 주세요.';return;}
-  $('#setMsg').textContent='연결하는 중…';
-  try{const bad=await load();localStorage.setItem(K_TOK,TOK);localStorage.setItem(K_PASS,PASS);
-    $('#setMsg').textContent=bad?'연결했지만 일부 사무소 이름을 풀지 못했습니다. 관리 비밀번호가 처음 정한 것과 다른지 확인하세요.':'연결했습니다.';$('#main').hidden=false;$('#tok').value='';$('#pass').value='';}
-  catch(e){$('#setMsg').textContent=e.status===401||e.status===403||e.status===404?'GitHub 접근 키가 맞지 않거나 이 저장소 권한이 없습니다.':'연결하지 못했습니다: '+e.message;}
+  const tIn=$('#tok').value.trim(),pIn=$('#pass').value,hadLocal=!!PASS;
+  if(tIn)TOK=tIn;
+  if(!TOK){$('#setMsg').textContent='GitHub 접근 키를 넣어 주세요.';return;}
+  $('#setMsg').textContent='연결하는 중…';$('#keep').hidden=true;
+  try{await fetchFile();}
+  catch(e){$('#setMsg').textContent=e.status===401||e.status===403||e.status===404?'GitHub 접근 키가 맞지 않거나 이 저장소 권한이 없습니다.':'연결하지 못했습니다: '+e.message;return;}
+  KEPT='';VST='';
+  try{KEPT=(await vget()).value||'';VST='ok';}catch(e){VST=e.status===404?'none':e.status===401||e.status===403?'noperm':'err';}
+  const cands=[...new Set([pIn,PASS,KEPT].filter(Boolean))];
+  if(!cands.length){
+    const first=!Object.values(L.keys).some(e=>e.n||e.c);
+    $('#setMsg').textContent=first?'처음이면 관리 비밀번호를 새로 정해 넣고 다시 "연결"을 눌러 주세요.':VST==='noperm'?'관리 비밀번호를 넣어 주세요. (접근 키에 Variables 권한이 없어 GitHub에서 찾아올 수 없습니다)':'관리 비밀번호를 넣어 주세요.';
+    if(VST==='noperm')$('#howAdd').open=true;
+    return;
+  }
+  let pick='';
+  for(const c of cands){if(!(await unlock(c))){pick=c;break;}}
+  if(pick){BAD=0;PASS=pick;}
+  else{PASS=cands[0];BAD=await unlock(PASS);}
+  draw();
+  try{localStorage.setItem(K_TOK,TOK);if(!BAD)localStorage.setItem(K_PASS,PASS);}catch(e){}
+  $('#tok').value='';$('#pass').value='';$('#main').hidden=false;
+  if(BAD)$('#setMsg').innerHTML='<span class="offs">관리 비밀번호가 맞지 않아 사무소 '+BAD+'곳의 이름·코드가 안 보입니다.</span> 처음 정한 비밀번호를 넣고 다시 "연결"을 눌러 주세요. 정지·재개는 지금도 할 수 있습니다.';
+  else if(pick===KEPT&&pIn&&pIn!==KEPT)$('#setMsg').textContent='넣으신 비밀번호가 처음 것과 달라서, GitHub에 보관된 관리 비밀번호로 열었습니다.';
+  else if(pick===KEPT&&!pIn&&!hadLocal)$('#setMsg').textContent='GitHub에 보관된 관리 비밀번호를 찾아 연결했습니다.';
+  else $('#setMsg').textContent='연결했습니다.';
+  await keep();
 }
 $('#connect').addEventListener('click',connect);
-$('#forget').addEventListener('click',()=>{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);TOK='';PASS='';$('#main').hidden=true;$('#setMsg').textContent='이 PC에서 접근 키와 관리 비밀번호를 지웠습니다.';});
+$('#forget').addEventListener('click',()=>{try{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);}catch(e){}TOK='';PASS='';KEPT='';VST='';BAD=0;$('#main').hidden=true;$('#keep').hidden=true;$('#setMsg').textContent='이 PC에서 접근 키와 관리 비밀번호를 지웠습니다. GitHub에 보관된 비밀번호는 그대로 있습니다.';});
 window.addEventListener('beforeunload',e=>{if(/저장하지 않은/.test($('#saveMsg').textContent)){e.preventDefault();e.returnValue='';}});
 try{TOK=localStorage.getItem(K_TOK)||'';PASS=localStorage.getItem(K_PASS)||'';}catch(e){}
-(async()=>{if(typeof checkUpdate==='function'&&await checkUpdate())return;if(TOK&&PASS)connect();})();
+(async()=>{if(typeof checkUpdate==='function'&&await checkUpdate())return;if(TOK)connect();})();
 }
