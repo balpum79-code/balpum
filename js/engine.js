@@ -603,18 +603,20 @@ function crossJudge(rw,pa,pb){
     return V((k==='대지면적'?'대지면적':'면적')+'이 두 광고에서 다릅니다','부당광고 고시 제6조①2호 (공부상 면적과 다른 면적)','건축물대장·토지대장(공부) 면적으로 두 광고를 똑같이 고치세요.');
   }
   if(k==='해당층/총층'){
-    const fl=s=>s.replace(/^B(\d+)$/,'지하$1'),NUM=/^(\d+|지하\d+|반지하)$/;
-    const [ac,at]=a.split('/'),[bc,bt]=b.split('/'),ca=fl(ac||'?'),cb=fl(bc||'?');
-    const tk=at&&bt&&at!=='?'&&bt!=='?';   /* 총층이 양쪽 다 읽혀야 확실히 판정 */
-    if(tk&&(at!==bt||NUM.test(ca)&&NUM.test(cb)&&ca!==cb))return V('층수가 두 광고에서 다릅니다','법 제18조의2④2호 (가격 등 내용을 사실과 다르게 표시) · 명시사항 고시 제6조 (층수·총층수)');
-    if(ca===cb&&at===bt)return null;
-    const band=(c,t)=>{if(!/^\d+$/.test(c)||!/^\d+$/.test(t)||+t<1)return null;const g=Math.max(1,Math.round(+t/3));return +c<=g?'저':+c>+t-g?'고':'중';};   /* 저·중·고와 숫자 층이 서로 맞으면 표기 차이일 뿐 */
-    if(at===bt&&(/^[저중고]$/.test(ca)&&band(cb,bt)===ca||/^[저중고]$/.test(cb)&&band(ca,at)===cb))return null;
-    return I('층 표기가 두 광고에서 다릅니다','저·중·고 표기는 의뢰인이 원하면 쓸 수 있고(명시사항 고시 제6조), 한쪽에 층이 빠졌을 수 있음');
+    const fl=s=>s.replace(/^B(\d+)$/,'지하$1'),NUM=/^(\d+|지하\d+|반지하)$/,kn=s=>!!s&&s!=='?';
+    const [ac,at]=a.split('/'),[bc,bt]=b.split('/'),ca=fl(ac||'?'),cb=fl(bc||'?'),tk=kn(at)&&kn(bt);   /* 총층이 양쪽 다 읽혀야 확실히 판정 */
+    const FB='법 제18조의2④2호 (가격 등 내용을 사실과 다르게 표시) · 명시사항 고시 제6조 (층수·총층수)';
+    if(tk&&at!==bt)return V('총층수가 두 광고에서 다릅니다',FB);
+    if(NUM.test(ca)&&NUM.test(cb)&&ca!==cb)return tk?V('층수가 두 광고에서 다릅니다',FB):I('층수가 두 광고에서 다릅니다','한쪽 총층을 읽지 못해 확실하지 않음');
+    const band=(c,t)=>{if(!/^\d+$/.test(c)||!/^\d+$/.test(t||'')||+t<1)return null;const g=Math.max(1,Math.round(+t/3));return +c<=g?'저':+c>+t-g?'고':'중';};   /* 저·중·고와 숫자 층이 서로 맞으면 표기 차이일 뿐 */
+    const t=kn(at)?at:bt;
+    for(const [x,y] of [[ca,cb],[cb,ca]])if(/^[저중고]$/.test(x)){const g=band(y,t);if(g&&g!==x)return I('층 표기가 두 광고에서 서로 맞지 않습니다','저·중·고 표기는 의뢰인이 원하면 쓸 수 있지만(명시사항 고시 제6조), 다른 광고의 숫자 층과 맞지 않음');}
+    return null;   /* 한쪽에만 값이 있거나 표기만 다름 */
   }
   if(k==='방/욕실'){
-    if(/^\d+\/\d+$/.test(a)&&/^\d+\/\d+$/.test(b))return V('방·욕실 수가 두 광고에서 다릅니다','법 제18조의2④2호 (사실과 다르게 표시) · 명시사항 고시 제6조 (방·욕실 수)');
-    return I('방·욕실 수 표기가 두 광고에서 다릅니다','한쪽에 방 또는 욕실 수가 빠져 있음');
+    const A=a.split('/'),B=b.split('/');
+    for(let n=0;n<2;n++)if(/^\d+$/.test(A[n]||'')&&/^\d+$/.test(B[n]||'')&&A[n]!==B[n])return V((n?'욕실':'방')+' 수가 두 광고에서 다릅니다','법 제18조의2④2호 (사실과 다르게 표시) · 명시사항 고시 제6조 (방·욕실 수)');
+    return null;   /* 한쪽에만 값이 있음 — 빠진 쪽은 명시사항 점검에서 따로 지적 */
   }
   if(k==='방향'){
     const x=pa.dir&&pb.dir?Math.abs(pa.dir.ang-pb.dir.ang)%360:null,d=x==null?null:Math.min(x,360-x);
@@ -623,7 +625,11 @@ function crossJudge(rw,pa,pb){
   }
   if(k==='사용승인')return V('사용승인 연도가 두 광고에서 다릅니다','법 제18조의2④2호 (사실과 다르게 표시) · 명시사항 고시 제6조 (사용승인일)','건축물대장의 사용승인일로 두 광고를 똑같이 고치세요.');
   if(k==='관리비')return I('관리비가 두 광고에서 다릅니다','부당광고 고시 제6조②2호는 관리비가 "현저하게" 다를 때 위반 — 차이가 크면 위반이 될 수 있음');
-  if(k==='주차')return I('주차 정보가 두 광고에서 다릅니다','총 주차대수·세대당 대수처럼 적은 방식이 다를 수 있음');
+  if(k==='주차'){
+    const A=pa.park||{},B=pb.park||{};
+    if(A.total!=null&&B.total!=null&&A.total!==B.total||A.per!=null&&B.per!=null&&Math.abs(A.per-B.per)>0.01)return I('주차대수가 두 광고에서 다릅니다','명시사항 고시 제6조 (주차대수)');
+    return null;   /* 한쪽에만 세대당 대수 등이 있음 */
+  }
   return I(k+' 항목이 두 광고에서 다릅니다','');
 }
 

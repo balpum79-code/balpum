@@ -127,6 +127,16 @@ function dgPost(r,dx){
     r.out.unshift({id:'DG1',lv:'w',cat:'명시사항',t:'당근 매물 화면에 바로 보이지 않는 사무소 정보: '+names.join(', '),d:'당근은 이 정보를 "중개사무소 정보"(프로필)·"전화번호 보기"로만 보여 줍니다',b:'영 제17조의2①1호 · 명시사항 고시 제4조 — 링크 표시로 충분한지는 확인되지 않음',fix:'매물 설명 끝에 "중개사무소 명칭·소재지·등록번호·대표자·전화번호"를 함께 적어 두세요.'});}
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
   return r;}
+/* 당근 중개사 화면의 매물 수정 주소 (매물번호 = 공개 매물 화면 번호) */
+const dgEditUrl=id=>DG_BASE+'ceo/articles/'+String(id).replace(/\D/g,'')+'/edit';
+/* 같은 매물인지 한 번 더: 건물 정보(사용승인 연도·총층)가 둘 다 있는데 다르면 다른 건물일 가능성이 큼.
+   가격까지 다른 후보는 하나만 달라도 제외, 가격이 같은 후보는 둘 다 다를 때 제외 */
+function dgIdOk(x,dx,priceDiff){
+  const a=parse(x.text),b=parse(dx.text);let c=0;
+  if(a.appr&&b.appr&&a.appr.y&&b.appr.y&&+a.appr.y!==+b.appr.y)c++;
+  if(a.floor&&b.floor&&a.floor.total&&b.floor.total&&+a.floor.total!==+b.floor.total)c++;
+  return priceDiff?c===0:c<2;
+}
 /* 부동산뱅크 광고(x)와 당근 광고(dx)를 함께 검수: 당근 광고 자체 지적 + 두 광고 비교(위반 DG2 / 중요 DG3) — 한 건 검수·일괄 점검 공용 */
 function dgReview(x,dx,S){
   const r=dgPost(check(dx.text,S,dx.type),dx);
@@ -140,4 +150,4 @@ function dgReview(x,dx,S){
   return {r,cm:{keep,diff}};
 }
 
-if(typeof module!=='undefined')module.exports={dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
+if(typeof module!=='undefined')module.exports={dgEditUrl,dgIdOk,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};

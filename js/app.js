@@ -114,7 +114,7 @@ async function dgShow(no,x,id,pre,note){
   $('#dgRes').hidden=false;
   const tot=(r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'')+(r.cnt.i?'<span class="chip i">중요 '+r.cnt.i+'</span>':'');const tw=r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
   $('#dgHead').innerHTML='<b>당근 '+H(DG.id)+'</b> '+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+
-    ' <a href="'+H(DG_BASE+'articles/'+DG.id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a> <a href="'+H(DG_BASE+'ceo/home')+'" target="_blank" rel="noopener">당근 중개소 관리(수정) ↗</a>';
+    ' <a href="'+H(DG_BASE+'articles/'+DG.id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a> <a href="'+H(dgEditUrl(DG.id))+'" target="_blank" rel="noopener">당근에서 수정 ↗</a>';
   $('#dgCmp').innerHTML=cm.keep.length?'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>부동산뱅크</th><th>당근</th><th>판정</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
   $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(r.cnt.v||r.cnt.i||r.cnt.w);
   dgMsg((note||'같은 매물을 찾아 함께 검수했습니다.')+(cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.'));
@@ -131,7 +131,7 @@ async function dgStart(no,x,opt){
   if(run!==DGRUN||!CUR||CUR.no!==no)return;
   const items=idx.items||[];const age=Math.round((Date.now()-idx.at)/60000);
   const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건)';
-  const tryList=async(cands,priceDiff)=>{for(const c of cands.slice(0,3)){let g;try{g=await dgFetch(c.c.id);}catch(e){continue;}if(run!==DGRUN)return true;const v=dgVerify(k,daangnExtract(g.html));if(v.ok){await dgShow(no,x,c.c.id,g,priceDiff?'가격만 다른 당근 매물을 찾았습니다 — 한쪽 가격이 옛것일 수 있습니다.':null);return true;}await new Promise(r=>setTimeout(r,400));}return false;};
+  const tryList=async(cands,priceDiff)=>{for(const c of cands.slice(0,3)){let g;try{g=await dgFetch(c.c.id);}catch(e){continue;}if(run!==DGRUN)return true;const dx0=daangnExtract(g.html);const v=dgVerify(k,dx0);if(v.ok&&dgIdOk(x,dx0,priceDiff)){await dgShow(no,x,c.c.id,g,priceDiff?'가격만 다른 당근 매물을 찾았습니다 — 한쪽 가격이 옛것일 수 있습니다.':null);return true;}await new Promise(r=>setTimeout(r,400));}return false;};
   if(await tryList(dgCandidates(k,items,true),false))return;
   if(run!==DGRUN)return;
   if(await tryList(dgCandidates(k,items,false),true))return;
