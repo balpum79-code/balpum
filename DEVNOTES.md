@@ -124,7 +124,7 @@
    - `extension/` 폴더를 `발품광고검수기/` 이름으로 압축해 `download/balpum-checker.zip`을 다시 만든다.
    - `js/bridge.js`의 `LATEST_EXT`(다시 설치 안내 기준)와 `version.json`의 extension을 올린다. 기능별 최소 버전은 `NEED_EXT`(2.1, 일괄 점검)·`NEED_EXT_DG`(2.2, 당근).
    - 직원은 이때만 재설치한다.
-4. main에 push하면 1~2분 뒤 Pages에 반영된다(브라우저 캐시 최대 약 10분).
+4. **push 전에 반드시 `git pull --rebase`** — 대표가 관리 화면에서 저장하면 licenses.json이 GitHub에서 직접 커밋된다(절대 덮어쓰지 말 것). main에 push하면 1~2분 뒤 Pages에 반영된다(브라우저 캐시 최대 약 10분).
 5. 회사 정보가 들어가지 않았는지 push 전에 확인한다(등록번호·휴대폰 번호 검색).
 
 ## 7. 테스트
