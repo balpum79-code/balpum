@@ -50,7 +50,9 @@ function render(no,x,r,url){
   document.title='검수 '+no+' · '+(r.cnt.v?'위반 '+r.cnt.v:r.cnt.w?'확인 '+r.cnt.w:'통과');
   try{Promise.resolve(saveHistory({no,title:$('#pTitle').textContent,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}
 }
+let LICBLOCK=false;
 async function run(no){
+  if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
   no=String(no||'').replace(/\D/g,'');
   if(no.length<6){status('매물번호를 숫자로 넣어 주세요.',true);$('#no').focus();return;}
   $('#no').value=no;history.replaceState(null,'','?no='+no);
@@ -159,12 +161,14 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   if(await checkUpdate())return;
   const hasExt=await waitExt(1500);
   const cfg=await loadConfig();CO=cfg.company;ME=cfg.me||'';
+  LICBLOCK=await licGate(CO,()=>{LICBLOCK=false;$('#go').disabled=!hasExt;$('#pasteGo').disabled=false;});
+  if(LICBLOCK){$('#go').disabled=true;$('#pasteGo').disabled=true;}
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   drawHist();
   const q=new URLSearchParams(location.search).get('no');
-  if(q)run(q);else $('#no').focus();
+  if(q&&!LICBLOCK)run(q);else $('#no').focus();
 })();
 }

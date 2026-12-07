@@ -137,6 +137,7 @@ window.addEventListener('beforeunload',e=>{if(RUN){e.preventDefault();e.returnVa
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt||verLt(EXT.version,NEED_EXT)){$('#noext').hidden=false;return;}
   const cfg=await loadConfig();CO=cfg.company;
+  if(await licGate(CO,()=>location.reload()))return;
   if(!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   try{await load();}catch(e){$('#noext').hidden=false;}
 })();
