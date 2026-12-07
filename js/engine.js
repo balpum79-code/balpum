@@ -1,5 +1,5 @@
 /* ===== 검수 엔진 (DOM 없음) ===== */
-const RULES_DATE='2026.12.05'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
+const RULES_DATE='2026.12.07'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
 const LVN={v:'위반',i:'중요',w:'위반 소지',r:'권고'};
 const LVO={v:0,w:1,r:2};
 const BASIS={
@@ -113,6 +113,7 @@ function parse(text,forceType,S){
   const AD=/(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)[가-힣]*\s+[가-힣]+(?:시|군|구)\s+[^\n]*(?:동|리|가|로|길)\s*\d/;
   if(!f.addr||!/(시|군|구)\s/.test(f.addr.v)){const al=L.findIndex((s,i)=>AD.test(s)&&!/중개사무소|사무소|상담문의/.test(s)&&!(OFF&&OFF.test(s))&&!(f.addr&&false));if(al>=0){const prevOk=f.addr&&/\d/.test(f.addr.v)&&/(동|리)/.test(f.addr.v);if(!prevOk)f.addr={v:L[al].replace(/^[^가-힣]+/,'').trim(),line:al,vline:al,label:'주소'};}}
   P.type=forceType&&forceType!=='auto'?forceType:detectType(P);
+  P.kindv=f.kindv?String(f.kindv.v||''):'';
   // 거래형태
   const dsrc=(f.deal?f.deal.v:'')+' '+(f.price?f.price.label:'');
   const dm=dsrc.match(/매매|전세|월세|단기임대|교환|임대/)||t.slice(0,400).match(/\[(매매|전세|월세)\]|(매매|전세|월세)/);
@@ -414,11 +415,14 @@ function check(text,S,forceType){
         const its=fe.items.length?fe.items:[];const itemsTxt=its.length?' ('+its.join('·')+' 포함)':'';
         const GL='명시사항 고시 제6조11호 · 국토부 관리비 세부내역 가이드라인(2023.9, 과태료 2024.4.1~)';
         ok('관리비',(fe.won!=null?fe.won.toLocaleString()+'원':fe.raw)+(fe.flat?' 정액':fe.nonflat?' 부과':'')+(fe.basis?' · '+fe.basis:'')+itemsTxt,RESI&&fe.won>0&&!its.length&&!n);
+        const APTK=/아파트|주상복합/.test(P.kindv||'');
+        /* 아파트 관리비는 보통 관리규약에 따라 매월 실비로 부과 — "정액"이라고 적었다가 과태료를 받은 현장 사례가 있음 */
+        if(RESI&&APTK&&fe.flat&&!fe.nonflat)add({id:'B11k',lv:'w',cat:'명시사항',t:'아파트 관리비를 "정액"으로 적었습니다 — 관리규약에 따라 부과되는지 확인하세요',d:fe.raw,b:GL+' — 정액관리비는 매달 같은 금액을 받는 경우. 아파트처럼 관리규약에 따라 매월 실비로 부과되면 "월평균액(직전 월·최근 3개월·1년) + 포함 비목"으로 적어야 하며, 부과 방식을 사실과 다르게 적어 과태료를 받은 현장 사례가 있음',fine:50,fix:'매달 금액이 달라지면 부과 방식을 "관리규약에 따라 부과"(당근은 "기타 부과")로 바꾸고, "관리비 월평균 25만원(최근 3개월 평균, 관리규약에 따라 부과) — 일반관리비·청소·경비·승강기·전기·수도·난방 포함"처럼 적으세요. 정말 매달 같은 금액(정액)이면 그대로 두세요.'});
         if(RESI&&fe.won>0){
           if(fe.flat&&fe.won>=100000){
             if(n>=2||(n>=1&&Math.abs(sum-fe.won)<=fe.won*0.05)){if(n>=2&&Math.abs(sum-fe.won)>Math.max(2000,fe.won*0.05))add({id:'D11',lv:'w',cat:'불일치',t:'관리비 총액('+fe.won.toLocaleString()+'원)과 비목별 금액 합계('+sum.toLocaleString()+'원)가 다릅니다',d:Object.entries(fe.amounts).map(([k,v])=>k+' '+v.toLocaleString()).join(', '),b:GL+' · 부당광고 고시 제6조②2호(관리비 현저한 차이)',fine:300,fix:'비목별 금액의 합이 총액과 맞도록 고치세요. 실비로 따로 내는 항목은 "전기·가스 실비"처럼 금액 없이 적습니다.'});}
             else if(fe.undisclosed){if(its.length)add({id:'B11f',lv:'r',cat:'명시사항',t:'정액 관리비 10만원 이상 — 의뢰인 미제시로 비목별 금액 생략',d:fe.raw,b:GL+' (의뢰인이 세부내역을 제시하지 않으면 비목별 금액 생략 가능, 사유 표시)',fix:'의뢰인이 내역을 안 준 증빙(매물의뢰서·문자)을 보관하세요.'});else add({id:'B11g',lv:'w',cat:'명시사항',t:'정액 관리비 10만원 이상(의뢰인 미제시) — 포함 비목이라도 적으세요',d:fe.raw,b:GL+' — 가이드라인 예시: "관리비 15만원(정액), 의뢰인 미제시로 비목별 금액 미표시, 일반(공용)·수도·인터넷·기타 포함"',fine:50,fix:'포함되는 비목(일반(공용)관리비·수도료·인터넷 등)과 미포함 비목을 적으세요.'});}
-            else add({id:'B11b',lv:'v',cat:'명시사항',t:'정액 관리비 10만원 이상 — 비목별 금액이 없습니다',d:fe.raw+(its.length?' / 포함: '+its.join(', '):''),b:GL+' (가목: 일반(공용)·전기·수도·가스·난방·인터넷·TV·기타로 나눠 금액 표시)',fine:50,fix:'"관리비 10만원(일반(공용) 5만원, 수도 2만원, 인터넷 1만원, TV 1만원, 기타 1만원 / 전기·가스·난방 사용량 별도)"처럼 쓰세요. 의뢰인이 내역을 안 주면 그 사유와 포함 비목을 쓰세요.'});
+            else add({id:'B11b',lv:'v',cat:'명시사항',t:'정액 관리비 10만원 이상 — 비목별 금액이 없습니다',d:fe.raw+(its.length?' / 포함: '+its.join(', '):''),b:GL+' (가목: 일반(공용)·전기·수도·가스·난방·인터넷·TV·기타로 나눠 금액 표시)',fine:50,fix:(APTK?'아파트처럼 관리규약에 따라 매달 달라지는 관리비라면 정액이 아닙니다(B11k 참고). 정말 정액이라면 ':'')+'"관리비 10만원(일반(공용) 5만원, 수도 2만원, 인터넷 1만원, TV 1만원, 기타 1만원 / 전기·가스·난방 사용량 별도)"처럼 쓰세요. 의뢰인이 내역을 안 주면 그 사유와 포함 비목을 쓰세요.'});
           }
           else if(fe.flat){if(!its.length)add({id:'B11g',lv:'w',cat:'명시사항',t:'정액 관리비 — 포함 비목을 적으세요',d:fe.raw,b:GL+' (나목: 10만원 미만 정액은 금액 + 포함 비목)',fine:50,fix:'"관리비 8만원(정액, 직전 월 기준) — 일반(공용)·수도·인터넷·TV 포함, 전기·가스·난방 미포함"처럼 쓰세요.'});}
           else if(fe.nonflat||fe.basis){
