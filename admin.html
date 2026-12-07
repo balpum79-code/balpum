@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 발품 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.3.2">
+<link rel="stylesheet" href="css/style.css?v=2.3.3">
 <link rel="icon" href="data:,">
 <style>
 .note{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)}
@@ -51,7 +51,13 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
 
   <section id="main" hidden>
     <h2 style="margin-top:26px">2. 사무소별 사용 코드</h2>
-    <p class="mut sm">끄거나 만료일을 지나면 그 코드를 넣은 모든 PC에서 검수가 막힙니다. 저장하면 보통 1~10분 안에 반영됩니다.</p>
+    <div class="note sm" style="line-height:1.8">
+      <b>이렇게 쓰세요</b><br>
+      · <b>새 사무소에 팔 때:</b> 아래 "새 사무소 추가"에 이름(만료일은 선택) → 코드 만들기 → <b>변경 저장</b> → 나온 코드를 그 사무소에 알려 주기. 그 사무소는 검수 화면 위 칸에 코드를 넣으면 됩니다.<br>
+      · <b>입금이 안 되면:</b> 그 줄의 <b>정지</b> → <b>변경 저장</b>. 10분쯤 뒤 그 사무소의 모든 PC에서 검수가 막힙니다. 다시 열 때는 <b>재개</b> → <b>변경 저장</b>.<br>
+      · <b>기간을 정해 팔 때:</b> 만료일을 넣고 <b>변경 저장</b>. 그날이 지나면 저절로 막힙니다.<br>
+      · 무엇을 바꾸든 마지막에 <b>변경 저장</b>을 눌러야 반영됩니다.
+    </div>
     <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th>만료일</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     <h3 style="margin-top:22px">새 사무소 추가</h3>
     <div class="form2">
@@ -65,8 +71,8 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.3.2"></script>
-<script src="js/license.js?v=2.3.2"></script>
-<script src="js/admin.js?v=2.3.2"></script>
+<script src="js/bridge.js?v=2.3.3"></script>
+<script src="js/license.js?v=2.3.3"></script>
+<script src="js/admin.js?v=2.3.3"></script>
 </body>
 </html>
