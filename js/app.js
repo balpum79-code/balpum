@@ -105,29 +105,10 @@ $('#bug').addEventListener('click',async()=>{const r=CUR&&CUR.r;const lines=['[�
 let DG=null,DGRUN=0;
 const dgMsg=(h,err)=>{const m=$('#dgMsg');m.innerHTML=h||'';m.style.color=err?'var(--red)':'';};
 const DGERR={NODG:'설정에서 당근부동산 중개소 번호를 넣어 주세요.',TIMEOUT:'당근 화면에서 매물 목록을 읽지 못했습니다(시간 초과). "당근 목록 다시 불러오기"를 눌러 주세요.',CLOSED:'당근 화면이 닫혀 목록을 읽지 못했습니다. "당근 목록 다시 불러오기"를 눌러 주세요.',NOCARDS:'당근 중개소 화면에 매물이 보이지 않습니다. 중개소 번호를 확인하세요.',NOTFOUND:'당근에 없는 매물번호입니다(삭제·거래완료·번호 오류).',NET:'당근부동산에 연결하지 못했습니다.',BADNO:'당근 매물번호를 숫자로 넣어 주세요.',OLDEXT:'당근 검수는 확장 프로그램 2.2부터 됩니다. <a href="install.html">설치 안내</a>에서 다시 받아 설치해 주세요.'};
-function dgPost(r,dx){
-  /* 당근 화면에는 사무소 정보가 링크로만 보임 → 개별 "없음" 대신 하나로 묶어 확인 필요로 */
-  const off=r.out.filter(o=>/^A[2-5]$/.test(o.id));
-  r.out=r.out.filter(o=>!/^A[2-5]$/.test(o.id)&&o.id!=='B4w');
-  if(off.length){const names=off.map(o=>o.t.replace(/이?가? 없습니다.*$/,'').replace(/^등록관청에 신고된 /,'').replace(/\(개업공인중개사\)\s*/,'').trim());
-    r.out.unshift({id:'DG1',lv:'w',cat:'명시사항',t:'당근 매물 화면에 바로 보이지 않는 사무소 정보: '+names.join(', '),d:'당근은 이 정보를 "중개사무소 정보"(프로필)·"전화번호 보기"로만 보여 줍니다',b:'영 제17조의2①1호 · 명시사항 고시 제4조 — 링크 표시로 충분한지는 확인되지 않음',fix:'매물 설명 끝에 "중개사무소 명칭·소재지·등록번호·대표자·전화번호"를 함께 적어 두세요.'});}
-  r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
-  return r;}
-function dgCompare(x,dx){
-  const rows=compare([{text:x.text},{text:dx.text}],CO)||[];
-  const pa=parse(x.text),pb=parse(dx.text);
-  const keep=rows.filter(rw=>rw.vals[0]!=null||rw.vals[1]!=null);
-  for(const rw of keep)rw.j=crossJudge(rw,pa,pb);
-  const diff=keep.filter(rw=>rw.j);
-  return {keep,diff};}
 async function dgShow(no,x,id,pre,note){
   const g=pre||await dgFetch(id);if(!CUR||CUR.no!==no)return;
   const dx=daangnExtract(g.html);if(!dx.ok){dgMsg('당근 매물 화면을 읽지 못했습니다. 당근 화면 구조가 바뀌었을 수 있습니다.',true);return;}
-  const r=dgPost(check(dx.text,CO,dx.type),dx);
-  const cm=dgCompare(x,dx);
-  /* 두 광고 불일치: 표시·광고 위반이면 위반(DG2), 아니면 중요(DG3) — 부동산뱅크 값 / 당근 값을 나란히 */
-  r.out=cm.diff.map(rw=>({id:rw.j.lv==='v'?'DG2':'DG3',lv:rw.j.lv,cat:'두 광고 불일치',t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1],b:rw.j.b,fine:rw.j.fine,fix:rw.j.fix})).concat(r.out);
-  r.cnt={v:r.out.filter(o=>o.lv==='v').length,i:r.out.filter(o=>o.lv==='i').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  const {r,cm}=dgReview(x,dx,CO);
   const xv=cm.diff.filter(d=>d.j.lv==='v').length,xi=cm.diff.length-xv;
   DG={no,id:dx.no||id,dx,r,url:g.url};
   $('#dgRes').hidden=false;

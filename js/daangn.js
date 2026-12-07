@@ -119,4 +119,25 @@ function dgVerify(k,dx){const f=dx.fields||{};const num=s=>{const m=String(s||''
   const sameDong=k.dong?String(f['소재지']||'').includes(k.dong):null;
   return {sameArea,sameDong,ok:sameArea!==false&&sameDong!==false&&(sameArea===true||sameDong===true)};}
 
-if(typeof module!=='undefined')module.exports={dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
+function dgPost(r,dx){
+  /* 당근 화면에는 사무소 정보가 링크로만 보임 → 개별 "없음" 대신 하나로 묶어 확인 필요로 */
+  const off=r.out.filter(o=>/^A[2-5]$/.test(o.id));
+  r.out=r.out.filter(o=>!/^A[2-5]$/.test(o.id)&&o.id!=='B4w');
+  if(off.length){const names=off.map(o=>o.t.replace(/이?가? 없습니다.*$/,'').replace(/^등록관청에 신고된 /,'').replace(/\(개업공인중개사\)\s*/,'').trim());
+    r.out.unshift({id:'DG1',lv:'w',cat:'명시사항',t:'당근 매물 화면에 바로 보이지 않는 사무소 정보: '+names.join(', '),d:'당근은 이 정보를 "중개사무소 정보"(프로필)·"전화번호 보기"로만 보여 줍니다',b:'영 제17조의2①1호 · 명시사항 고시 제4조 — 링크 표시로 충분한지는 확인되지 않음',fix:'매물 설명 끝에 "중개사무소 명칭·소재지·등록번호·대표자·전화번호"를 함께 적어 두세요.'});}
+  r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  return r;}
+/* 부동산뱅크 광고(x)와 당근 광고(dx)를 함께 검수: 당근 광고 자체 지적 + 두 광고 비교(위반 DG2 / 중요 DG3) — 한 건 검수·일괄 점검 공용 */
+function dgReview(x,dx,S){
+  const r=dgPost(check(dx.text,S,dx.type),dx);
+  const rows=compare([{text:x.text},{text:dx.text}],S)||[];
+  const pa=parse(x.text),pb=parse(dx.text);
+  const keep=rows.filter(rw=>rw.vals[0]!=null||rw.vals[1]!=null);
+  for(const rw of keep)rw.j=crossJudge(rw,pa,pb);
+  const diff=keep.filter(rw=>rw.j);
+  r.out=diff.map(rw=>({id:rw.j.lv==='v'?'DG2':'DG3',lv:rw.j.lv,cat:'두 광고 불일치',t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1],b:rw.j.b,fine:rw.j.fine,fix:rw.j.fix,k:rw.k})).concat(r.out);
+  r.cnt={v:r.out.filter(o=>o.lv==='v').length,i:r.out.filter(o=>o.lv==='i').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  return {r,cm:{keep,diff}};
+}
+
+if(typeof module!=='undefined')module.exports={dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
