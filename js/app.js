@@ -111,7 +111,7 @@ async function dgShow(no,x,id,pre,note){
   const {r,cm}=dgReview(x,dx,CO);
   const xv=cm.diff.filter(d=>d.j.lv==='v').length,xi=cm.diff.length-xv;
   DG={no,id:dx.no||id,dx,r,url:g.url};
-  {const e=$('#dgEdit');e.href=dgEditUrl(DG.id);e.dataset.win='dg_edit_'+DG.id;armEditLink(e);e.hidden=false;}
+  {const e=$('#dgEdit');e.href=dgEditUrl(DG.id);e.dataset.win='dg_edit_'+DG.id;armEditLink(e);dgBtn('edit');}
   $('#dgRes').hidden=false;
   const tot=(r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'')+(r.cnt.i?'<span class="chip i">중요 '+r.cnt.i+'</span>':'');const tw=r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
   $('#dgHead').innerHTML='<b>당근 '+H(DG.id)+'</b> '+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+
@@ -120,15 +120,18 @@ async function dgShow(no,x,id,pre,note){
   $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(r.cnt.v||r.cnt.i||r.cnt.w);
   dgMsg((note||'같은 매물을 찾아 함께 검수했습니다.')+(cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.'));
 }
+/* 부동산뱅크 수정 버튼 옆 당근 버튼: 찾는 중 → 수정 / 다시 찾기 / 매물 없음 */
+function dgBtn(st){for(const [id,k] of [['#dgEdit','edit'],['#dgRe','retry'],['#dgBusy','busy'],['#dgNone','none']])$(id).hidden=st!==k;}
 async function dgStart(no,x,opt){
-  const box=$('#dg');const run=++DGRUN;DG=null;$('#dgRes').hidden=true;$('#dgEdit').hidden=true;
+  const box=$('#dg');const run=++DGRUN;DG=null;$('#dgRes').hidden=true;dgBtn('hide');
   if(!EXT.ready){box.hidden=true;return;}
   box.hidden=false;
   if(!dgReady()){dgMsg(DGERR.OLDEXT);return;}
   if(!(CO&&String(CO.daangn||'').trim())){dgMsg('설정에서 <b>당근부동산 중개소 번호</b>를 넣으면 같은 매물을 찾아 함께 검수합니다. 대표에게 받은 새 설정 코드를 넣어도 됩니다.');return;}
   const k=dgBankKey(x);
   dgMsg('당근부동산에서 같은 매물을 찾는 중…'+(opt&&opt.force?' 당근 중개소 화면이 잠깐 열렸다 닫힙니다.':' (오랜만이면 당근 중개소 화면이 잠깐 열렸다 닫힙니다)'));
-  let idx;try{idx=await dgIndex(opt&&opt.force);}catch(e){if(run===DGRUN)dgMsg(DGERR[e&&e.message]||'당근 목록을 불러오지 못했습니다.',true);return;}
+  dgBtn('busy');
+  let idx;try{idx=await dgIndex(opt&&opt.force);}catch(e){if(run===DGRUN){dgMsg(DGERR[e&&e.message]||'당근 목록을 불러오지 못했습니다.',true);dgBtn(e&&e.message==='NODG'?'hide':'retry');}return;}
   if(run!==DGRUN||!CUR||CUR.no!==no)return;
   const items=idx.items||[];const age=Math.round((Date.now()-idx.at)/60000);
   const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건)';
@@ -137,9 +140,11 @@ async function dgStart(no,x,opt){
   if(run!==DGRUN)return;
   if(await tryList(dgCandidates(k,items,false),true))return;
   if(run!==DGRUN)return;
+  dgBtn((opt&&opt.force)||Date.now()-idx.at<120000?'none':'retry');
   dgMsg('당근부동산에서 같은 매물을 찾지 못했습니다'+ageTxt+'. 당근에 올리지 않았거나, 최근에 올렸으면 "당근 목록 다시 불러오기"를, 번호를 알면 위 칸에 넣어 주세요.');
 }
 $('#dgRefresh').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});
+$('#dgRe').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});
 $('#dgGo').addEventListener('click',async()=>{if(!CUR)return;const id=dgArticleId($('#dgNo').value);if(!id){dgMsg(DGERR.BADNO,true);return;}
   DGRUN++;$('#dgRes').hidden=true;dgMsg('당근 매물 '+id+'을 불러오는 중…');try{await dgShow(CUR.no,CUR.x,id,null,'입력한 번호의 당근 매물을 검수했습니다.');}catch(e){dgMsg(DGERR[e&&e.message]||'당근 매물을 불러오지 못했습니다.',true);}});
 $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();});
