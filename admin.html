@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 발품 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.3.0">
+<link rel="stylesheet" href="css/style.css?v=2.3.1">
 <link rel="icon" href="data:,">
 <style>
 .note{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)}
@@ -15,7 +15,11 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
 .code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
 .on{color:#006100;font-weight:800}.offs{color:#c00000;font-weight:800}
 .sw{min-height:36px;padding:0 12px}
-.form2{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin-top:10px;align-items:end}
+.form2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px 16px;margin-top:10px;align-items:start}
+.form2 label{display:block;white-space:nowrap;margin-bottom:6px}
+.form2 input{display:block;width:100%;box-sizing:border-box}
+.hint{margin:6px 0 0}
+.form2>div:has(> button),.form2 .row{align-self:start;padding-top:26px}
 </style>
 </head>
 <body>
@@ -29,8 +33,8 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
     <h2 style="margin-top:20px">1. 연결 설정 <span class="sm mut">(이 PC에 한 번)</span></h2>
     <p class="mut">사용 코드 목록은 GitHub 저장소의 <code>licenses.json</code>에 저장됩니다. 이 화면이 그 파일을 고칠 수 있도록 <b>GitHub 접근 키</b>와, 사무소 이름을 가려 두는 <b>관리 비밀번호</b>를 넣어 주세요. 둘 다 이 PC의 브라우저에만 저장됩니다. 공용 PC에서는 쓰지 마세요.</p>
     <div class="form2">
-      <div><label for="tok">GitHub 접근 키</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"></div>
-      <div><label for="pass">관리 비밀번호 <span class="sm mut">(사무소 이름 암호화용, 잊으면 이름이 안 보임)</span></label><input id="pass" type="password" autocomplete="off"></div>
+      <div><label for="tok">GitHub 접근 키</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><p class="sm mut hint">아래 "만드는 법"을 따라 만든 키</p></div>
+      <div><label for="pass">관리 비밀번호</label><input id="pass" type="password" autocomplete="off"><p class="sm mut hint">잊으면 사무소 이름이 안 보입니다.</p></div>
       <div class="row" style="gap:8px"><button type="button" id="connect" class="pri">연결</button><button type="button" id="forget">이 PC에서 지우기</button></div>
     </div>
     <p class="sm" id="setMsg"></p>
@@ -61,7 +65,7 @@ table.lic th{font-size:13px;color:var(--mut);font-weight:600}
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/license.js?v=2.3.0"></script>
-<script src="js/admin.js?v=2.3.0"></script>
+<script src="js/license.js?v=2.3.1"></script>
+<script src="js/admin.js?v=2.3.1"></script>
 </body>
 </html>
