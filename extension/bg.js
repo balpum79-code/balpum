@@ -57,26 +57,78 @@ async function dgIndex(force){
   const v={biz,at:Date.now(),items};await setLocal({dg_index:v});return v;
 }
 /* ── 이 화면 검수: 사람이 보고 있는 매물 화면의 글을 읽어 검수 화면으로 (activeTab — 누른 탭만, 사이트별 권한 없이) ── */
-function GRAB(){
+async function GRAB(selMode){
   try{
     const body=document.body;if(!body)return null;
+    const host=location.hostname;const sel0=String(window.getSelection?getSelection():'').slice(0,20000);
     /* 매물 상세에만 나오는 칸 이름(목록·추천 매물에도 흔한 매매·전세·가격 같은 말은 뺌) */
     const KEYS=['소재지','전용','공급','면적','해당층','총층','층수','방향','입주','주차','관리비','사용승인','준공','욕실','방수','화장실','매물번호','매물종류','용도','현관','난방','융자','등록번호','대표','중개사'];
     const sc=t=>{let n=0;for(const k of KEYS)if(t.indexOf(k)>=0)n++;return n;};
-    const all=body.textContent||'';const total=sc(all);
-    let best=body,bl=all.length;
-    if(total>=5){
-      const els=body.querySelectorAll(document.querySelectorAll('div').length>8000?'main,article,section,aside':'main,article,section,aside,div,table,dl,ul');
-      for(const el of els){const t=el.textContent||'';const L=t.length;if(L<150||L>=bl)continue;if(sc(t)>=total-2){best=el;bl=L;}}
+    const pick=()=>{const all=body.textContent||'';const total=sc(all);let best=body,bl=all.length;
+      if(total>=5){const els=body.querySelectorAll(document.querySelectorAll('div').length>8000?'main,article,section,aside':'main,article,section,aside,div,table,dl,ul');
+        for(const el of els){const t=el.textContent||'';const L=t.length;if(L<150||L>=bl)continue;if(sc(t)>=total-2){best=el;bl=L;}}}
+      return {best,total,all};};
+    let P0=pick();let best=P0.best;
+    const vis=el=>{if(!el||!el.isConnected||!el.getClientRects().length)return false;const cs=getComputedStyle(el);return cs.visibility!=='hidden'&&cs.display!=='none';};
+    const lines=s=>String(s||'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>1);
+    const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    /* 1. 팝업·접힌 칸 열어 읽기: 보기 전용 버튼(상세보기·더보기·?)만 누름. 부동산뱅크·당근은 화면 데이터로 읽으므로 누르지 않음 */
+    const pop=[];let opened=0;
+    if(!selMode&&sel0.trim().length<=20&&!/(^|\.)neonet\.co\.kr$|^realty\.daangn\.com$/.test(host)&&P0.total>=5){
+      const OPEN=/^(?:[가-힣A-Za-z()·]{1,8}\s?)?(?:상세\s*보기|상세\s*정보|자세히(?:\s*보기)?|더\s*보기|펼치기|펼쳐\s*보기|전체\s*보기|내용\s*보기)$|^(?:상세|\?|ⓘ|i)$/;
+      const HELP=/관리비|부과|사유|도움말|안내|설명|기준|상세|자세히/;
+      const NO=/전화|문의|채팅|신고|공유|관심|찜|저장|로그인|회원|지도|로드뷰|사진|이미지|동영상|영상|비슷한|추천|다른\s*매물|매물\s*더|단지\s*더|광고|대출|계산|길찾기|복사|닫기|접기|리뷰|후기|댓글|시세|실거래|뉴스|이웃|동네|학교|학군|분양|매물\s*목록|전체\s*매물|중개사\s*매물|다른\s*중개/;
+      const seen=new Set(lines(body.innerText));
+      const collect=()=>{for(const l of lines(body.innerText))if(!seen.has(l)){seen.add(l);pop.push(l);}};
+      const shut=async()=>{for(const d of [...document.querySelectorAll('[role=dialog],[aria-modal="true"]')].filter(vis)){const form=d.querySelector('input:not([type=hidden]),textarea,select');const c=[...d.querySelectorAll('button,[role=button]')].find(b=>{const t=((b.innerText||'')+' '+(b.getAttribute('aria-label')||'')).trim();return /^(닫기|✕|×|X|close)$/i.test(t)||/닫기|close/i.test(b.getAttribute('aria-label')||'')||(!form&&/^확인$/.test(t));});if(c)try{c.click();}catch(e){}}
+        try{(document.activeElement||document).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));}catch(e){}await sleep(150);};
+      const cands=[...best.querySelectorAll('button,[role=button],summary,a,[aria-expanded="false"],[aria-haspopup]')];
+      const t0=Date.now();
+      for(const el of cands){
+        if(opened>=10||Date.now()-t0>7000||pop.join('\n').length>6000)break;
+        if(!vis(el))continue;
+        const tx=(el.innerText||'').replace(/\s+/g,' ').trim();const al=((el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')).trim();
+        if(tx.length>16)continue;
+        const ok=OPEN.test(tx)||(tx.length<=2&&HELP.test(al))||(el.getAttribute('aria-expanded')==='false'&&/상세|자세히|더\s*보기|펼치|관리비/.test(tx+' '+al));
+        if(!ok||NO.test(tx+' '+al))continue;
+        if(el.tagName==='A'){const h=(el.getAttribute('href')||'').trim();if((h&&h!=='#'&&!/^javascript:/i.test(h))||el.target==='_blank')continue;}
+        if(el.closest('a[href]')&&el.tagName!=='A'){const h=el.closest('a[href]').getAttribute('href')||'';if(h&&h!=='#'&&!/^javascript:/i.test(h))continue;}
+        if(el.closest('form'))continue; /* 입력 양식 안의 버튼은 누르지 않음(<button>은 기본 type이 submit이라 type으로는 거르지 않음) */
+        try{if(el.tagName==='SUMMARY'){if(el.parentElement)el.parentElement.open=true;}else el.click();}catch(e){continue;}
+        opened++;await sleep(400);
+        if(location.hostname!==host)break;
+        collect();await shut();
+      }
+      if(opened){P0=pick();best=P0.best;}
     }
     let text=best.innerText||'';
-    if(text.indexOf('등록번호')<0&&all.indexOf('등록번호')>=0){
+    if(text.indexOf('등록번호')<0&&P0.all.indexOf('등록번호')>=0){
       let reg=null,rl=1e9;for(const el of body.querySelectorAll('div,section,aside,dl,ul,table,p')){const t=el.textContent||'';if(t.length<rl&&t.length<4000&&t.indexOf('등록번호')>=0){reg=el;rl=t.length;}}
       if(reg){let r=reg;for(let i=0;i<3&&r.parentElement&&(r.parentElement.textContent||'').length<1500;i++)r=r.parentElement;text+='\n\n'+(r.innerText||'');}
     }
-    const host=location.hostname;
+    /* 2. 화면에 숨겨져 있는 칸(접힌 설명·숨은 탭·닫힌 팝업)의 글 */
+    const shown=new Set(lines(text));const hid=[];const hs=new Set();
+    const blockText=el=>{const c=el.cloneNode(true);c.querySelectorAll('script,style,svg,noscript,template').forEach(x=>x.remove());c.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));c.querySelectorAll('div,p,li,tr,dd,dt,h1,h2,h3,h4,h5,h6,section,table').forEach(x=>x.append('\n'));c.querySelectorAll('td,th').forEach(x=>x.append('\t'));return c.textContent;};
+    let n=0;
+    for(const el of best.querySelectorAll('*')){
+      if(++n>6000||hid.join('\n').length>5000)break;
+      if(/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|PATH|OPTION|SELECT|IMG|INPUT)$/i.test(el.tagName))continue;
+      let up=el.parentElement,inside=false;while(up&&up!==best){if(hs.has(up)){inside=true;break;}up=up.parentElement;}if(inside)continue;
+      const cs=getComputedStyle(el);if(!(cs.display==='none'||cs.visibility==='hidden'||el.hidden))continue;
+      hs.add(el);
+      for(const l of lines(blockText(el)))if(!shown.has(l)&&!hid.includes(l)&&!pop.includes(l))hid.push(l);
+    }
+    /* 3. 마우스를 올려야 보이는 설명(title·툴팁) */
+    const tip=[];
+    for(const el of best.querySelectorAll('[title],[data-tooltip],[data-tip],[data-original-title],[data-bs-original-title],[aria-description]')){
+      if(tip.length>=40)break;
+      const v=(el.getAttribute('data-tooltip')||el.getAttribute('data-tip')||el.getAttribute('data-original-title')||el.getAttribute('data-bs-original-title')||el.getAttribute('aria-description')||el.getAttribute('title')||'').replace(/\s+/g,' ').trim();
+      if(v.length<4||v.length>300||shown.has(v)||tip.includes(v)||(el.innerText||'').trim()===v)continue;tip.push(v);
+    }
+    const popL=pop.filter(l=>!shown.has(l));
     return {url:location.href,title:document.title,text:text.slice(0,40000),full:(body.innerText||'').slice(0,80000),score:sc(text),
-      sel:String(window.getSelection?getSelection():'').slice(0,20000),top:window===window.top,
+      extra:{pop:popL.slice(0,300),hid:hid.slice(0,300),tip,opened},
+      sel:sel0,top:window===window.top,
       html:/(^|\.)neonet\.co\.kr$|^realty\.daangn\.com$/.test(host)?document.documentElement.outerHTML:null};
   }catch(e){return null;}
 }
@@ -86,8 +138,9 @@ async function grabTab(tab,selText){
   if(!tab||tab.id==null)return fail('NOTAB');
   if(/^(chrome|edge|about|chrome-extension|devtools|view-source):/i.test(url)||/^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/.test(url))return fail('RESTRICTED');
   let rs=null;
-  try{rs=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:GRAB});}
-  catch(e){try{rs=await chrome.scripting.executeScript({target:{tabId:tab.id},func:GRAB});}catch(e2){return fail('RESTRICTED');}}
+  const sm=!!selText;
+  try{rs=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:GRAB,args:[sm]});}
+  catch(e){try{rs=await chrome.scripting.executeScript({target:{tabId:tab.id},func:GRAB,args:[sm]});}catch(e2){return fail('RESTRICTED');}}
   const got=(rs||[]).map(r=>r&&r.result).filter(Boolean);
   if(!got.length)return fail('EMPTY');
   got.sort((a,b)=>(b.score-a.score)||((b.top?1:0)-(a.top?1:0)));

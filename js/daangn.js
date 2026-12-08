@@ -18,6 +18,9 @@ const DG_FEE_TYPE={FIXED:'정액',ETC:'기타 부과',UNAVAILABLE:'확인 불가
 const DG_FEE_WHY={SINGLE_HOUSE:'건축법 시행령 별표 1의 제1호 가목의 단독주택',STORE_NOT_OFFICETEL:'오피스텔 제외 상가 건물에 해당하는 경우',UNREGISTERED_OR_NEW:'미등기건물, 신축건물 등 관리비 내역이 확인불가한 경우'};
 const DG_FEE_PERIOD={LAST_MONTH:'직전 월',AVG_3_MONTHS:'최근 3개월 평균',AVG_1_YEAR:'최근 1년 평균'};
 const DG_FEE_BASIS={BY_INDIVIDUAL_METER:'세대별 사용량에 따라 부과',BY_REGULATIONS:'관리규약에 따라 부과',COMMON_BY_AREA_OR_UNITS_AND_USAGE_BY_METER:'공용관리비는 면적/세대별로 부과하고 사용료는 사용량에 따른 부과',ESTIMATED_BY_AGENT_DUE_TO_NO_OWNER_INFO:'중개의뢰인 관리비 미제시',SHARED_BY_UNITS:'전체 사용량을 세대수로 나누어 부과'};
+/* 매물 상태·미노출 사유 (2026.12 당근 화면 코드 기준) */
+const DG_STATUS={ON_GOING:'판매중',RESERVED:'예약중',TRADED:'거래완료'};
+const DG_HIDE_WHY={COR_DANGEROUS_KEYWORD_DETECTED:'등기부에서 소유권 관련 우려사항 발견',RENTAL_HOUSE_DETECTED:'공공임대주택으로 확인',FAKE_SALES_TRADED:'허위·거래완료 매물 신고 확인',DUPLICATE_ARTICLE:'중복 매물 신고 확인',COMMERCIAL_PROMOTION:'업체 홍보성 게시글 신고 확인',LOOKING_FOR_REQUEST:'"구해요" 게시글 신고 확인',PERSONAL_INFO_EXPOSED:'개인정보 노출 신고 확인',HARMFUL_BUSINESS:'유해업소 게시글 신고 확인',SHOP_IN_SHOP:'샵인샵 게시글 신고 확인',SHARED_HOUSE:'쉐어하우스/하숙집 게시글 신고 확인',UNVERIFIED_SHORT_RENTAL:'미인증 집주인 단기임대 신고 확인',BROKER_ASSISTANT_CONTACT:'중개보조원 연락처 기재 신고 확인',DEVELOPER_LISTING:'분양업자 매물 신고 확인',UNAUTHORIZED_PHOTO_USE:'타인 촬영 매물사진 무단 사용 신고 확인',COR_DANGEROUS_REPORT:'등기부등본상 위험 매물 신고 확인'};
 /* 화면 데이터의 값 하나: 이름표(대문자) 또는 글자. null이면 '' */
 function dgVal(seg,key){const m=seg.match(new RegExp('\\b'+key+':(?:"((?:[^"\\\\]|\\\\.)*)"|null|[^,}]*)'));if(!m||m[1]==null)return '';try{return JSON.parse('"'+m[1]+'"').trim();}catch(e){return m[1].trim();}}
 function dgFeeInfo(html,no){
@@ -80,6 +83,12 @@ function daangnExtract(html){
     /* 확인 불가: 화면에는 "확인 필요"만 보이고 사유는 상세보기(팝업)에 있음 → 사유를 함께 적어 검수 */
     put('관리비',FI.ct==='UNAVAILABLE'?(fv&&!/확인\s*불가/.test(fv)?fv+' — ':'')+'확인 불가'+(FI.why?' (사유: '+FI.why+')':''):fv);}
   {const fd=dgFeeDetail(html,R('매물번호'));if(fd)put('관리비 상세',fd);}
+  /* 화면의 "지번" 버튼(도로명↔지번 전환)으로 보이는 지번 주소 */
+  const AI=dgFeeInfo(html,R('매물번호'));const jibun=dgVal(AI.seg,'publicJibunAddress');
+  if(jibun&&jibun!==loc)put('지번',jibun);
+  const stc=dgVal(AI.seg,'status');const hidden=/\bisHide:!0/.test(AI.seg.slice(0,600));const invis=dgVal(AI.seg,'invisibleReason');
+  /* 상태는 검수 글에 넣지 않음("거래완료" 글자가 계약 매물 표현(C7)으로 잘못 잡히지 않게) — 판정은 dgPost에서 */
+  if(stc)fields['거래상태']=(DG_STATUS[stc]||stc)+(hidden?' (숨김)':'');
   put('입주가능일',R('입주 가능일')||AP.moveInDate);
   put('사용승인일',(R('사용승인일 (연식)')||R('사용승인일')||'').replace(/\s*\(\d+년차\)/,'')||(place.yearBuilt?place.yearBuilt+'년':''));
   for(const k of ['권리금','융자금','현재 업종','업종','난방','해당 동','동']){if(R(k))put(k.replace(/\s+/g,''),R(k));}
@@ -88,6 +97,7 @@ function daangnExtract(html){
   if(desc){L.push('상세설명');L.push(desc);}
   if(seller)L.push('중개사무소\t'+seller);
   return {ok:!!(D.deal&&(rows['매물번호']||place.additionalProperty)),no,title:h1,text:L.join('\n'),fields,kind,seller,
+    status:stc,hidden,invisible:invis?(DG_HIDE_WHY[invis]||invis):'',jibun,
     type:typeof kindToType==='function'?kindToType(/빌라|투룸/.test(kind)?(/단독|다가구|다중|공동|다세대|연립|오피스텔/.test(use)?'투룸':'빌라'):kind,use,''):'auto',D};
 }
 
@@ -139,6 +149,10 @@ function dgPost(r,dx){
   r.out=r.out.filter(o=>!/^A[2-5]$/.test(o.id)&&o.id!=='B4w');
   if(off.length){const names=off.map(o=>o.t.replace(/이?가? 없습니다.*$/,'').replace(/^등록관청에 신고된 /,'').replace(/\(개업공인중개사\)\s*/,'').trim());
     r.out.unshift({id:'DG1',lv:'w',cat:'명시사항',t:'당근 매물 화면에 바로 보이지 않는 사무소 정보: '+names.join(', '),d:'당근은 이 정보를 "중개사무소 정보"(프로필)·"전화번호 보기"로만 보여 줍니다',b:'영 제17조의2①1호 · 명시사항 고시 제4조 — 링크 표시로 충분한지는 확인되지 않음',fix:'매물 설명 끝에 "중개사무소 명칭·소재지·등록번호·대표자·전화번호"를 함께 적어 두세요.'});}
+  if(dx&&dx.invisible)r.out.unshift({id:'DG5',lv:'w',cat:'플랫폼',t:'당근에서 미노출 처리된 매물입니다 — '+dx.invisible,d:'당근이 신고·점검으로 이 매물을 다른 사람에게 보여 주지 않고 있습니다',b:/중개보조원/.test(dx.invisible)?'법 제18조의2① 후단 (중개보조원에 관한 사항 명시 금지) · 당근 운영정책':'당근 운영정책(신고 확인)',fix:'당근 중개사 화면에서 사유를 확인해 고치세요. 같은 내용이 부동산뱅크·네이버 광고에도 있으면 함께 고치세요.'});
+  else if(dx&&dx.hidden)r.out.unshift({id:'DG5',lv:'r',cat:'플랫폼',t:'당근에서 "숨김" 상태인 매물입니다',d:'다른 사람에게는 보이지 않습니다',b:'당근 매물 상태',fix:'다시 광고하려면 내용을 고친 뒤 숨김을 푸세요.'});
+  if(dx&&dx.status==='RESERVED')r.out.unshift({id:'DG4',lv:'w',cat:'계약 매물',t:'당근에서 "예약중"으로 표시된 매물입니다 — 계약됐는지 확인하세요',d:'예약중은 계약이 진행 중이라는 뜻일 수 있습니다',b:'부당광고 고시 제5조②2호 (계약된 줄 알고도 광고 — 영 제17조의2④1호, 별표2 400만원)',fine:400,fix:'계약이 됐다면 당근은 "거래완료"로 바꾸고, 부동산뱅크·네이버 등 다른 곳의 같은 광고도 모두 내리세요. 아직 계약 전이면 그대로 두어도 됩니다.'});
+  else if(dx&&dx.status==='TRADED')r.out.unshift({id:'DG4',lv:'w',cat:'계약 매물',t:'당근에서 "거래완료"로 표시된 매물입니다 — 다른 곳 광고를 내리세요',d:'당근에는 거래완료로 보입니다',b:'부당광고 고시 제5조②2호 (계약된 줄 알고도 광고 — 영 제17조의2④1호, 별표2 400만원)',fine:400,fix:'부동산뱅크·네이버 등 다른 곳에 같은 매물 광고가 남아 있으면 지금 지우세요.'});
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
   return r;}
 /* 당근 중개사 화면의 매물 수정 주소 (매물번호 = 공개 매물 화면 번호) */
@@ -181,6 +195,10 @@ function dgMatch(x,dx,k){
       else if(na!==nb)miss.push('층 표기가 달라(숫자/저·중·고) 같은 층인지 모름');
       else if(ca.replace(/층/g,'')!==cb.replace(/층/g,''))return no('해당층이 다름('+ca+' / '+cb+')');}
     else miss.push('한쪽에 해당층이 없어 같은 호실인지 모름');}
+  /* 5-2. 지번: 당근 "지번" 버튼 뒤 주소와 뱅크 소재지 지번이 같은 동인데 번지가 다르면 확인 필요(대표지번 표기 차이가 있을 수 있어 "다른 매물"로 단정하지 않음) */
+  {const jb=s=>{const m=[...String(s||'').matchAll(/([가-힣0-9]+(?:동|리|가))\s*(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?(?![\d가-힣])/g)].pop();return m?{d:m[1],n:(m[2]?'산':'')+m[3]+(m[4]?'-'+m[4]:'')}:null;};
+    const ja=jb(fa['소재지']),jbb=jb(fb['지번']);
+    if(ja&&jbb&&ja.d===jbb.d&&ja.n!==jbb.n)miss.push('지번이 다름('+ja.n+' / '+jbb.n+')');}
   /* 6. 같은 호실이라도 다르면 확인할 것: 가격·방향·방/욕실 */
   const D=dgDeal((fb['매매가']?'매매 '+fb['매매가']:fb['보증금/월세']?(fb['거래유형']||'월세')+' '+fb['보증금/월세']:fb['전세가']?'전세 '+fb['전세가']:''))||{};
   if(D.deal&&!dgPriceEq(k,D))miss.push('가격이 다름');

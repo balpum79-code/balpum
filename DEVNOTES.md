@@ -32,7 +32,7 @@
     - 확장 프로그램이 없으면 붙여넣기 검수만 된다.
 - **확장 프로그램 (`extension/`, MV3)** — 화면 읽기와 저장만 담당한다.
   - 2.3.1 권한: storage, activeTab, scripting, contextMenus + host(neonet, 당근). 2.3.0에 넣었던 optional_host_permissions `https://*/*`는 스토어가 "호스트 권한 자세한 검토(게시 지연)" 경고를 띄우고 아직 쓰는 업체가 없어 뺐다. 업체를 실제로 연결할 때 그 업체 주소만 optional_host_permissions에 넣고 심사를 한 번 받는다(adapters.json의 origins와 같게).
-  - 이 화면 검수: 팝업 버튼(`grabActive`)·오른쪽 클릭 메뉴(`balpum-page`, 선택 글 `balpum-sel`) → `grabTab` → `GRAB`(모든 프레임, 매물 칸 이름이 가장 많이 모인 가장 작은 영역 + 등록번호 영역) → `page` 저장(1시간) → `?page=<at>`. 부동산뱅크 상세면 예전처럼 `stash_<번호>` + `?no=`
+  - 이 화면 검수: 팝업 버튼(`grabActive`)·오른쪽 클릭 메뉴(`balpum-page`, 선택 글 `balpum-sel`) → `grabTab` → `GRAB`(모든 프레임, 매물 칸 이름이 가장 많이 모인 가장 작은 영역 + 등록번호 영역) → `page` 저장(1시간) → `?page=<at>`. 확장 2.3.3부터 GRAB이 매물 영역 안의 보기 전용 버튼(상세보기·더보기·?·펼치기, 최대 10곳·7초)을 눌러 새로 뜬 글을 읽고 닫음(전화·문의·신고·공유·비슷한 매물·다른 주소로 가는 링크·양식 안 버튼은 누르지 않음, 부동산뱅크·당근·선택 글 검수 땐 누르지 않음). 숨은 칸(display:none) 글·title 툴팁도 함께 `extra:{pop,hid,tip,opened}`로 보냄 → `pageExtra()`가 검수 글 끝에 붙임. 부동산뱅크 상세면 예전처럼 `stash_<번호>` + `?no=`
   - `fetchPage`(허용된 사이트만, 같은 사이트 3초 간격), `hostAllowed`, `getPage`
   - 설정 "네이버 광고업체"(`company.cps`, 쉼표 문자열, 설정 코드에 포함). 비어 있으면 부동산뱅크로 봄. 부동산뱅크가 없으면 팝업·검수 화면의 번호 칸을 숨기고 이 화면 검수 안내 규칙은 웹에 있으므로 법 개정·오류 수정 때 재설치가 필요 없다.
   - `bg.js` — `fetchBank`(EUC-KR 디코딩, BLOCKED/NOTFOUND/NET 오류), `getStash`, `getConfig`, 기록 관리, `getLockState`, 일괄 점검(`getBatch`/`saveBatch`/`clearBatch`/`startBatchList`)
@@ -65,6 +65,7 @@
 - 스토어 주소: https://chromewebstore.google.com/detail/jbiipdihilieaelakcihjjgohaincbko (항목 ID jbiipdihilieaelakcihjjgohaincbko). `js/bridge.js`의 `STORE_URL` → 설치 안내 맨 위에 스토어 설치가 보인다.
 - 스토어 대시보드는 Claude 쪽 브라우저에서 읽기·스크립트가 막혀 있음(항목 ID 확인 불가).
 - 2.3.0 업로드 후 심사가 통과하면 `LATEST_EXT`를 2.3.0으로 올린다(그 전에 올리면 받을 수 없는 새 버전 안내가 뜸).
+- 2026.12.8 현재: 2.3.2 심사 중. 2.3.3(팝업·접힌 칸 읽기)은 2.3.2 통과 뒤 올린다(심사 중 새로 올리면 심사가 처음부터). 통과하면 `LATEST_EXT`·version.json extension을 올린다.
 
 ## 4. 부동산뱅크 구조 메모
 - 페이지 인코딩은 EUC-KR이다.
@@ -87,12 +88,17 @@
   - building_type: 1 = 일부, 2 = 전체
   - 층 공개 floor_display_cd: Y G A
   - 관리비 mnex_nspec_type: A 정액, B 정액(미고지), E 기타부과, Z 확인불가
+- 팝업·숨은 칸 전수 조사(2026.12.8, 18건·12종류): 매물 정보 안의 팝업은 관리비(`showNspecMnex` → `.mnex_wrapper`, 확인불가면 사유 문장)뿐. 숨은 탭 "상세정보"(`#sub_tab_content2`: 총세대수·주차여부·난방·점포수)는 같은 표 안이라 함께 읽힘. 그 밖 버튼은 지도·사진·주소 복사·신고·상담 요청이라 검수와 무관.
+  - 주차여부 "2.0 대 (세대기준)"은 세대당 대수 → 총주차대수가 없을 때만 대신 씀(engine park 라벨 맨 끝).
 
 ## 4-1. 당근부동산 구조 메모 (2026.12.5 확인, 읽기만)
 - 공개 매물 화면: `realty.daangn.com/articles/<번호>` (로그인 불필요, 서버에서 완성된 HTML)
   - `[data-guide-section="매물 설명"|"위치"|"상세정보"]`, `[data-guide-row="<항목>"]`(매물번호·전용면적·공급면적·방/욕실 수·층·관리비·총 주차 대수·입주 가능일·방향·사용승인일 (연식)·건축물 용도 …)
   - JSON-LD: RealEstateListing(가격·중개소), Apartment 등(주소·전용면적·방·욕실·additionalProperty)
   - 관리비 상세: 화면 데이터의 `manageCostChargeType`(FIXED 정액/ETC 기타 부과)과 `ArticleManageCostOptionDetail`(option·payOption USED/FIXED/NONE·fixedCost)
+  - 관리비 확인 불가: 화면엔 "관리비 확인 필요"만, 사유는 상세보기 팝업 → 화면 데이터 `manageCostChargeType:"UNAVAILABLE"`·`manageCostUnavailableReason`(SINGLE_HOUSE 단독주택(가목)·STORE_NOT_OFFICETEL 오피스텔 제외 상가·UNREGISTERED_OR_NEW 미등기·신축). 관리비 기준 `manageCostCalculationPeriod`(LAST_MONTH·AVG_3_MONTHS·AVG_1_YEAR·ETC+Custom), 부과 기준 `manageCostEtcChargeBasis`(BY_INDIVIDUAL_METER·BY_REGULATIONS·COMMON_BY_AREA_OR_UNITS_AND_USAGE_BY_METER·ESTIMATED_BY_AGENT_DUE_TO_NO_OWNER_INFO·SHARED_BY_UNITS·ETC+Custom). 이름표는 당근 화면 코드(services2-*.js)에서 확인.
+  - 매물 화면의 버튼 전수 조사(2026.12.8): 관리비 상세보기, "지번"(도로명↔지번 전환 → `publicJibunAddress`, 검수 글에 "지번" 줄로 넣고 같은 매물 판정에 사용: 같은 동인데 번지 다르면 확인 필요), 주소 복사, 중개소 정보 더보기(프로필 링크 메뉴), 전화번호 보기. 매물 설명은 화면에 전문이 있음(더보기 없음). 중개보수는 데이터에만 있고 화면에 안 보여 검수 대상 아님.
+  - 상태 `status`(ON_GOING 판매중·RESERVED 예약중·TRADED 거래완료), `isHide`(숨김), `invisibleReason`(신고 미노출 사유 15종) → DG4(예약중·거래완료 — 다른 곳 광고 내리기)·DG5(미노출·숨김). 상태 글자는 검수 글에 넣지 않음(C7 중복 방지).
   - 중개사무소 정보(소재지·등록번호·대표자)는 매물 화면에 바로 보이지 않고 프로필 링크로만 연결 → 규칙 DG1(확인)
 - 우리 중개소 프로필: `realty.daangn.com/biz-profiles/<중개소번호>` — 목록 카드 `[data-guide-entity="article:<번호>"]`, 스크롤하면 10건씩 더 나옴
   - 확장 프로그램이 이 화면을 작은 창으로 열어 끝까지 스크롤해 카드 글을 모은 뒤 닫는다(6시간 보관, `dg_index`).
@@ -176,6 +182,7 @@
   - 뱅크 짝 없음 = 이번 목록의 부동산뱅크 매물과 짝이 없음 → 계약·종료 매물이 당근에 남았는지 확인(확인 1건)
   - 뱅크 결과에 `bk`(fields·title) 보관 → 당근 매물 쪽에서 모든 뱅크 매물과 거꾸로 대조
   - 한 건 검수: 확실하지 않아도 그 당근 매물 자체의 지적·"이 당근 매물(101동 3층) 수정" 링크는 보여 줌(두 광고 비교는 확인 전 미반영). 못 찾았을 때 같은 건물 다른 호실 당근 매물을 "다른 호실"로 알려 줌
+- 2.5.9 / 확장 2.3.3 — 팝업·접힌 칸까지 검수(대표 지시 "모든 광고업체의 팝업까지"). 부동산뱅크: 전수 조사 결과 관리비 팝업 외 숨은 정보 없음, 상세정보 탭 주차여부(세대기준) 대체 읽기. 당근: 지번(지번 버튼)·거래상태(예약중·거래완료 → DG4)·숨김·신고 미노출 사유(DG5), 같은 매물 판정에 지번. 네이버·기타 업체: 확장 GRAB이 상세보기·더보기·? 버튼을 열어 읽고 숨은 칸·툴팁도 읽음(`pageExtra`). 관리비 "확인 불가"만 있고 사유가 안 보이면 B11e 확인(50만원). 테스트 tests/dg_popup.js·tests/page_extra.js, page_real.py에 네이버 팝업 모의.
 - 2.5.8 — 당근 관리비 "확인 불가"(사유 선택) 오판 수정: 화면엔 "확인 필요"만 보이고 사유는 팝업에 있어 "관리비 금액이 없습니다"(위반)로 잘못 나왔음(대표 신고 146777200 / 당근 4752188). 화면 데이터 `manageCostChargeType:"UNAVAILABLE"`·`manageCostUnavailableReason`(SINGLE_HOUSE·STORE_NOT_OFFICETEL·UNREGISTERED_OR_NEW)을 읽어 "확인 불가 (사유: …)"로 검수. 관리비 기준(manageCostCalculationPeriod)·부과 기준(manageCostEtcChargeBasis)도 읽음(이름표는 당근 화면 코드 services2-*.js 기준). 엔진: 허용 사유(단독주택 가목·오피스텔 제외 상가·미등기·신축)가 매물 종류와 맞으면 점검표 "표시됨" + 권고 1건(대장 확인), 안 맞으면 B11j. 당근 "빌라(투룸 이상)"은 건축물 용도(단독·다가구·공동·오피스텔)로 종류 판별. 테스트 tests/dg_fee_unavail.js.
 - 2.5.7 — 엑셀 "처리 메모" 칸 삭제, 당근 수정 칸은 "수정하기"/"확인 필요"/"없음"만(동·층·면적 표시 뺌, 대표 요청). 아래 당근 표의 매물 칸에는 [동 층 면적]을 남김(당근 매물을 구별할 유일한 값). 한 건 검수의 당근 수정 버튼 글자도 짧게.
 - 2.4.3 — B10 문구: "광고 화면에 주차대수(숫자)가 나오지 않습니다". 부동산뱅크 공개 화면은 총주차대수를 넣으면 "총주차대수 258대 (세대당 1.17대)" 칸이 생기고, 비우면 칸 자체가 없음(2026-12-07 실제 화면 확인: 147617941 있음 / 147645166 없음, 상세설명의 "주차가능여부: 가능"만). 고치는 법은 상세설명이 아니라 등록 칸(총·세대당 둘 다 — 하나만 넣으면 네이버 단지정보 값이 나감, 부동산뱅크 2024.9.10 공지), 0대만 상세설명

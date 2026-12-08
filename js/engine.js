@@ -34,7 +34,7 @@ const F={
   rooms:['방/욕실수','방수/욕실수','방/욕실','방 수/욕실 수','방수/욕실 수','방수','방 수','구조','방'],
   bath:['욕실수','욕실 수','욕실','화장실수','화장실 수','화장실'],
   dir:['방향'],
-  park:['총주차대수','주차대수','세대당 주차대수','주차가능여부','주차'],
+  park:['총주차대수','주차대수','세대당 주차대수','주차가능여부','주차','주차여부'],
   appr:['사용승인일','사용검사일','준공인가일','사용승인','준공일','준공년월','준공연도'],
   move:['입주가능일','입주가능','입주일','입주'],
 };
@@ -160,7 +160,8 @@ function parse(text,forceType,S){
   // 방향
   if(f.dir){const dl=L[f.dir.line]+' '+f.dir.v;P.dir=findDir(f.dir.v);P.dirBasis=/(거실|안방|주실|출입구|현관)[^\n]{0,4}기준|기준\s*[:：]?\s*(거실|안방|주실|출입구|현관)/.test(dl);P.dirBasisBiz=/출입구|현관/.test(dl);}
   // 주차
-  if(f.park){const v=f.park.v;const per=v.match(/세대당\s*([\d.]+)\s*대/);const tot=v.match(/(\d+)\s*대/);P.park={raw:v,per:per?+per[1]:null,total:tot?+tot[1]:null};}
+  /* 부동산뱅크 "상세정보" 탭의 주차여부는 "2.0 대 (세대기준)"처럼 세대당 대수로 나옴 */
+  if(f.park){const v=f.park.v;const per=v.match(/세대당\s*([\d.]+)\s*대/)||v.match(/([\d.]+)\s*대\s*\(?\s*세대\s*기준/);const tot=v.replace(per?per[0]:'\u0000','').match(/(\d+(?:\.\d+)?)\s*대/);P.park={raw:v,per:per?+per[1]:null,total:tot?Math.round(+tot[1]):null};}
   if(!P.park||(P.park.per==null&&P.park.total==null)){const per=t.match(/세대당\s*([\d.]+)\s*대/);const tot=t.match(/총\s*주차\s*(?:대수)?\s*[:：]?\s*(\d+)\s*대|주차\s*[:：]?\s*(?:총)?\s*(\d+)\s*대/);if(per||tot)P.park=Object.assign(P.park||{raw:''},{per:per?+per[1]:(P.park?P.park.per:null),total:tot?+(tot[1]||tot[2]):(P.park?P.park.total:null)});}
   // 사용승인
   if(f.appr){P.appr=parseDate(f.appr.v);P.apprLabel=f.appr.label;}
@@ -168,7 +169,7 @@ function parse(text,forceType,S){
   if(f.move)P.move=f.move.v;
   // 관리비
   if(f.fee){P.fee={raw:f.fee.v,won:won(f.fee.v)};}
-  const feeCtx=L.filter(s=>/관리비|관리규약|사용료|부과|포함\s*항목|비목/.test(s)).join(' / ');
+  const feeCtx=L.filter(s=>/관리비|관리규약|사용료|부과|포함\s*항목|비목|불가\s*사유/.test(s)).join(' / ');
   P.feeCtx=feeCtx;
   if(P.fee){const F=P.fee,c=feeCtx;
     F.flat=/정액/.test(c);
@@ -410,7 +411,7 @@ function check(text,S,forceType){
     else if(RESI)miss('관리비','B11','관리비가 없습니다','명시사항 고시 제6조11호 (주택·준주택 필수)','관리비 월액과 포함 항목을 쓰세요. 없으면 "관리비 없음".');else list.push({g:'매물',k:'관리비',ok:'na',v:'비주택 생략 가능'});}
     else{
       if(fe.won==null&&!/없음/.test(fe.raw)){
-        const wc=fe.raw+' '+feeCtxAll(P);
+        const wc=fe.raw+' '+feeCtxAll(P)+' '+(P.feeCtx||'');
         const why=/미고지|미제시|고지\s*(?:안|않)|확인\s*(?:불가|어려|안\s*됨)|확인할\s*수\s*없|신축|미등기|임대인\s*(?:미|비)공개|가목의?\s*단독주택|오피스텔\s*제외\s*상가/.test(wc);
         if(why){
           /* 관리비 표시를 안 해도 되는 경우(국토부 가이드라인·감시센터 안내): 단독주택(별표1 제1호 가목), 오피스텔 제외 상가건물, 미등기·신축 등 — "확인 불가(사유)"로 표시 */
@@ -418,8 +419,10 @@ function check(text,S,forceType){
           const fit=rs==='house'?T==='house':rs==='store'?!RESI:rs==='new';
           const rl=(wc.match(/(?:확인\s*불가\s*)?사유\s*[:：]?\s*([^/\n)]{4,60})/)||[])[1];
           const fx=rs==='house'?'건축물대장 주용도가 "단독주택"(다가구·다중주택이 아닌 별표1 제1호 가목)이면 이대로 괜찮습니다. 대장 사본을 보관해 두세요.':rs==='store'?'오피스텔이 아닌 상가 건물이면 이대로 괜찮습니다.':rs==='new'?'미등기·신축이라 관리비 내역을 알 수 없다는 근거(분양계약서·사용승인 전 확인 등)를 보관하세요.':'임대인 미고지 등 사유를 뒷받침할 매물의뢰서·문자 등 증빙을 보관하세요.';
+          const hasWhy=!!rs||/미고지|미제시|고지\s*(?:안|않)|임대인|의뢰인|사유\s*[:：]?\s*[가-힣]{2,}/.test(wc);
           list.push({g:'매물',k:'관리비',ok:fit?true:'warn',v:fe.raw});
-          add({id:'B11e',lv:'r',cat:'명시사항',t:fit?'관리비 확인 불가 사유를 표시했습니다 (표시 생략이 허용되는 경우)':'관리비를 확인할 수 없는 사유를 적었습니다',d:rl&&fe.raw.indexOf(rl.trim())<0?fe.raw+' — 사유: '+rl.trim():fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내(단독주택(가목)·오피스텔 제외 상가건물·미등기·신축 등은 "관리비 확인 불가(사유)" 표시) · 관리비 문답 10',fix:fx});}
+          if(!hasWhy)add({id:'B11e',lv:'w',cat:'명시사항',t:'관리비 "확인 불가"만 있고 사유가 보이지 않습니다',d:fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내("관리비 확인 불가(사유)"로 표시) · 관리비 문답 10',fine:50,fix:'확인할 수 없는 사유를 함께 쓰세요. 예) "관리비 확인 불가(건축법 시행령 별표1 제1호 가목의 단독주택)", "임대인 미고지". 플랫폼 팝업(상세보기)에 사유가 나오면 괜찮습니다.'});
+          else add({id:'B11e',lv:'r',cat:'명시사항',t:fit?'관리비 확인 불가 사유를 표시했습니다 (표시 생략이 허용되는 경우)':'관리비를 확인할 수 없는 사유를 적었습니다',d:rl&&fe.raw.indexOf(rl.trim())<0?fe.raw+' — 사유: '+rl.trim():fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내(단독주택(가목)·오피스텔 제외 상가건물·미등기·신축 등은 "관리비 확인 불가(사유)" 표시) · 관리비 문답 10',fix:fx});}
         else if(T==='biz'){list.push({g:'매물',k:'관리비',ok:'na',v:fe.raw});add({id:'B11a',lv:'r',cat:'명시사항',t:'관리비란에 금액이 없습니다',d:fe.raw,b:'명시사항 고시 제6조11호 단서 (주택·준주택 외 건축물은 관리비 생략 가능)',fix:'표시한다면 월 금액과 포함 항목을 숫자로 쓰세요. "문의"보다 금액이 분쟁을 줄입니다.'});}
         else{list.push({g:'매물',k:'관리비',ok:false,v:fe.raw});add({id:'B11a',lv:'v',cat:'명시사항',t:'관리비 금액이 없습니다',d:fe.raw,b:'명시사항 고시 제6조11호',fine:50,fix:'월 평균액 또는 정액을 숫자로 쓰세요. 임대인이 알려주지 않았으면 "임대인 미고지"처럼 사유를 적으세요(관리비 문답 10).'});}
       }

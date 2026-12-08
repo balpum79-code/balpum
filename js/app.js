@@ -88,7 +88,8 @@ function runPageData(pg){
   let r=check(x.text,CO,sel==='auto'?x.type:sel);
   if(x.site.id==='daangn'&&!x.generic)r=dgPost(r,x);
   render(x.no||'',x,r,pg.url);
-  status('검수 완료 · '+stamp(new Date())+' · '+x.site.name+' 화면');
+  const e=pg.extra||{};const xn=(e.pop||[]).length+(e.hid||[]).length+(e.tip||[]).length;
+  status('검수 완료 · '+stamp(new Date())+' · '+x.site.name+' 화면'+(x.generic&&x.from!=='sel'?(e.opened?' · 상세보기·더보기 '+e.opened+'곳을 열어 읽음':'')+(xn?' · 팝업·접힌 내용 '+xn+'줄 포함':''):''));
 }
 async function runPage(at){
   if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}

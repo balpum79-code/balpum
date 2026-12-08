@@ -35,14 +35,20 @@ function genericExtract(text,pg,site){
   const title=String(pg.title||'').replace(/\s*[|:\-–]\s*(네이버\s*부동산|부동산뱅크|당근.*)$/,'').trim();
   return {ok:true,text:t,no,title,fields,kind:'',type:'auto',site,miss:pageMiss(P,t),generic:true};
 }
+/* 확장 프로그램이 열어 읽은 팝업·접힌 칸·툴팁 글(2.3.3~) → 검수 글 끝에 붙임 */
+function pageExtra(pg){const e=pg&&pg.extra;if(!e)return '';const out=[];
+  const add=(h,a)=>{a=(Array.isArray(a)?a:[]).map(x=>String(x||'').trim()).filter(x=>x&&!PAGE_NOISE.test(x));if(a.length){out.push(h);out.push(...a);}};
+  add('[팝업·상세보기에서 읽은 내용]',e.pop);add('[화면에 접혀 있던 내용]',e.hid);add('[도움말(마우스를 올리면 보이는 설명)]',e.tip);
+  return out.join('\n').slice(0,12000);}
 function pageExtract(pg){
   const site=siteOf(pg.url);
   if(pg.sel&&pg.sel.trim().length>20)return Object.assign(genericExtract(pg.sel,pg,site),{from:'sel'});
   if(site.id==='bank'&&pg.html&&typeof bankExtract==='function'){try{const x=bankExtract(pg.html);if(x.ok)return Object.assign(x,{site,miss:[]});}catch(e){}}
   if(site.id==='daangn'&&pg.html&&typeof daangnExtract==='function'){try{const x=daangnExtract(pg.html);if(x.ok)return Object.assign(x,{site,miss:[]});}catch(e){}}
-  let a=genericExtract(pg.text||pg.full||'',pg,site);
+  const ex=pageExtra(pg);const wx=t=>ex?String(t||'')+'\n\n'+ex:String(t||'');
+  let a=genericExtract(wx(pg.text||pg.full||''),pg,site);
   if(a.miss.length>=2&&pg.full&&pg.full.length>String(pg.text||'').length){
-    const b=genericExtract(pg.full,pg,site);if(b.miss.length<a.miss.length)a=Object.assign(b,{from:'full'});
+    const b=genericExtract(wx(pg.full),pg,site);if(b.miss.length<a.miss.length)a=Object.assign(b,{from:'full'});
   }
   return a;
 }
@@ -51,4 +57,4 @@ const PAGEERR={
   EMPTY:'화면에서 글을 읽지 못했습니다. 매물 화면이 다 열린 뒤 다시 눌러 주세요. 그래도 안 되면 광고 글을 복사해 아래 "광고 글 붙여넣어 검수"를 쓰세요.',
   NOTAB:'읽을 화면을 찾지 못했습니다. 매물 화면을 앞에 띄운 상태에서 다시 눌러 주세요.'
 };
-if(typeof module!=='undefined')module.exports={SITES,siteOf,cleanPage,pageMiss,genericExtract,pageExtract,PAGEERR};
+if(typeof module!=='undefined')module.exports={SITES,siteOf,cleanPage,pageMiss,genericExtract,pageExtract,pageExtra,PAGEERR};
