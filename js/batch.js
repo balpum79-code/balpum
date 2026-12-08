@@ -79,7 +79,7 @@ function draw(){
     const n=nums(r),d=r&&r.dg||{};
     const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':
       ((n.v?'<span class="chip v">위반 '+n.v+'</span> ':'')+(n.i?'<span class="chip i">중요 '+n.i+'</span> ':'')+(n.w?'<span class="chip w">확인 '+n.w+'</span>':'')||'<span class="chip r">통과</span>')+
-      (dgSure(d)?'<div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">당근 수정 ↗</a>'+(d.ident?' <span class="mut">'+H(d.ident)+'</span>':'')+'</div>':dgMaybe(d)?'<div class="sm"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener" style="color:var(--amb)">당근 확인 필요 ↗</a></div>':d.none?'<div class="sm mut">당근 못 찾음</div>':'');
+      (dgSure(d)?'<div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">당근 수정 ↗</a></div>':dgMaybe(d)?'<div class="sm"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener" style="color:var(--amb)">당근 확인 필요 ↗</a></div>':d.none?'<div class="sm mut">당근 못 찾음</div>':'');
     const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
@@ -172,7 +172,7 @@ $('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=tru
 const addrFix=a=>String(a||'').replace(/(^|\s)([가-힣]+?[시군구])([가-힣0-9]+(?:동|읍|면|리|가))(?=\s|$)/g,'$1$2 $3');
 const APPBASE=()=>location.origin+location.pathname.replace(/batch\.html$/,'');
 function table(){
-  const head=['순번','매물번호','거래','종류','매물','결과','위반','중요','확인','권고','주요 지적','결과 보기','뱅크 수정','당근 수정','처리 메모'];
+  const head=['순번','매물번호','거래','종류','매물','결과','위반','중요','확인','권고','주요 지적','결과 보기','뱅크 수정','당근 수정'];
   const H1=head.map(h=>({v:h,s:'head'}));const out=[H1];
   const LB={v:'위반',i:'중요',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'};
   B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);const ok=r&&r.st==='ok';const n=nums(r),d=(r&&r.dg)||{};
@@ -182,15 +182,14 @@ function table(){
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
       {v:'결과 보기',link:APPBASE()+'?no='+it.no},
       r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
-      dgSure(d)?{v:'수정'+(d.ident?'('+d.ident+')':''),link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':''),
-      '']);});
+      dgSure(d)?{v:'수정하기',link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':'')]);});
   const ks=DGKEYS();
-  if(ks.length){out.push([]);out.push(['','당근번호','거래','종류','당근 매물','결과','위반','중요','확인','권고','주요 지적','당근 보기','뱅크 짝','당근 수정','처리 메모'].map(h=>({v:h,s:'head'})));
-    ks.forEach((k,i)=>{const d=RES[k];if(d.st!=='ok'){out.push([{v:i+1,s:'num'},{v:+d.id||d.id,s:'num'},'','','',{v:'못 읽음',s:'err'},'','','','',d.err||'',{v:'당근 보기',link:DG_BASE+'articles/'+d.id},'','','']);return;}
+  if(ks.length){out.push([]);out.push(['','당근번호','거래','종류','당근 매물','결과','위반','중요','확인','권고','주요 지적','당근 보기','뱅크 짝','당근 수정'].map(h=>({v:h,s:'head'})));
+    ks.forEach((k,i)=>{const d=RES[k];if(d.st!=='ok'){out.push([{v:i+1,s:'num'},{v:+d.id||d.id,s:'num'},'','','',{v:'못 읽음',s:'err'},'','','','',d.err||'',{v:'당근 보기',link:DG_BASE+'articles/'+d.id},'','']);return;}
       const kk=d.v?'v':d.w?'w':'ok';
       out.push([{v:i+1,s:'num'},{v:+d.id||d.id,s:'num'},{v:d.deal||'',s:'num'},d.kind||'',(d.title||'')+(d.ident?' ['+d.ident+']':''),{v:LB[kk],s:kk},{v:d.v,s:'num'},{v:0,s:'num'},{v:d.w,s:'num'},{v:d.r,s:'num'},
         {v:dgLines(d).map(o=>'['+o.id+'] '+o.t).join('\n')+(d.more?'\n외 '+d.more+'건':''),s:'wrap'},{v:'당근 보기',link:DG_BASE+'articles/'+d.id},
-        d.sure&&d.sure.length?{v:'뱅크 '+d.sure[0],link:APPBASE()+'?no='+d.sure[0]}:dgPairTxt(d),{v:'수정('+(d.ident||'').split(' ').slice(0,2).join(' ')+')',link:dgEditUrl(d.id)},'']);});}
+        d.sure&&d.sure.length?{v:'뱅크 '+d.sure[0],link:APPBASE()+'?no='+d.sure[0]}:dgPairTxt(d),{v:'수정하기',link:dgEditUrl(d.id)}]);});}
   return out;
 }
 $('#copyBtn').addEventListener('click',async()=>{
@@ -202,7 +201,7 @@ $('#copyBtn').addEventListener('click',async()=>{
 });
 $('#csvBtn').addEventListener('click',()=>{
   const d=new Date();const day=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
-  const blob=makeXlsx({sheet:'일괄점검 '+day,title:'매물광고 일괄 점검 '+stamp(d),rows:table(),cols:[8,12,8,13,36,11,8,8,8,8,62,12,12,12,24],freeze:1,filter:true});
+  const blob=makeXlsx({sheet:'일괄점검 '+day,title:'매물광고 일괄 점검 '+stamp(d),rows:table(),cols:[8,12,8,13,36,11,8,8,8,8,62,12,12,12],freeze:1,filter:true});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='매물광고_일괄점검_'+day+'.xlsx';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 });

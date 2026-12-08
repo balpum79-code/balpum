@@ -144,7 +144,7 @@ function dgRender(no,x,res,note){
   const {r,cm}=dgReview(x,dx,CO);
   const xv=cm.diff.filter(d=>d.j.lv==='v').length,xi=cm.diff.length-xv;
   DG={no,id,dx,r,url:res.g&&res.g.url,sure};
-  if(sure){const e=$('#dgEdit');e.href=dgEditUrl(id);e.dataset.win='dg_edit_'+id;e.textContent='당근에서 이 매물 수정 ↗'+(m.ident?' ('+m.ident+')':'');armEditLink(e);dgBtn('edit');}
+  if(sure){const e=$('#dgEdit');e.href=dgEditUrl(id);e.dataset.win='dg_edit_'+id;e.textContent='당근에서 이 매물 수정 ↗';armEditLink(e);dgBtn('edit');}
   else dgBtn('check');
   $('#dgRes').hidden=false;
   /* 확인 전에는 두 광고 비교(DG2·DG3)는 세지 않고, 이 당근 매물 자체의 지적만 셈 */
