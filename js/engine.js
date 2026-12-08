@@ -1,5 +1,5 @@
 /* ===== 검수 엔진 (DOM 없음) ===== */
-const RULES_DATE='2026.12.07'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
+const RULES_DATE='2026.12.08'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
 const LVN={v:'위반',i:'중요',w:'위반 소지',r:'권고'};
 const LVO={v:0,w:1,r:2};
 const BASIS={
@@ -39,9 +39,13 @@ const F={
   move:['입주가능일','입주가능','입주일','입주'],
 };
 
+/* "보증금1000 월세70" · "보증금 500만원, 월 40만원" 같은 글 → [보증금, 월세] */
+function bwOf(v){const m=String(v||'').replace(/,/g,'').match(/보증금\s*(\d+(?:\.\d+)?)\s*(?:만\s*원?)?\s*[,/·]?\s*(?:월세|월\s*차임|차임|월)\s*(\d+(?:\.\d+)?)/);return m?[+m[1],+m[2]]:null;}
+/* 칸 찾기: 1차는 표 칸("이름<탭>값" — 부동산뱅크·당근 등록 칸), 2차는 글 속 "이름: 값".
+   상세설명 안의 "✔️ 매물가격: 보증금1000 월세70" 같은 글이 등록 칸(보증금/월세 1,000/70)을 이기지 않게 */
 function getField(lines,labels){
-  for(const lab of labels){
-    const re=new RegExp('^[^0-9A-Za-z가-힣]*'+esc(lab)+'(?:\\s*\\([^)]{0,12}\\))?(?:\\s*[:：]\\s*|\\t+\\s*|\\s+|$)(.*)$');
+  for(const strict of [true,false])for(const lab of labels){
+    const re=strict?new RegExp('^'+esc(lab)+'\\t+(.*)$'):new RegExp('^[^0-9A-Za-z가-힣]*'+esc(lab)+'(?:\\s*\\([^)]{0,12}\\))?(?:\\s*[:：]\\s*|\\t+\\s*|\\s+|$)(.*)$');
     for(let i=0;i<lines.length;i++){
       const m=lines[i].match(re);
       if(!m)continue;
@@ -120,6 +124,7 @@ function parse(text,forceType,S){
   P.deal=dm?(dm[1]||dm[2]||dm[0]):null;
   // 가격
   if(f.price){P.price=krw(f.price.v);const rm=f.price.v.replace(/,/g,'').match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);if(rm){P.dep=+rm[1];P.rent=+rm[2];P.price=P.dep;}
+    else if(bwOf(f.price.v)){const bw=bwOf(f.price.v);P.dep=bw[0];P.rent=bw[1];P.price=P.dep;}
     else if(f.price.label==='보증금'&&f.rentf&&f.rentf.line!==f.price.line){const rv=krw(f.rentf.v);if(rv!=null){P.dep=P.price;P.rent=rv;}}}
   // 면적
   const areaOf=(fd,second)=>{if(!fd)return null;const v=fd.v;const ns=(v.replace(/,/g,'').match(/\d+(?:\.\d+)?/g)||[]).map(Number);if(!ns.length)return {val:null,unit:false,pyeong:/평/.test(v),raw:v};const two=second&&(/\//.test(fd.label)||/\//.test(v))&&ns.length>=2;return {val:two?ns[1]:ns[0],unit:/(㎡|m2|m²|제곱미터|평방미터)/i.test(v),pyeong:/평/.test(v)&&!/㎡|m2|m²/.test(v),raw:v};};
