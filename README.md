@@ -5,6 +5,7 @@
 - 검수 화면: https://balpum79-code.github.io/balpum/
 - 근거 자료집: https://balpum79-code.github.io/balpum/kb.html
 - 설치 안내: https://balpum79-code.github.io/balpum/install.html
+- 크롬 웹 스토어: https://chromewebstore.google.com/detail/jbiipdihilieaelakcihjjgohaincbko
 
 이어서 개발할 때는 [DEVNOTES.md](DEVNOTES.md)를 먼저 읽으세요.
 
