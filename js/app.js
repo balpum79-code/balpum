@@ -189,6 +189,7 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   drawHist();
   const bankUser=!String((CO&&CO.cps)||'').trim()||/부동산뱅크/.test(CO.cps);
   if(!bankUser){$('#f').classList.add('nobank');$('#empty').innerHTML=$('#emptyPage').innerHTML;}
+  if(!hasExt||verLt(EXT.version,NEED_EXT_PAGE)){const t=$('#pageTip');if(t)t.hidden=true;if(!bankUser)$('#empty').insertAdjacentHTML('beforeend','<p class="sm" style="margin:8px 0 0;color:var(--red)">이 PC의 확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"가 보입니다(크롬 웹 스토어판은 자동 업데이트).</p>');}
   const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page');
   if(pq&&!LICBLOCK)runPage(pq);else if(q&&!LICBLOCK)run(q);else if(bankUser)$('#no').focus();
 })();
