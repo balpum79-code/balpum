@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사무소 매물 일괄 점검 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.5.5">
+<link rel="stylesheet" href="css/style.css?v=2.5.6">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -80,15 +80,20 @@ table.res tr.cur td{background:var(--pan)}
       <thead><tr><th>#</th><th>매물번호</th><th class="hide-m">거래·종류</th><th>매물</th><th>결과</th><th>주요 지적</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <section id="dgSec" hidden style="margin-top:28px">
+      <h2 style="font-size:22px;margin:0">당근 매물 <span class="sm mut" id="dgSum"></span></h2>
+      <p class="sm mut" style="margin:6px 0 10px">사무소의 당근 매물을 하나하나 따로 검수합니다. 부동산뱅크와 짝이 확실하지 않아도 이 표의 지적은 그 당근 매물 자체의 것이므로, 표의 <b>수정</b>으로 고치면 됩니다(다른 호실의 값으로 바꾸지 않게 동·층을 함께 표시). 부동산뱅크에 짝이 없는 당근 매물은 계약·종료된 매물이 남아 있는지 확인하세요.</p>
+      <table class="res"><thead><tr><th>당근번호</th><th>매물</th><th>결과</th><th>주요 지적</th></tr></thead><tbody id="dgRows"></tbody></table>
+    </section>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.5.5"></script>
-<script src="js/engine.js?v=2.5.5"></script>
-<script src="js/kb.js?v=2.5.5"></script>
-<script src="js/extract.js?v=2.5.5"></script>
-<script src="js/daangn.js?v=2.5.5"></script>
-<script src="js/license.js?v=2.5.5"></script>
-<script src="js/xlsx.js?v=2.5.5"></script>
-<script src="js/batch.js?v=2.5.5"></script>
+<script src="js/bridge.js?v=2.5.6"></script>
+<script src="js/engine.js?v=2.5.6"></script>
+<script src="js/kb.js?v=2.5.6"></script>
+<script src="js/extract.js?v=2.5.6"></script>
+<script src="js/daangn.js?v=2.5.6"></script>
+<script src="js/license.js?v=2.5.6"></script>
+<script src="js/xlsx.js?v=2.5.6"></script>
+<script src="js/batch.js?v=2.5.6"></script>
 </body>
 </html>

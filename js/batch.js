@@ -25,8 +25,46 @@ const kShort=k=>String(k||'').replace(/\(.*\)/,'').replace('해당층/총층','�
 function dgDiffLine(d){const xs=d&&d.x||[];if(!xs.length)return null;const vv=xs.filter(o=>o.lv==='v').map(o=>kShort(o.k)),ii=xs.filter(o=>o.lv==='i').map(o=>kShort(o.k));
   return {lv:vv.length?'v':'i',id:'당근',t:'[당근과 다름] '+[vv.length?'위반: '+vv.join('·'):'',ii.length?'중요: '+ii.join('·'):''].filter(Boolean).join(' / ')};}
 function dgOwnLine(d){const t=d&&d.top||[];if(!t.length)return null;const n=t.length+(d.more||0);return {lv:t[0].lv,id:'당근',t:'[당근 광고] '+t[0].t+(n>1?' 외 '+(n-1)+'건':'')};}
-function dgChkLine(d){if(!dgMaybe(d))return null;return {lv:'w',id:'당근',t:d.level?'[당근 확인 필요] 비슷한 매물 '+d.id+(d.ident?'('+d.ident.split(' ').slice(0,2).join(' ')+')':'')+' — '+((d.miss||[]).join(', ')||'같은 매물인지 모름'):'[당근 다시 점검] 예전 방식으로 찾은 당근 매물 — 다시 점검하세요'};}
+function dgChkLine(d){if(!dgMaybe(d))return null;return {lv:'w',id:'당근',t:d.level?'[당근 확인 필요] 아래 당근 표 '+d.id+(d.ident?'('+d.ident.split(' ').slice(0,2).join(' ')+')':'')+' — '+((d.miss||[]).join(', ')||'같은 매물인지 모름'):'[당근 다시 점검] 예전 방식으로 찾은 당근 매물 — 다시 점검하세요'};}
 function issues(r){const d0=r&&r.dg||{};const d=dgSure(d0)?d0:{};return [dgChkLine(d0),dgDiffLine(d),...(r&&r.top||[]),dgOwnLine(d)].filter(Boolean);}
+/* ── 당근 매물 전체 점검: 짝을 못 찾거나 확실하지 않은 당근 매물도 그 자체로 검수해 놓침이 없게 ──
+   수정 바로가기는 그 당근 매물 자신의 것이라 언제나 맞음. 부동산뱅크 짝은 확실(sure)할 때만 "같은 매물"로 표시 */
+const bankX=b=>({fields:b.f||{},title:b.t||'',text:Object.entries(b.f||{}).map(([k,v])=>k+'\t'+v).join('\n')});
+const DGKEYS=()=>Object.keys(RES).filter(k=>/^dg:/.test(k));
+async function dgPhase(){
+  const items=(DGIDX&&DGIDX.items)||[];if(!items.length)return;
+  const banks=B.items.map(it=>({no:it.no,r:RES[it.no]})).filter(b=>b.r&&b.r.st==='ok'&&b.r.bk).map(b=>({no:b.no,dg:b.r.dg||{},x:bankX(b.r.bk)}));
+  let n=0;
+  for(const it of items){
+    if(STOP)break;const key='dg:'+it.id;n++;
+    if(RES[key]&&RES[key].st==='ok')continue;
+    status('당근 매물 '+it.id+' 점검 중… ('+n+'/'+items.length+') — 짝이 없는 당근 매물도 놓치지 않게 모두 봅니다');
+    let g;try{g=await dgFetchC(it.id);}catch(e){RES[key]={st:'err',id:String(it.id),err:(e&&e.message)||'NET',at:Date.now()};continue;}
+    const dx=daangnExtract(g.html);if(!dx.ok){RES[key]={st:'err',id:String(it.id),err:'PARSE',at:Date.now()};continue;}
+    const r=dgPost(check(dx.text,CO,dx.type),dx);const id=String(dx.no||it.id);
+    const sure=[],maybe=[];
+    for(const b of banks){const m=dgMatch(b.x,dx);const pd=(LS.get('dgPair',{})||{})[b.no];
+      if(pd===id||(b.dg.id===id&&b.dg.level==='sure'))sure.push(b.no);else if(m.level==='sure')sure.push(b.no);else if(m.level==='maybe'||b.dg.id===id)maybe.push(b.no);}
+    const rank={v:0,w:1};const own=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+    const one=sure.length===1;const lone=!sure.length&&!maybe.length;
+    RES[key]={st:'ok',id,title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
+      v:r.cnt.v,w:r.cnt.w+(one?0:1),r:r.cnt.r,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3),
+      sure:one?sure:[],maybe:(one?maybe:sure.concat(maybe)).slice(0,3),lone,at:Date.now()};
+    await saveBatch(RES);draw();await sleep(1200);
+  }
+}
+function dgPairTxt(d){return d.lone?'부동산뱅크 짝 없음':d.sure&&d.sure.length?'뱅크 '+d.sure[0]:'뱅크 후보 '+(d.maybe||[]).join(', ')+' (확인)';}
+function dgLines(d){const L=[];
+  if(d.lone)L.push({lv:'w',id:'짝 없음',t:'이번 목록의 부동산뱅크 매물과 짝이 없음 — 계약·광고 종료된 매물이면 당근에서도 지우세요(통보 후 3일 내 미삭제 400만원)'});
+  else if(!(d.sure&&d.sure.length))L.push({lv:'w',id:'확인',t:'부동산뱅크 '+(d.maybe||[]).join('·')+'과 같은 매물인지 확실하지 않음 — 이 당근 매물 자체의 지적은 그대로 고치세요'});
+  return L.concat(d.top||[]);}
+function drawDg(){const ks=DGKEYS();const sec=$('#dgSec');if(!sec)return;sec.hidden=!ks.length;if(!ks.length)return;
+  const ds=ks.map(k=>RES[k]);const nv=ds.filter(d=>d.v).length,nw=ds.filter(d=>!d.v&&d.w).length,nl=ds.filter(d=>d.lone).length;
+  $('#dgSum').textContent=ds.length+'건 · 위반 있음 '+nv+' · 확인 필요 '+nw+' · 뱅크 짝 없음 '+nl;
+  $('#dgRows').innerHTML=ds.map(d=>{if(d.st==='err')return '<tr><td class="n"><a href="'+H(DG_BASE+'articles/'+d.id)+'" target="_blank" rel="noopener">'+H(d.id)+'</a></td><td></td><td><span class="chip w">못 읽음</span></td><td class="sm">'+H(d.err)+'</td></tr>';
+    const chip=(d.v?'<span class="chip v">위반 '+d.v+'</span> ':'')+(d.w?'<span class="chip w">확인 '+d.w+'</span>':'')||'<span class="chip r">통과</span>';
+    const its=dgLines(d);
+    return '<tr><td class="n"><a href="'+H(DG_BASE+'articles/'+d.id)+'" target="_blank" rel="noopener">'+H(d.id)+'</a><div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">수정 ↗</a></div></td><td>'+H(d.title)+'<div class="sm"><b>'+H(d.ident||'')+'</b> · '+(d.sure&&d.sure.length?'<a href="./?no='+H(d.sure[0])+'" target="_blank" rel="noopener">'+H(dgPairTxt(d))+'</a>':H(dgPairTxt(d)))+'</div></td><td>'+chip+'</td><td><ul class="iss">'+its.slice(0,5).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(d.more?'<li class="sm mut">외 '+d.more+'건</li>':'')+'</ul></td></tr>';}).join('');}
 function counts(){const c={all:B.items.length,v:0,i:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
 function draw(){
   const c=counts();
@@ -48,6 +86,7 @@ function draw(){
     return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
+  drawDg();
 }
 document.querySelectorAll('.tally button').forEach(b=>b.addEventListener('click',()=>{FILTER=b.dataset.f;document.querySelectorAll('.tally button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
 
@@ -58,7 +97,7 @@ async function checkOne(it){
   const rank={v:0,w:1,r:2};
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
-    gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    bk:{f:x.fields,t:String(x.title||'').slice(0,80)},gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
     dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined};
 }
 /* 당근부동산 같은 매물 찾기 → 당근 광고 검수 + 두 광고 비교 (한 건 검수와 같은 방법) */
@@ -70,9 +109,11 @@ async function dgPrep(){
   try{DGIDX=await dgIndex(false);}catch(e){DGNOTE=' (당근 목록을 불러오지 못해 부동산뱅크만 점검)';}
 }
 /* 당근 같은 매물: 확실할 때(sure)만 수정 바로가기. 비슷하기만 하면(maybe) 확인 필요로 — 엉뚱한 매물을 고치지 않게 */
+const DGC=new Map();
+async function dgFetchC(id){id=String(id);if(DGC.has(id))return DGC.get(id);const g=await dgFetch(id);DGC.set(id,g);if(DGC.size>400)DGC.delete(DGC.keys().next().value);return g;}
 async function dgOne(x,br,no){
   const pair=(LS.get('dgPair',{})||{})[no],not=(LS.get('dgNot',{})||{})[no]||[];
-  const res=await dgFindMatch(x,DGIDX.items||[],dgFetch,{pair,not,pause:()=>sleep(400)});
+  const res=await dgFindMatch(x,DGIDX.items||[],dgFetchC,{pair,not,pause:()=>sleep(400)});
   if(!res||res.level==='none')return {none:1};
   if(res.level!=='sure')return {id:res.id,level:'maybe',ident:res.m.ident||'',miss:(res.m.miss||[]).slice(0,3),n:(res.cands||[]).length};
   const dx=res.dx;const {r,cm}=dgReview(x,dx,CO);
@@ -114,7 +155,9 @@ async function runAll(onlyErr){
     }
     CURNO=null;await saveBatch(RES);draw();
   }
-  CURNO=null;RUN=false;
+  CURNO=null;
+  if(!STOP){const c0=counts();if(c0.done===c0.all){if(!DGIDX)await dgPrep();if(DGIDX)await dgPhase();}}
+  RUN=false;
   $('#goBtn').disabled=false;$('#stopBtn').disabled=true;$('#clrBtn').disabled=false;
   const c=counts();
   if(c.done===c.all)status('점검 끝 · '+stamp(new Date())+' — 위반 있음 '+c.v+'건, 중요 '+c.i+'건, 확인 필요 '+c.w+'건, 통과 '+c.ok+'건'+(c.err?', 못 읽음 '+c.err+'건':'')+DGNOTE);
@@ -141,11 +184,19 @@ function table(){
       r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
       dgSure(d)?{v:'수정'+(d.ident?'('+d.ident+')':''),link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':''),
       '']);});
+  const ks=DGKEYS();
+  if(ks.length){out.push([]);out.push(['','당근번호','거래','종류','당근 매물','결과','위반','중요','확인','권고','주요 지적','당근 보기','뱅크 짝','당근 수정','처리 메모'].map(h=>({v:h,s:'head'})));
+    ks.forEach((k,i)=>{const d=RES[k];if(d.st!=='ok'){out.push([{v:i+1,s:'num'},{v:+d.id||d.id,s:'num'},'','','',{v:'못 읽음',s:'err'},'','','','',d.err||'',{v:'당근 보기',link:DG_BASE+'articles/'+d.id},'','','']);return;}
+      const kk=d.v?'v':d.w?'w':'ok';
+      out.push([{v:i+1,s:'num'},{v:+d.id||d.id,s:'num'},{v:d.deal||'',s:'num'},d.kind||'',(d.title||'')+(d.ident?' ['+d.ident+']':''),{v:LB[kk],s:kk},{v:d.v,s:'num'},{v:0,s:'num'},{v:d.w,s:'num'},{v:d.r,s:'num'},
+        {v:dgLines(d).map(o=>'['+o.id+'] '+o.t).join('\n')+(d.more?'\n외 '+d.more+'건':''),s:'wrap'},{v:'당근 보기',link:DG_BASE+'articles/'+d.id},
+        d.sure&&d.sure.length?{v:'뱅크 '+d.sure[0],link:APPBASE()+'?no='+d.sure[0]}:dgPairTxt(d),{v:'수정('+(d.ident||'').split(' ').slice(0,2).join(' ')+')',link:dgEditUrl(d.id)},'']);});}
   return out;
 }
 $('#copyBtn').addEventListener('click',async()=>{
   const c=counts();const lines=['[사무소 매물 일괄 점검] '+stamp(new Date())+' · 기준 '+RULES_DATE,'전체 '+c.all+' · 위반 있음 '+c.v+' · 중요 '+c.i+' · 확인 필요 '+c.w+' · 통과 '+c.ok+(c.err?' · 못 읽음 '+c.err:''),''];
   for(const it of B.items){const r=RES[it.no];const k=cls(r);if(k!=='v'&&k!=='i'&&k!=='w')continue;const n=nums(r);lines.push(it.no+' '+((r&&r.title)||it.name||'')+' — '+[n.v?'위반 '+n.v:'',n.i?'중요 '+n.i:'',n.w?'확인 '+n.w:''].filter(Boolean).join(' · '));for(const o of issues(r))lines.push('  · '+o.t);}
+  const dk=DGKEYS().map(k=>RES[k]).filter(d=>d.st==='ok'&&(d.v||d.w));if(dk.length){lines.push('','[당근 매물]');for(const d of dk){lines.push(d.id+' '+(d.title||'')+' ['+(d.ident||'')+'] — '+(d.v?'위반 '+d.v+' ':'')+(d.w?'확인 '+d.w:'')+' · '+dgPairTxt(d));for(const o of dgLines(d))lines.push('  · '+o.t);}}
   try{await navigator.clipboard.writeText(lines.join('\n'));$('#ctlMsg').textContent='위반·중요·확인 매물 목록을 복사했습니다.';}catch(e){$('#ctlMsg').textContent='복사하지 못했습니다.';}
   setTimeout(()=>$('#ctlMsg').textContent='',3000);
 });

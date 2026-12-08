@@ -147,13 +147,16 @@ function dgRender(no,x,res,note){
   if(sure){const e=$('#dgEdit');e.href=dgEditUrl(id);e.dataset.win='dg_edit_'+id;e.textContent='당근에서 이 매물 수정 ↗'+(m.ident?' ('+m.ident+')':'');armEditLink(e);dgBtn('edit');}
   else dgBtn('check');
   $('#dgRes').hidden=false;
-  const tot=sure?(r.cnt.v?'<span class="chip v">위반 '+r.cnt.v+'</span>':'')+(r.cnt.i?'<span class="chip i">중요 '+r.cnt.i+'</span>':''):'';
-  const tw=sure&&r.cnt.w?'<span class="chip w">확인 '+r.cnt.w+'</span>':'';const tr=sure&&r.cnt.r?'<span class="chip r">권고 '+r.cnt.r+'</span>':'';
+  /* 확인 전에는 두 광고 비교(DG2·DG3)는 세지 않고, 이 당근 매물 자체의 지적만 셈 */
+  const ownOut=r.out.filter(o=>!/^DG[23]$/.test(o.id));const oc={v:ownOut.filter(o=>o.lv==='v').length,w:ownOut.filter(o=>o.lv==='w').length,r:ownOut.filter(o=>o.lv==='r').length};
+  const cc=sure?r.cnt:Object.assign({i:0},oc);
+  const tot=(cc.v?'<span class="chip v">위반 '+cc.v+'</span>':'')+(cc.i?'<span class="chip i">중요 '+cc.i+'</span>':'');
+  const tw=cc.w?'<span class="chip w">확인 '+cc.w+'</span>':'';const tr=cc.r?'<span class="chip r">권고 '+cc.r+'</span>':'';
   const idb=(t,v)=>v?'<b style="background:var(--pan);border-radius:6px;padding:2px 8px;white-space:nowrap">'+H(t)+' '+H(v)+'</b> ':'';
-  $('#dgHead').innerHTML='<b>당근 '+H(id)+'</b> '+(sure?idb('',m.ident):idb('부동산뱅크',m.bident)+idb('당근',m.ident))+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(sure?(tot+tw+tr||'<span class="chip r">통과</span>'):'<span class="chip w">같은 매물인지 확인 필요</span>')+
-    ' <a href="'+H(DG_BASE+'articles/'+id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a>'+(sure?' <a href="'+H(dgEditUrl(id))+'" target="_blank" rel="noopener">당근에서 수정 ↗</a>':'');
+  $('#dgHead').innerHTML='<b>당근 '+H(id)+'</b> '+(sure?idb('',m.ident):idb('부동산뱅크',m.bident)+idb('당근',m.ident))+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+(sure?'':' <span class="chip w">뱅크와 같은 매물인지 확인 필요</span>')+
+    ' <a href="'+H(DG_BASE+'articles/'+id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a> <a href="'+H(dgEditUrl(id))+'" target="_blank" rel="noopener">'+(sure?'당근에서 수정 ↗':'이 당근 매물('+H(m.ident||id)+') 수정 ↗')+'</a>';
   $('#dgCmp').innerHTML=cm.keep.length?(sure?'':'<p class="sm" style="margin:10px 0 0"><b>같은 매물이라면</b> 아래처럼 다릅니다(확인 전이라 위반으로 세지 않음).</p>')+'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>부동산뱅크</th><th>당근</th><th>판정</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
-  $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=sure&&!!(r.cnt.v||r.cnt.i||r.cnt.w);
+  $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(cc.v||cc.i||cc.w);
   if(sure){
     dgMsg((res.confirmed?'사장님이 같은 매물로 확인해 둔 당근 매물입니다.'+(m.level==='no'?' <b style="color:var(--red)">다만 '+H((m.why||[]).join(', '))+' — 같은 매물이 맞다면 한쪽 광고가 틀린 것입니다.</b>':''):(note||'면적·건물·동·층·가격이 모두 같은 당근 매물을 찾아 함께 검수했습니다.'))+
       (cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.')+
@@ -161,8 +164,9 @@ function dgRender(no,x,res,note){
     const u=$('#dgUnpair');if(u)u.addEventListener('click',()=>{dgSetPair(no,null);dgStart(no,x).catch(()=>{});});
   }else{
     const others=(res.cands||[]).filter(c=>c.id!==id).slice(0,3);
-    dgMsg('<b style="color:var(--amb)">같은 매물인지 확실하지 않아 당근 수정 바로가기를 만들지 않았습니다.</b> '+H((m.miss||m.why||[]).join(', '))+'.<br>'+
+    dgMsg('<b style="color:var(--amb)">부동산뱅크 매물과 같은 매물인지 확실하지 않습니다.</b> '+H((m.miss||m.why||[]).join(', '))+'.<br>'+
       '"당근에서 보기"로 주소·동·층·호수를 확인한 뒤, 같은 매물이 맞으면 <b>같은 매물 맞음</b>을, 아니면 <b>다른 매물</b>을 누르세요. '+
+      (oc.v||oc.w?'<br><b>이 당근 매물 자체의 지적(아래 '+(oc.v?'위반 '+oc.v:'')+(oc.v&&oc.w?' · ':'')+(oc.w?'확인 '+oc.w:'')+'건)은 같은 매물 여부와 관계없이 고쳐야 합니다.</b> 고칠 때 부동산뱅크 매물의 값(가격·층 등)으로 바꾸지 마세요. ':'')+
       '<span class="row" style="display:inline-flex;gap:8px;margin-top:6px"><button type="button" id="dgYes" class="pri">같은 매물 맞음</button><button type="button" id="dgNoBtn">다른 매물</button></span>'+
       (others.length?'<br><span class="sm">다른 후보: '+others.map(c=>'<a href="'+H(DG_BASE+'articles/'+c.id)+'" target="_blank" rel="noopener">'+H(c.id)+(c.m&&c.m.ident?' ('+H(c.m.ident)+')':'')+'</a>').join(' · ')+' — 맞는 번호를 위 칸에 넣어 검수할 수도 있습니다.</span>':''));
     $('#dgYes').addEventListener('click',()=>{dgSetPair(no,id);dgRender(no,x,Object.assign({},res,{level:'sure',confirmed:true}));});
@@ -187,7 +191,8 @@ async function dgStart(no,x,opt){
   if(!res||run!==DGRUN)return;
   if(res.level!=='none'){dgRender(no,x,res);return;}
   dgBtn((opt&&opt.force)||Date.now()-idx.at<120000?'none':'retry');
-  dgMsg('당근부동산에서 같은 매물을 찾지 못했습니다'+ageTxt+'. 당근에 올리지 않았거나, 최근에 올렸으면 "당근 목록 다시 불러오기"를, 번호를 알면 위 칸에 넣어 주세요.');
+  const nr=(res.near||[]).slice(0,3);
+  dgMsg('당근부동산에서 같은 매물을 찾지 못했습니다'+ageTxt+'. 당근에 올리지 않았거나, 최근에 올렸으면 "당근 목록 다시 불러오기"를, 번호를 알면 위 칸에 넣어 주세요.'+(nr.length?'<br><span class="sm">같은 건물의 <b>다른 호실</b> 당근 매물: '+nr.map(c=>'<a href="'+H(DG_BASE+'articles/'+c.id)+'" target="_blank" rel="noopener">'+H(c.id)+(c.ident?' ('+H(c.ident)+')':'')+'</a>').join(' · ')+' — 이 매물과는 다른 매물이라 연결하지 않았습니다. 그 매물 자체는 일괄 점검의 "당근 매물" 표에서 따로 검수됩니다.</span>':''));
 }
 $('#dgRefresh').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});
 $('#dgRe').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});

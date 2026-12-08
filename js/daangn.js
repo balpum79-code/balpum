@@ -181,14 +181,14 @@ function dgIdOk(x,dx){return dgMatch(x,dx).level!=='no';}
    같은 가격 후보를 여러 개 열어 보고, 'sure'가 딱 하나일 때만 확정. 둘 이상이면 'maybe'(어느 것인지 모름).
    opt.pair: 사장님이 "같은 매물 맞음"으로 확인해 둔 당근 번호, opt.not: "다른 매물"로 표시한 번호들 */
 async function dgFindMatch(x,items,fetchFn,opt){
-  opt=opt||{};const k=dgBankKey(x);const seen=new Set(opt.not||[]);const sure=[],maybe=[];
+  opt=opt||{};const k=dgBankKey(x);const seen=new Set(opt.not||[]);const sure=[],maybe=[],near=[];
   const look=async id=>{let g;try{g=await fetchFn(id);}catch(e){return null;}const dx=daangnExtract(g.html);if(!dx.ok)return null;return {id:String(dx.no||id),g,dx,m:dgMatch(x,dx,k)};};
   if(opt.pair){const r=await look(opt.pair);if(r&&r.m.level!=='no')return Object.assign(r,{level:'sure',confirmed:true});}
   for(const same of [true,false]){
     for(const c of dgCandidates(k,items,same).slice(0,4)){
       if(seen.has(c.c.id))continue;seen.add(c.c.id);
       const r=await look(c.c.id);if(opt.cancelled&&opt.cancelled())return null;
-      if(r){if(r.m.level==='sure')sure.push(r);else if(r.m.level==='maybe')maybe.push(r);}
+      if(r){if(r.m.level==='sure')sure.push(r);else if(r.m.level==='maybe')maybe.push(r);else if(/해당층|동이 다름/.test((r.m.why||[]).join('')))near.push({id:r.id,ident:r.m.ident,why:r.m.why[0]});}
       if(opt.pause)await opt.pause();
     }
     if(sure.length)break;
@@ -196,7 +196,7 @@ async function dgFindMatch(x,items,fetchFn,opt){
   if(sure.length===1)return Object.assign(sure[0],{level:'sure'});
   if(sure.length>1)return Object.assign(sure[0],{level:'maybe',cands:sure,multi:true,m:Object.assign({},sure[0].m,{miss:['조건(면적·동·층·가격)이 같은 당근 매물이 '+sure.length+'건이라 어느 것인지 모름']})});
   if(maybe.length){maybe.sort((p,q)=>p.m.miss.length-q.m.miss.length);return Object.assign(maybe[0],{level:'maybe',cands:maybe});}
-  return {level:'none'};
+  return {level:'none',near};
 }
 /* 부동산뱅크 광고(x)와 당근 광고(dx)를 함께 검수: 당근 광고 자체 지적 + 두 광고 비교(위반 DG2 / 중요 DG3) — 한 건 검수·일괄 점검 공용 */
 function dgReview(x,dx,S){
