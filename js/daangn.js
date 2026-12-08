@@ -11,18 +11,30 @@ function dgDeal(s){s=dgNorm(s);const m=s.match(/(매매|전세|월세|단기\s*�
   if(deal==='월세'||deal==='단기'||/\//.test(rest)){const p=rest.split('/');return {deal,dep:dgMan(p[0]),rent:dgMan(p[1]||'')};}
   return {deal,price:dgMan(rest)};}
 
-/* 관리비 상세보기(화면 데이터에 들어 있는 값) → "부과방식 : … / 포함항목(사용료) : … / 별도 부과 : …" */
+/* 관리비 상세보기(화면 데이터에 들어 있는 값) → "부과방식 : … / 확인 불가 사유 : … / 관리비 기준 : … / 포함항목(사용료) : … / 별도 부과 : …"
+   당근 화면의 이름표(2026.12 당근 화면 코드 기준): 부과방식 FIXED 정액 관리비·ETC 기타 부과·UNAVAILABLE 확인 불가 */
 const DG_FEE={WATERWORKS:'수도',ELECTRIC:'전기',GAS:'가스',INTERNET:'인터넷',TV:'TV',BOILER:'난방',HEATING:'난방',COMMON:'일반(공용) 관리비',CLEANING:'청소비',ELEVATOR:'승강기',PARKING:'주차비',ETC:'기타'};
+const DG_FEE_TYPE={FIXED:'정액',ETC:'기타 부과',UNAVAILABLE:'확인 불가'};
+const DG_FEE_WHY={SINGLE_HOUSE:'건축법 시행령 별표 1의 제1호 가목의 단독주택',STORE_NOT_OFFICETEL:'오피스텔 제외 상가 건물에 해당하는 경우',UNREGISTERED_OR_NEW:'미등기건물, 신축건물 등 관리비 내역이 확인불가한 경우'};
+const DG_FEE_PERIOD={LAST_MONTH:'직전 월',AVG_3_MONTHS:'최근 3개월 평균',AVG_1_YEAR:'최근 1년 평균'};
+const DG_FEE_BASIS={BY_INDIVIDUAL_METER:'세대별 사용량에 따라 부과',BY_REGULATIONS:'관리규약에 따라 부과',COMMON_BY_AREA_OR_UNITS_AND_USAGE_BY_METER:'공용관리비는 면적/세대별로 부과하고 사용료는 사용량에 따른 부과',ESTIMATED_BY_AGENT_DUE_TO_NO_OWNER_INFO:'중개의뢰인 관리비 미제시',SHARED_BY_UNITS:'전체 사용량을 세대수로 나누어 부과'};
+/* 화면 데이터의 값 하나: 이름표(대문자) 또는 글자. null이면 '' */
+function dgVal(seg,key){const m=seg.match(new RegExp('\\b'+key+':(?:"((?:[^"\\\\]|\\\\.)*)"|null|[^,}]*)'));if(!m||m[1]==null)return '';try{return JSON.parse('"'+m[1]+'"').trim();}catch(e){return m[1].trim();}}
+function dgFeeInfo(html,no){
+  const a=no?html.indexOf('__typename:"Article",originalId:"'+no+'"'):-1;const seg=a>=0?html.slice(a,a+20000):html;
+  const ct=dgVal(seg,'manageCostChargeType');const rc=dgVal(seg,'manageCostUnavailableReason');
+  const pd=dgVal(seg,'manageCostCalculationPeriod'),pdc=dgVal(seg,'manageCostCalculationPeriodCustom');
+  const bs=dgVal(seg,'manageCostEtcChargeBasis'),bsc=dgVal(seg,'manageCostEtcChargeBasisCustom');
+  return {seg,ct,typ:DG_FEE_TYPE[ct]||ct,why:rc?(DG_FEE_WHY[rc]||rc):'',period:pd==='ETC'?pdc:(DG_FEE_PERIOD[pd]||pd),basis:bs==='ETC'?bsc:(DG_FEE_BASIS[bs]||bs),desc:dgVal(seg,'manageCostDescription')};
+}
 function dgFeeDetail(html,no){try{
   let rid='';if(no){const m=html.match(new RegExp('__typename:"Article",originalId:"'+no+'"[\\s\\S]{0,4000}?\\bid:"([\\w-]+)"'));if(m)rid=m[1];}
-  const a=no?html.indexOf('__typename:"Article",originalId:"'+no+'"'):-1;const seg=a>=0?html.slice(a,a+20000):html;
-  const ct=(seg.match(/manageCostChargeType:"?(\w+)"?/)||[])[1]||'';
+  const I=dgFeeInfo(html,no);
   const re=rid?new RegExp('__id:"client:'+rid+':includeManageCostOptionV3:\\d+"[^}]*\\}','g'):/__typename:"ArticleManageCostOptionDetail"[^}]*\}/g;
   const inc=[],sep=[];for(const m of html.matchAll(re)){const o=m[0];const op=(o.match(/option:"(\w+)"/)||[])[1];const pay=(o.match(/payOption:"?(\w+)"?/)||[])[1];const fc=(o.match(/fixedCost:"?([\d.]+)"?/)||[])[1];const cn=(o.match(/customOptionName:"([^"]+)"/)||[])[1];
     const nm=cn||DG_FEE[op]||op;if(!nm||pay==='NONE')continue;if(pay==='FIXED'||pay==='INCLUDED')inc.push(nm+(fc?' '+fc+'만원':''));else sep.push(nm);}
-  if(!ct&&!inc.length&&!sep.length)return '';
-  const typ={FIXED:'정액',ETC:'기타 부과',ACTUAL:'실비',AVERAGE:'월평균'}[ct]||ct;
-  return [typ?'부과방식 : '+typ:'',inc.length?'포함항목(사용료) : '+inc.join(', '):'',sep.length?'별도 부과 : '+sep.join(', ')+' (사용량에 따라)':''].filter(Boolean).join(' / ');
+  if(!I.ct&&!inc.length&&!sep.length)return '';
+  return [I.typ?'부과방식 : '+I.typ:'',I.why?'확인 불가 사유 : '+I.why:'',I.period?'관리비 기준 : '+I.period:'',I.basis?'부과 기준 : '+I.basis:'',inc.length?'포함항목(사용료) : '+inc.join(', '):'',sep.length?'별도 부과 : '+sep.join(', ')+' (사용량에 따라)':'',I.desc?'관리비 설명 : '+I.desc.replace(/\s+/g,' '):''].filter(Boolean).join(' / ');
 }catch(e){return '';}}
 
 /* 공개 매물 화면 HTML → 검수용 텍스트(부동산뱅크와 같은 "항목\t값" 형식) */
@@ -64,7 +76,9 @@ function daangnExtract(html){
   {const rb=R('방/욕실 수');const r=(rb.match(/방\s*(\d+)/)||[])[1]??(place.numberOfRooms!=null?String(place.numberOfRooms):'');const b=(rb.match(/욕실\s*(\d+)/)||[])[1]??(place.numberOfBathroomsTotal!=null?String(place.numberOfBathroomsTotal):'');if(r!=='')put('방수',r+'개');if(b!=='')put('욕실수',b+'개');}
   put('방향',R('방향')||AP.buildingOrientation);
   {const pk=R('총 주차 대수')||AP.parking;put('총주차대수',/^(불가|불가능|없음)$/.test(pk)?'주차 '+pk:pk);}
-  put('관리비',R('관리비')||AP.manageCost);
+  {const FI=dgFeeInfo(html,R('매물번호'));const fv=R('관리비')||AP.manageCost||'';
+    /* 확인 불가: 화면에는 "확인 필요"만 보이고 사유는 상세보기(팝업)에 있음 → 사유를 함께 적어 검수 */
+    put('관리비',FI.ct==='UNAVAILABLE'?(fv&&!/확인\s*불가/.test(fv)?fv+' — ':'')+'확인 불가'+(FI.why?' (사유: '+FI.why+')':''):fv);}
   {const fd=dgFeeDetail(html,R('매물번호'));if(fd)put('관리비 상세',fd);}
   put('입주가능일',R('입주 가능일')||AP.moveInDate);
   put('사용승인일',(R('사용승인일 (연식)')||R('사용승인일')||'').replace(/\s*\(\d+년차\)/,'')||(place.yearBuilt?place.yearBuilt+'년':''));
@@ -74,7 +88,7 @@ function daangnExtract(html){
   if(desc){L.push('상세설명');L.push(desc);}
   if(seller)L.push('중개사무소\t'+seller);
   return {ok:!!(D.deal&&(rows['매물번호']||place.additionalProperty)),no,title:h1,text:L.join('\n'),fields,kind,seller,
-    type:typeof kindToType==='function'?kindToType(/빌라|투룸/.test(kind)?'빌라':kind,use,''):'auto',D};
+    type:typeof kindToType==='function'?kindToType(/빌라|투룸/.test(kind)?(/단독|다가구|다중|공동|다세대|연립|오피스텔/.test(use)?'투룸':'빌라'):kind,use,''):'auto',D};
 }
 
 /* 프로필 목록 카드 글 → 비교용 값 */
