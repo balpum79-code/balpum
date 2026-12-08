@@ -133,6 +133,9 @@ const dgEditUrl=id=>DG_BASE+'ceo/articles/'+String(id).replace(/\D/g,'')+'/edit'
    가격까지 다른 후보는 하나만 달라도 제외, 가격이 같은 후보는 둘 다 다를 때 제외 */
 function dgIdOk(x,dx,priceDiff){
   const a=parse(x.text),b=parse(dx.text);let c=0;
+  /* 해당층이 둘 다 숫자인데 다르면 같은 건물(단지)의 다른 호실 — 예: 두산 102동 2107호(21층)와 808호(8층), 가격·면적·동이 같아도 다른 매물 */
+  const fa=a.floor&&a.floor.cur,fb=b.floor&&b.floor.cur;
+  if(fa&&fb&&/^\d+$/.test(fa)&&/^\d+$/.test(fb)&&+fa!==+fb)return false;
   if(a.appr&&b.appr&&a.appr.y&&b.appr.y&&+a.appr.y!==+b.appr.y)c++;
   if(a.floor&&b.floor&&a.floor.total&&b.floor.total&&+a.floor.total!==+b.floor.total)c++;
   return priceDiff?c===0:c<2;
