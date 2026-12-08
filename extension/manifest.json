@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "발품 매물광고 검수기",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "부동산뱅크·당근·네이버부동산 등 매물 광고를 공인중개사법·고시 기준으로 검수합니다. 검수 기준은 웹에서 자동으로 최신화됩니다.",
   "action": {
     "default_popup": "popup.html",
@@ -70,8 +70,5 @@
       ],
       "run_at": "document_start"
     }
-  ],
-  "optional_host_permissions": [
-    "https://*/*"
   ]
 }

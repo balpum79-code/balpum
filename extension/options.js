@@ -8,7 +8,7 @@ const cpsRead=()=>{const v=[...document.querySelectorAll('.cp:checked')].map(c=>
 /* 업체 연결(사이트 읽기 허용) — 연결 정보는 웹(adapters.json)에서 받아 재설치 없이 늘어남 */
 let ADP=null;
 async function linkDraw(){try{if(!ADP)ADP=(await fetch(APP+'adapters.json',{cache:'no-store'}).then(r=>r.json())).adapters||[];}catch(e){ADP=[];}
-  const sel=companyCps(CO);const need=[];for(const a of ADP){if(!sel.includes(a.name)||!Array.isArray(a.origins)||!a.origins.length)continue;const has=await chrome.permissions.contains({origins:a.origins});need.push({a,has});}
+  const sel=companyCps(CO);const need=[];for(const a of ADP){if(!sel.includes(a.name)||!Array.isArray(a.origins)||!a.origins.length)continue;let has=false;try{has=await chrome.permissions.contains({origins:a.origins});}catch(e){continue;}need.push({a,has});}
   const b=$('#linkBox');b.hidden=!need.length;if(!need.length)return;
   b.innerHTML='<p class="sm" style="margin:0 0 6px"><b>업체 연결</b> — 매물번호로 검수하려면 그 업체 사이트를 읽도록 한 번 허용해 주세요.</p>'+need.map((x,i)=>'<div class="row" style="margin:4px 0"><b style="min-width:7em">'+x.a.name+'</b>'+(x.has?'<span class="sm">연결됨</span>':'<button type="button" data-i="'+i+'">연결 허용</button>')+'</div>').join('');
   b.querySelectorAll('button[data-i]').forEach(btn=>btn.addEventListener('click',()=>{const x=need[+btn.dataset.i];chrome.permissions.request({origins:x.a.origins},()=>linkDraw());}));}
