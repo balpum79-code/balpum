@@ -1,14 +1,26 @@
 {
 const $=s=>document.querySelector(s);
-const CF={coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn'};
+const CF={coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn',coCps:'cps'};
+const APP='https://balpum79-code.github.io/balpum/';
+$('#cpsBox').innerHTML=AD_COMPANIES.map((n,i)=>'<label><input type="checkbox" class="cp" value="'+n+'" id="cp'+i+'"> '+n+'</label>').join('');
+const cpsFill=()=>{const v=companyCps(CO);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!AD_COMPANIES.includes(x)).join(', ');linkDraw();};
+const cpsRead=()=>{const v=[...document.querySelectorAll('.cp:checked')].map(c=>c.value).concat($('#cpsEtc').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean));$('#coCps').value=[...new Set(v)].join(',');};
+/* 업체 연결(사이트 읽기 허용) — 연결 정보는 웹(adapters.json)에서 받아 재설치 없이 늘어남 */
+let ADP=null;
+async function linkDraw(){try{if(!ADP)ADP=(await fetch(APP+'adapters.json',{cache:'no-store'}).then(r=>r.json())).adapters||[];}catch(e){ADP=[];}
+  const sel=companyCps(CO);const need=[];for(const a of ADP){if(!sel.includes(a.name)||!Array.isArray(a.origins)||!a.origins.length)continue;const has=await chrome.permissions.contains({origins:a.origins});need.push({a,has});}
+  const b=$('#linkBox');b.hidden=!need.length;if(!need.length)return;
+  b.innerHTML='<p class="sm" style="margin:0 0 6px"><b>업체 연결</b> — 매물번호로 검수하려면 그 업체 사이트를 읽도록 한 번 허용해 주세요.</p>'+need.map((x,i)=>'<div class="row" style="margin:4px 0"><b style="min-width:7em">'+x.a.name+'</b>'+(x.has?'<span class="sm">연결됨</span>':'<button type="button" data-i="'+i+'">연결 허용</button>')+'</div>').join('');
+  b.querySelectorAll('button[data-i]').forEach(btn=>btn.addEventListener('click',()=>{const x=need[+btn.dataset.i];chrome.permissions.request({origins:x.a.origins},()=>linkDraw());}));}
 let CO={},LOCK=null,UNLOCKED=false;
-const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);};
-const read=()=>{const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';return o;};
+const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);cpsFill();};
+const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';return o;};
 const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
 const canEdit=()=>!LOCK||UNLOCKED;
 function applyLock(){
   const ed=canEdit();
   for(const id of Object.keys(CF))$('#'+id).disabled=!ed;
+  document.querySelectorAll('.cp,#cpsEtc').forEach(c=>{c.disabled=!ed;});
   $('#coSave').disabled=!ed;$('#exp').disabled=!ed;
   const b=$('#lockBox');
   if(!LOCK){b.innerHTML='<div><label for="p1">새 비밀번호</label><input id="p1" type="password" inputmode="numeric" autocomplete="new-password"><p class="sm mut hint">숫자 4~12자리</p></div><div><label for="p2">한 번 더</label><input id="p2" type="password" inputmode="numeric" autocomplete="new-password"></div><div class="full row"><button type="button" id="setPin" class="pri">비밀번호 정하기</button><span id="pinMsg" class="sm"></span></div>';

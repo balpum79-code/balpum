@@ -14,6 +14,10 @@ h2{font-size:22px;margin-top:30px}
 @media(max-width:700px){.form{grid-template-columns:minmax(0,1fr)}}
 .hint{margin:6px 0 0}
 label{white-space:nowrap}
+.lab{display:block;font-weight:700;margin-bottom:6px}
+.cps{display:flex;flex-wrap:wrap;gap:8px 18px}
+.cps label{display:inline-flex;gap:6px;align-items:center;font-weight:600;margin:0}
+.cps input{width:auto;min-height:0}
 </style>
 </head>
 <body>
@@ -39,6 +43,11 @@ label{white-space:nowrap}
     <div class="full"><label for="coAddr">사무소 소재지 확인 단어</label><input id="coAddr"><p class="sm mut hint">광고에 이 중 하나는 있어야 합니다. 쉼표로 구분</p></div>
     <div><label for="coAg">소속공인중개사 명단</label><textarea id="coAg" rows="6"></textarea><p class="sm mut hint">한 줄에 "이름 번호"</p></div>
     <div><label for="coAs">중개보조원 명단</label><textarea id="coAs" rows="6"></textarea><p class="sm mut hint">광고에 나오면 위반으로 표시합니다</p></div>
+    <div class="full"><span class="lab">네이버 광고업체</span><input type="hidden" id="coCps">
+      <div id="cpsBox" class="cps"></div>
+      <div class="row" style="margin-top:6px"><label for="cpsEtc" class="sm" style="font-weight:600">그 밖의 업체</label><input id="cpsEtc" placeholder="예: ○○부동산 (쉼표로 구분)" style="flex:1;min-width:12em"></div>
+      <p class="sm mut hint">네이버부동산에 매물을 올릴 때 쓰는 업체를 모두 고르세요. 부동산뱅크는 매물번호 검수·수정 바로가기·일괄 점검이 됩니다. 다른 업체는 그 업체나 네이버부동산의 매물 화면에서 확장 프로그램 아이콘의 <b>이 화면 검수</b>로 검수합니다.</p>
+      <div id="linkBox" hidden style="margin-top:10px"></div></div>
     <div class="full"><label for="coDg">당근부동산 중개소 번호</label><input id="coDg" placeholder="예: 1234567"><p class="sm mut hint">당근 중개소 프로필 주소(realty.daangn.com/biz-profiles/숫자)의 숫자 또는 주소 전체</p></div>
     <div class="full row"><button class="pri" type="submit" id="coSave">저장</button><span id="msg" class="sm"></span></div>
   </form>

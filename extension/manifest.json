@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "발품 매물광고 검수기",
-  "version": "2.2.2",
-  "description": "부동산뱅크·당근부동산 매물 광고를 검수합니다. 검수 기준(법령·고시·가이드·사례)은 웹에서 자동으로 최신화됩니다.",
+  "version": "2.3.0",
+  "description": "부동산뱅크·당근·네이버부동산 등 매물 광고를 공인중개사법·고시 기준으로 검수합니다. 검수 기준은 웹에서 자동으로 최신화됩니다.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "매물광고 검수",
+    "default_title": "매물광고 검수 (이 화면 검수)",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -21,7 +21,10 @@
   },
   "options_page": "options.html",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://www.neonet.co.kr/*",
@@ -67,5 +70,8 @@
       ],
       "run_at": "document_start"
     }
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ]
 }

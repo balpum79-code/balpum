@@ -29,7 +29,8 @@ function findingsHTML(r){
   return h;
 }
 function render(no,x,r,url){
-  CUR={no,x,r,url,at:new Date()};
+  const site=x.site||{id:'bank',name:'부동산뱅크'};
+  CUR={no,x,r,url,at:new Date(),site};
   $('#empty').hidden=true;$('#res').hidden=false;
   const f=x.fields;
   $('#pTitle').textContent=(x.title||'').replace(/\s+-\s+.*$/,'')||('매물 '+no);
@@ -38,9 +39,16 @@ function render(no,x,r,url){
   seal(r);
   $('#nV').textContent=r.cnt.v;$('#nW').textContent=r.cnt.w;$('#nR').textContent=r.cnt.r;
   $('#vTitle').textContent=r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과';
-  $('#vSub').textContent='판별: '+TYPEN[r.type]+(r.P.whole?' · 건물 전체':' · 호실·일부')+(r.P.deal?' · '+r.P.deal:'')+(x.kind?' (부동산뱅크: '+x.kind+(x.fields&&x.fields['주택구분']?'/'+x.fields['주택구분']:'')+')':'');
+  $('#vSub').textContent='판별: '+TYPEN[r.type]+(r.P.whole?' · 건물 전체':' · 호실·일부')+(r.P.deal?' · '+r.P.deal:'')+(x.kind?' ('+site.name+': '+x.kind+(x.fields&&x.fields['주택구분']?'/'+x.fields['주택구분']:'')+')':'');
   $('#vFine').innerHTML=r.maxV?'이 광고 기준 예상 과태료 최대 <b style="font-size:20px">'+r.maxV+'만원</b><br><span class="sm">한 광고의 여러 위반은 가장 무거운 1개만 부과가 원칙. 고친 뒤 다시 검수하세요.</span>':r.maxW?'확정 위반은 없지만, 확인 항목이 위반으로 판단되면 최대 <b>'+r.maxW+'만원</b>':'자동 점검 범위에서는 과태료 대상이 보이지 않습니다.';
-  {const gbn=gbnFrom(url),a=$('#edit');a.href=agencyEditUrl(no,gbn);a.dataset.win='bp_edit_'+no;armEditLink(a);
+  $('#fromLab').textContent='('+site.name+(x.from==='sel'?' · 고른 글':'')+')';$('#cmpA').textContent=site.name;
+  {const w=$('#pageWarn');const pm=site.id!=='bank'||!!x.generic;w.hidden=!pm;
+   if(pm)w.innerHTML=(x.miss&&x.miss.length?'<b>'+H(site.name)+' 화면에서 '+H(x.miss.join(', '))+' 칸을 읽지 못했습니다.</b> 이 칸이 "없다"는 지적은 화면을 못 읽어서일 수 있습니다. 매물 상세 화면이 다 열리고 해당 부분이 보이게 펼친 뒤 다시 누르세요.<br>':'')
+     +'<span class="sm">'+H(site.name)+' 화면'+(x.from==='sel'?'에서 고른 글':'에 보이는 글')+'로 검수했습니다. 읽어 온 글은 맨 아래 "읽어 온 광고 원문"에서 확인할 수 있습니다. 결과가 이상하면 "오류·개선 의견 복사"로 보내 주세요.</span>';}
+  if(site.id!=='bank'){const a=$('#edit');a.hidden=true;const d=$('#dgEdit');d.hidden=!(site.id==='daangn'&&x.no);if(!d.hidden){d.href=dgEditUrl(x.no);d.dataset.win='dg_edit_'+x.no;}
+   $('#dg').hidden=true;$('#editNote').textContent=site.id==='daangn'?'당근 중개사 계정으로 로그인된 크롬에서 수정 화면이 열립니다. 고친 뒤 당근 매물 화면에서 다시 "이 화면 검수"를 누르세요.':(site.id==='naver'?'네이버부동산 광고는 매물을 올린 광고업체(부동산뱅크·부동산써브 등)에서 고칩니다.':site.name+'에서 광고를 고칩니다.')+' 고친 뒤 매물 화면에서 다시 "이 화면 검수"를 누르세요.';}
+  else{$('#edit').hidden=false;}
+  if(site.id==='bank'){const gbn=gbnFrom(url),a=$('#edit');a.href=agencyEditUrl(no,gbn);a.dataset.win='bp_edit_'+no;armEditLink(a);
    a.textContent=gbn?'부동산뱅크에서 이 매물 수정 ↗':'중개회원 관리자 매물관리 열기 ↗';
    $('#editNote').textContent=gbn?'새 창에서 수정 화면이 열립니다(당근은 당근 중개사 계정으로 로그인된 크롬에서). 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
   $('#findings').innerHTML=findingsHTML(r);
@@ -48,7 +56,7 @@ function render(no,x,r,url){
   $('#raw').textContent=x.text;
   $('#cmpOut').innerHTML='';$('#cmpSum').textContent='';$('#otherRes').innerHTML='';
   document.title='검수 '+no+' · '+(r.cnt.v?'위반 '+r.cnt.v:r.cnt.w?'확인 '+r.cnt.w:'통과');
-  try{Promise.resolve(saveHistory({no,title:$('#pTitle').textContent,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}
+  if(site.id==='bank')try{Promise.resolve(saveHistory({no,title:$('#pTitle').textContent,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}
 }
 let LICBLOCK=false;
 async function run(no){
@@ -74,11 +82,30 @@ async function run(no){
     status(m==='NOEXT'?'이 PC에 검수기 확장 프로그램이 없어 매물번호로 불러올 수 없습니다. 아래 "광고 글 붙여넣어 검수"를 쓰거나, 설치 안내를 따라 확장 프로그램을 설치하세요.':m==='TIMEOUT'?'확장 프로그램이 응답하지 않습니다. 크롬을 다시 열거나 chrome://extensions에서 검수기를 새로고침하세요.':m==='BLOCKED'?'부동산뱅크가 짧은 시간에 요청이 많다고 이 인터넷(IP)을 잠시 차단했습니다(보통 10분). 잠시 뒤 다시 시도하세요.':m==='NOTFOUND'?'부동산뱅크에 노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).':m==='PARSE'?'매물 화면을 읽지 못했습니다. 부동산뱅크 화면 구조가 바뀌었을 수 있습니다.':'부동산뱅크에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.',true);
   }finally{$('#go').disabled=false;$('#again').disabled=false;}
 }
+function runPageData(pg){
+  const x=pageExtract(pg);const sel=$('#type').value;
+  let r=check(x.text,CO,sel==='auto'?x.type:sel);
+  if(x.site.id==='daangn'&&!x.generic)r=dgPost(r,x);
+  render(x.no||'',x,r,pg.url);
+  status('검수 완료 · '+stamp(new Date())+' · '+x.site.name+' 화면');
+}
+async function runPage(at){
+  if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
+  if(!EXT.ready){status('이 PC에 검수기 확장 프로그램이 없어 화면을 받아 올 수 없습니다.',true);return;}
+  status('보고 있던 화면을 불러오는 중…');
+  let pg=null;try{pg=await ext('getPage',{at});}catch(e){}
+  if(!pg){status(verLt(EXT.version,NEED_EXT_PAGE)?'확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"를 쓸 수 있습니다.':'읽어 온 화면이 없습니다(1시간이 지났거나 다른 화면을 새로 읽음). 매물 화면에서 확장 프로그램 아이콘 → "이 화면 검수"를 다시 눌러 주세요.',true);return;}
+  if(pg.error){status(PAGEERR[pg.error]||'이 화면을 읽지 못했습니다.',true);return;}
+  try{runPageData(pg);}catch(e){status('화면 글을 검수하지 못했습니다. 광고 글을 복사해 "광고 글 붙여넣어 검수"를 쓰세요.',true);}
+}
 $('#f').addEventListener('submit',e=>{e.preventDefault();run($('#no').value);});
-$('#again').addEventListener('click',()=>{if(CUR){FORCE=true;run(CUR.no);}});
-$('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;const r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);render(CUR.no,CUR.x,r,CUR.url);}});
+$('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site||{id:'bank'};
+  if(st.id==='bank'&&/^\d{6,12}$/.test(CUR.no)){FORCE=true;run(CUR.no);return;}
+  if(st.id==='daangn'&&CUR.no&&typeof dgReady==='function'&&dgReady()){status('당근에서 매물 '+CUR.no+'을 다시 불러오는 중…');try{const g=await dgFetch(CUR.no);runPageData({url:g.url,html:g.html,title:'',text:'',full:''});}catch(e){status('당근 매물을 다시 불러오지 못했습니다. 당근 매물 화면에서 "이 화면 검수"를 다시 누르세요.',true);}return;}
+  status('고친 뒤 '+st.name+' 매물 화면에서 다시 "이 화면 검수"를 눌러 주세요(화면을 새로 읽어야 합니다).');});
+$('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);render(CUR.no,CUR.x,r,CUR.url);}});
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
-  const head=['[매물광고 검수] 부동산뱅크 '+CUR.no+' '+$('#pTitle').textContent,'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
+  const head=['[매물광고 검수] '+((CUR.site&&CUR.site.name)||'부동산뱅크')+' '+CUR.no+' '+$('#pTitle').textContent,...(CUR.site&&CUR.site.id!=='bank'?['화면: '+CUR.url]:[]),'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
   const body=r.out.map(o=>'('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||'')+(typeof kbFor==='function'&&kbFor(o.id).length?' / 참고: '+kbFor(o.id).slice(0,3).map(e=>e.t).join(', '):''));
   if(DG&&DG.no===CUR.no){const d=DG.r;body.push('','[당근부동산 '+DG.id+'] 위반 '+d.cnt.v+' / 중요 '+d.cnt.i+' / 소지 '+d.cnt.w+' / 권고 '+d.cnt.r);
     for(const o of d.out)body.push('('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||''));}
@@ -160,7 +187,9 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   drawHist();
-  const q=new URLSearchParams(location.search).get('no');
-  if(q&&!LICBLOCK)run(q);else $('#no').focus();
+  const bankUser=!String((CO&&CO.cps)||'').trim()||/부동산뱅크/.test(CO.cps);
+  if(!bankUser){$('#f').classList.add('nobank');$('#empty').innerHTML=$('#emptyPage').innerHTML;}
+  const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page');
+  if(pq&&!LICBLOCK)runPage(pq);else if(q&&!LICBLOCK)run(q);else if(bankUser)$('#no').focus();
 })();
 }

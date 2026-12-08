@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>발품 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.4.5">
+<link rel="stylesheet" href="css/style.css?v=2.5.0">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -46,6 +46,7 @@ button.editbtn{font:inherit;font-weight:800;cursor:pointer}
 tr.diff td{background:color-mix(in srgb,var(--red) 12%,transparent)}
 tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
 #empty{margin-top:24px}
+#f.nobank label[for=no],#f.nobank #no,#f.nobank #go{display:none}
 @media(max-width:860px){.work,.two{grid-template-columns:minmax(0,1fr)}.item{grid-template-columns:minmax(0,1fr)}.meta{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.seal{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
 </style>
@@ -71,9 +72,12 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
   <div id="oldext" hidden style="margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>확장 프로그램 새 버전(<span id="latestExt"></span>)이 나왔습니다.</b> 검수는 그대로 되지만, 새 기능(당근부동산 함께 검수, 대표 PC에서만 일괄 점검 상자 표시)을 쓰려면 <a href="install.html">설치 안내</a>에서 한 번 다시 받아 설치하세요.</div>
   <div id="noco" hidden style="margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값이 비어 있습니다.</b> 이대로는 중개사무소 명칭·등록번호·전화번호·소속공인중개사 대조를 하지 못합니다. <a href="#" id="noco-opt">설정</a>에서 대표에게 받은 설정 코드를 붙여넣으세요.</div>
   <p class="status" id="status" aria-live="polite"></p>
-  <div id="empty"><p>부동산뱅크에 등록한 매물의 번호를 넣고 <b>검수</b>를 누르세요. 부동산뱅크 매물 화면 오른쪽 아래 <b>광고 검수</b> 버튼으로도 바로 열 수 있습니다.</p></div>
+  <div id="empty"><p>부동산뱅크에 등록한 매물의 번호를 넣고 <b>검수</b>를 누르세요. 부동산뱅크 매물 화면 오른쪽 아래 <b>광고 검수</b> 버튼으로도 바로 열 수 있습니다.</p>
+    <p class="sm" style="margin:8px 0 0"><b>네이버부동산·다른 광고업체·당근 화면</b>은 매물 상세 화면을 연 채로 크롬 오른쪽 위 검수기 아이콘 → <b>이 화면 검수</b>를 누르거나, 화면에서 오른쪽 클릭 → <b>이 화면 매물광고 검수</b>를 누르세요.</p></div>
+  <template id="emptyPage"><p><b>매물 화면에서 바로 검수하세요.</b> 네이버부동산이나 광고업체(부동산써브·이실장 등)·당근의 매물 상세 화면을 연 채로 크롬 오른쪽 위 검수기 아이콘 → <b>이 화면 검수</b>를 누르거나, 화면에서 오른쪽 클릭 → <b>이 화면 매물광고 검수</b>를 누르면 이 화면에 결과가 나옵니다.</p><p class="sm mut" style="margin:8px 0 0">광고 글 일부만 검수하려면 글을 드래그해 고른 뒤 오른쪽 클릭 → <b>선택한 글 매물광고 검수</b>.</p></template>
 
   <div id="res" hidden>
+    <div id="pageWarn" hidden style="margin:10px 0 16px;padding:12px 16px;border-radius:12px;background:var(--pan);border-left:4px solid var(--amb)"></div>
     <div class="work">
       <div class="card">
         <h2 id="pTitle"></h2>
@@ -89,7 +93,7 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
       </div>
     </div>
 
-    <h2 style="font-size:24px;margin:28px 0 0">지적 사항 <span class="sm mut">(부동산뱅크)</span></h2>
+    <h2 style="font-size:24px;margin:28px 0 0">지적 사항 <span class="sm mut" id="fromLab">(부동산뱅크)</span></h2>
     <div id="findings"></div>
 
     <section id="dg" class="card" hidden style="margin-top:28px">
@@ -123,7 +127,7 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
       <p class="sm mut">같은 매물의 다른 플랫폼 광고를 통째로 복사해 붙여넣으세요. 가격·면적·구조가 다르면 오래된 광고가 남아 있다는 뜻입니다.</p>
       <textarea id="other" rows="8" placeholder="다른 플랫폼 매물 화면을 전체 선택 → 복사 → 붙여넣기"></textarea>
       <div class="row" style="margin-top:8px"><button type="button" id="cmpGo">비교</button><button type="button" id="cmpCheck">이 광고도 검수</button></div>
-      <div class="scroll"><table class="cmp" style="margin-top:10px"><thead><tr><th>항목</th><th>부동산뱅크</th><th>붙여넣은 광고</th><th>판정</th></tr></thead><tbody id="cmpOut"></tbody></table></div>
+      <div class="scroll"><table class="cmp" style="margin-top:10px"><thead><tr><th>항목</th><th id="cmpA">부동산뱅크</th><th>붙여넣은 광고</th><th>판정</th></tr></thead><tbody id="cmpOut"></tbody></table></div>
       <p id="cmpSum" style="font-weight:700"></p>
       <div id="otherRes"></div>
     </details>
@@ -162,12 +166,13 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
     <p class="sm mut">법정 상한: 부당한 표시·광고 500만원 이하(법 51조②1호), 명시사항 위반 100만원 이하(법 51조③2의2). 위 기준액은 시행령 별표2이며, 행정청이 2분의 1 범위에서 줄이거나 늘릴 수 있습니다.<br>기준 법령(2026.12 확인): 공인중개사법(법률 제21409호, 2026.8.28 시행) · 같은 법 시행령(대통령령 제36590호, 2026.8.28 시행, 별표2는 2023.10.18 개정분 유지) · 명시사항 세부기준(고시 2024-748, 2025.1.1) · 부당한 표시·광고 유형 및 기준(고시 2026-345, 2026.7.3) · 국토부·부동산광고시장감시센터 문답 · 법제처 법령해석 · 헌재 2022헌마1689 · 감사원·권익위 · 국토부 적발 사례. 각 지적 아래 "관련 근거"와 <a href="kb.html">근거 자료집</a>에서 원문을 볼 수 있습니다.</p>
   </details>
 </div></main>
-<script src="js/bridge.js?v=2.4.5"></script>
-<script src="js/engine.js?v=2.4.5"></script>
-<script src="js/kb.js?v=2.4.5"></script>
-<script src="js/extract.js?v=2.4.5"></script>
-<script src="js/daangn.js?v=2.4.5"></script>
-<script src="js/license.js?v=2.4.5"></script>
-<script src="js/app.js?v=2.4.5"></script>
+<script src="js/bridge.js?v=2.5.0"></script>
+<script src="js/engine.js?v=2.5.0"></script>
+<script src="js/kb.js?v=2.5.0"></script>
+<script src="js/extract.js?v=2.5.0"></script>
+<script src="js/daangn.js?v=2.5.0"></script>
+<script src="js/pages.js?v=2.5.0"></script>
+<script src="js/license.js?v=2.5.0"></script>
+<script src="js/app.js?v=2.5.0"></script>
 </body>
 </html>

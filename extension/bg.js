@@ -56,6 +56,68 @@ async function dgIndex(force){
   const items=(await dgCollect(biz)).map(x=>({id:String(x.id).replace(/\D/g,''),t:String(x.t||'').slice(0,300)})).filter(x=>x.id);
   const v={biz,at:Date.now(),items};await setLocal({dg_index:v});return v;
 }
+/* ── 이 화면 검수: 사람이 보고 있는 매물 화면의 글을 읽어 검수 화면으로 (activeTab — 누른 탭만, 사이트별 권한 없이) ── */
+function GRAB(){
+  try{
+    const body=document.body;if(!body)return null;
+    /* 매물 상세에만 나오는 칸 이름(목록·추천 매물에도 흔한 매매·전세·가격 같은 말은 뺌) */
+    const KEYS=['소재지','전용','공급','면적','해당층','총층','층수','방향','입주','주차','관리비','사용승인','준공','욕실','방수','화장실','매물번호','매물종류','용도','현관','난방','융자','등록번호','대표','중개사'];
+    const sc=t=>{let n=0;for(const k of KEYS)if(t.indexOf(k)>=0)n++;return n;};
+    const all=body.textContent||'';const total=sc(all);
+    let best=body,bl=all.length;
+    if(total>=5){
+      const els=body.querySelectorAll(document.querySelectorAll('div').length>8000?'main,article,section,aside':'main,article,section,aside,div,table,dl,ul');
+      for(const el of els){const t=el.textContent||'';const L=t.length;if(L<150||L>=bl)continue;if(sc(t)>=total-2){best=el;bl=L;}}
+    }
+    let text=best.innerText||'';
+    if(text.indexOf('등록번호')<0&&all.indexOf('등록번호')>=0){
+      let reg=null,rl=1e9;for(const el of body.querySelectorAll('div,section,aside,dl,ul,table,p')){const t=el.textContent||'';if(t.length<rl&&t.length<4000&&t.indexOf('등록번호')>=0){reg=el;rl=t.length;}}
+      if(reg){let r=reg;for(let i=0;i<3&&r.parentElement&&(r.parentElement.textContent||'').length<1500;i++)r=r.parentElement;text+='\n\n'+(r.innerText||'');}
+    }
+    const host=location.hostname;
+    return {url:location.href,title:document.title,text:text.slice(0,40000),full:(body.innerText||'').slice(0,80000),score:sc(text),
+      sel:String(window.getSelection?getSelection():'').slice(0,20000),top:window===window.top,
+      html:/(^|\.)neonet\.co\.kr$|^realty\.daangn\.com$/.test(host)?document.documentElement.outerHTML:null};
+  }catch(e){return null;}
+}
+async function grabTab(tab,selText){
+  const at=Date.now();const url=String((tab&&tab.url)||'');
+  const fail=async e=>{await setLocal({page:{at,url,error:e}});chrome.tabs.create({url:APP+'?page='+at,index:tab?tab.index+1:undefined});};
+  if(!tab||tab.id==null)return fail('NOTAB');
+  if(/^(chrome|edge|about|chrome-extension|devtools|view-source):/i.test(url)||/^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/.test(url))return fail('RESTRICTED');
+  let rs=null;
+  try{rs=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:GRAB});}
+  catch(e){try{rs=await chrome.scripting.executeScript({target:{tabId:tab.id},func:GRAB});}catch(e2){return fail('RESTRICTED');}}
+  const got=(rs||[]).map(r=>r&&r.result).filter(Boolean);
+  if(!got.length)return fail('EMPTY');
+  got.sort((a,b)=>(b.score-a.score)||((b.top?1:0)-(a.top?1:0)));
+  const g=got[0];
+  if(selText&&!g.sel)g.sel=String(selText).slice(0,20000);
+  /* 부동산뱅크 매물 화면이면 예전처럼 매물번호 검수(당근 비교·수정 바로가기 포함) */
+  const bk=g.html&&/^https:\/\/www\.neonet\.co\.kr\/novo-rebank\/view\/offerings\/OfferingsDetail\.neo/.test(g.url)?(g.text.match(/매물번호\s*:?\s*(\d{6,12})/)||[])[1]:null;
+  if(bk&&!g.sel){const o={};o['stash_'+bk]={html:g.html,url:g.url,at};await setLocal(o);chrome.tabs.create({url:APP+'?no='+bk+'&from=page',index:tab.index+1});return;}
+  await setLocal({page:Object.assign(g,{at})});
+  chrome.tabs.create({url:APP+'?page='+at,index:tab.index+1});
+}
+function makeMenus(){try{chrome.contextMenus.removeAll(()=>{chrome.contextMenus.create({id:'balpum-page',title:'이 화면 매물광고 검수',contexts:['page','frame','link','image']});chrome.contextMenus.create({id:'balpum-sel',title:'선택한 글 매물광고 검수',contexts:['selection']});});}catch(e){}}
+chrome.runtime.onInstalled.addListener(makeMenus);
+chrome.runtime.onStartup.addListener(makeMenus);
+chrome.contextMenus.onClicked.addListener((info,tab)=>{if(info.menuItemId==='balpum-page'||info.menuItemId==='balpum-sel')grabTab(tab,info.menuItemId==='balpum-sel'?info.selectionText:'');});
+/* 다른 광고업체 연결용: 사용자가 설정에서 허용한 사이트만 읽음(optional_host_permissions). 같은 사이트는 3초 간격 */
+const lastHit={};
+async function fetchPage(u){
+  let url;try{url=new URL(String(u||''));}catch(e){throw new Error('BADURL');}
+  if(url.protocol!=='https:')throw new Error('BADURL');
+  const ok=await chrome.permissions.contains({origins:[url.origin+'/*']});if(!ok)throw new Error('NOPERM');
+  const w=3000-(Date.now()-(lastHit[url.host]||0));if(w>0)await new Promise(r=>setTimeout(r,w));lastHit[url.host]=Date.now();
+  let r;try{r=await fetch(url.href,{credentials:'include',cache:'no-store'});}catch(e){throw new Error('NET');}
+  if(r.status===404||r.status===410)throw new Error('NOTFOUND');if(!r.ok)throw new Error('NET');
+  const buf=await r.arrayBuffer();const ct=r.headers.get('content-type')||'';
+  let cs=(ct.match(/charset=([\w-]+)/i)||[])[1];
+  if(!cs){const head=new TextDecoder('latin1').decode(buf.slice(0,4000));cs=(head.match(/charset=["']?([\w-]+)/i)||[])[1];}
+  let html;try{html=new TextDecoder(cs||'utf-8').decode(buf);}catch(e){html=new TextDecoder('utf-8').decode(buf);}
+  return {url:r.url||url.href,html};
+}
 const getLocal=k=>new Promise(res=>chrome.storage.local.get([k],r=>res(r&&r[k])));
 const setLocal=o=>new Promise(res=>chrome.storage.local.set(o,res));
 const delLocal=k=>new Promise(res=>chrome.storage.local.remove(k,res));
@@ -77,6 +139,9 @@ async function handle(type,p){
     case 'getBatch':return (await getLocal('batch'))||null;
     case 'saveBatch':{const b=await getLocal('batch');if(!b)return false;const res=(p.results&&typeof p.results==='object')?p.results:{};b.results=res;await setLocal({batch:b});return true;}
     case 'clearBatch':await delLocal('batch');return true;
+    case 'getPage':{const pg=await getLocal('page');if(!pg||String(pg.at)!==String(p.at||pg.at)||Date.now()-pg.at>60*60*1000)return null;return pg;}
+    case 'fetchPage':return await fetchPage(p.url);
+    case 'hostAllowed':{try{const o=new URL(String(p.url||'')).origin;return await chrome.permissions.contains({origins:[o+'/*']});}catch(e){return false;}}
     case 'startBatchList':{await needPin(p.pin);const items=cleanItems(p.items);if(!items.length)throw new Error('EMPTY');await setLocal({batch:{items,at:Date.now(),results:{}}});return items.length;}
   }
   throw new Error('UNKNOWN');
@@ -88,6 +153,7 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
       await setLocal({batch:{items,at:Date.now(),results:{}}});chrome.tabs.create({url:APP+'batch.html'});return items.length;})()
       .then(n=>send({ok:true,n})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
     return true;}
+  if(m&&m.grabActive&&!sender.tab){chrome.tabs.query({active:true,currentWindow:true},ts=>{grabTab(ts&&ts[0]).then(()=>send({ok:true})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));});return true;}
   if(!m||!m.bridge)return;
   if(!(sender.url||'').startsWith(APP)){send({ok:false,error:'ORIGIN'});return;}
   handle(m.type,m.payload||{}).then(d=>send({ok:true,data:d})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
