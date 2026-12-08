@@ -8,12 +8,13 @@ const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+
 
 function status(msg,err){const s=$('#status');s.textContent=msg||'';s.classList.toggle('err',!!err);}
 function seal(r){
+  const sealName=String((CO&&CO.name)||'').replace(/\s+/g,'').slice(0,14)||'매물광고';const sealFs=Math.max(9,Math.min(15,Math.floor(140/sealName.length)));
   const c=r.cnt.v?'var(--red)':r.cnt.w?'var(--amb)':'var(--grn)';
   const n=r.cnt.v||r.cnt.w||0;const lab=r.cnt.v?'위반':r.cnt.w?'확인 필요':'검수 통과';
   $('#seal').innerHTML='<circle cx="100" cy="100" r="92" fill="none" stroke="'+c+'" stroke-width="7"/><circle cx="100" cy="100" r="78" fill="none" stroke="'+c+'" stroke-width="2"/>'+
   '<text x="100" y="58" text-anchor="middle" font-size="17" font-weight="700" fill="'+c+'">검 수</text>'+
   (n?'<text x="100" y="128" text-anchor="middle" font-size="64" font-weight="800" fill="'+c+'">'+n+'</text><text x="100" y="160" text-anchor="middle" font-size="17" font-weight="700" fill="'+c+'">'+H(lab)+'</text>'
-    :'<text x="100" y="118" text-anchor="middle" font-size="36" font-weight="800" fill="'+c+'">통과</text><text x="100" y="160" text-anchor="middle" font-size="15" font-weight="700" fill="'+c+'">발품부동산</text>');
+    :'<text x="100" y="118" text-anchor="middle" font-size="36" font-weight="800" fill="'+c+'">통과</text><text x="100" y="160" text-anchor="middle" font-size="'+sealFs+'" font-weight="700" fill="'+c+'">'+H(sealName)+'</text>');
 }
 function hl(line,mark){const e=H(line);if(!mark)return e;const m=H(mark);const i=e.indexOf(m);return i<0?e:e.slice(0,i)+'<mark>'+m+'</mark>'+e.slice(i+m.length);}
 function kbItem(e){return '<li><span class="chip k">'+H(KB_KINDS[e.k]||e.k)+'</span> <b>'+H(e.t)+'</b> <span class="mut sm">'+H(e.d||'')+'</span><span class="g">'+H(e.g)+'</span>'+(e.x?'<span class="x">⚠ '+H(e.x)+'</span>':'')+(e.u?'<a href="'+H(e.u)+'" target="_blank" rel="noopener">원문 보기</a>':'')+'</li>';}
