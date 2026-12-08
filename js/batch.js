@@ -18,14 +18,15 @@ const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 
 /* 결과 등급: 위반(뱅크·당근) > 중요(두 광고가 다름) > 확인 > 통과 */
-function cls(r){if(!r)return 'wait';if(r.st==='err')return 'err';const d=r.dg||{};return (r.v||d.v)?'v':d.i?'i':(r.w||d.w)?'w':'ok';}
-const nums=r=>{const d=r&&r.dg||{};return {v:(r&&r.v||0)+(d.v||0),i:d.i||0,w:(r&&r.w||0)+(d.w||0),r:(r&&r.r||0)+(d.r||0)};};
+function cls(r){if(!r)return 'wait';if(r.st==='err')return 'err';const n=nums(r);return n.v?'v':n.i?'i':n.w?'w':'ok';}
+const nums=r=>{const d0=r&&r.dg||{};const d=dgSure(d0)?d0:{};const mw=dgMaybe(d0)?1:0;return {v:(r&&r.v||0)+(d.v||0),i:d.i||0,w:(r&&r.w||0)+(d.w||0)+mw,r:(r&&r.r||0)+(d.r||0)};};
 /* 화면·엑셀에 보일 지적: 두 광고 비교 → 부동산뱅크 → 당근 광고 자체 */
 const kShort=k=>String(k||'').replace(/\(.*\)/,'').replace('해당층/총층','층').trim();
 function dgDiffLine(d){const xs=d&&d.x||[];if(!xs.length)return null;const vv=xs.filter(o=>o.lv==='v').map(o=>kShort(o.k)),ii=xs.filter(o=>o.lv==='i').map(o=>kShort(o.k));
   return {lv:vv.length?'v':'i',id:'당근',t:'[당근과 다름] '+[vv.length?'위반: '+vv.join('·'):'',ii.length?'중요: '+ii.join('·'):''].filter(Boolean).join(' / ')};}
 function dgOwnLine(d){const t=d&&d.top||[];if(!t.length)return null;const n=t.length+(d.more||0);return {lv:t[0].lv,id:'당근',t:'[당근 광고] '+t[0].t+(n>1?' 외 '+(n-1)+'건':'')};}
-function issues(r){const d=r&&r.dg||{};return [dgDiffLine(d),...(r&&r.top||[]),dgOwnLine(d)].filter(Boolean);}
+function dgChkLine(d){if(!dgMaybe(d))return null;return {lv:'w',id:'당근',t:d.level?'[당근 확인 필요] 비슷한 매물 '+d.id+(d.ident?'('+d.ident.split(' ').slice(0,2).join(' ')+')':'')+' — '+((d.miss||[]).join(', ')||'같은 매물인지 모름'):'[당근 다시 점검] 예전 방식으로 찾은 당근 매물 — 다시 점검하세요'};}
+function issues(r){const d0=r&&r.dg||{};const d=dgSure(d0)?d0:{};return [dgChkLine(d0),dgDiffLine(d),...(r&&r.top||[]),dgOwnLine(d)].filter(Boolean);}
 function counts(){const c={all:B.items.length,v:0,i:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
 function draw(){
   const c=counts();
@@ -40,7 +41,7 @@ function draw(){
     const n=nums(r),d=r&&r.dg||{};
     const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':
       ((n.v?'<span class="chip v">위반 '+n.v+'</span> ':'')+(n.i?'<span class="chip i">중요 '+n.i+'</span> ':'')+(n.w?'<span class="chip w">확인 '+n.w+'</span>':'')||'<span class="chip r">통과</span>')+
-      (d.id?'<div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">당근 수정 ↗</a></div>':d.none?'<div class="sm mut">당근 못 찾음</div>':'');
+      (dgSure(d)?'<div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">당근 수정 ↗</a>'+(d.ident?' <span class="mut">'+H(d.ident)+'</span>':'')+'</div>':dgMaybe(d)?'<div class="sm"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener" style="color:var(--amb)">당근 확인 필요 ↗</a></div>':d.none?'<div class="sm mut">당근 못 찾음</div>':'');
     const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
@@ -58,7 +59,7 @@ async function checkOne(it){
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
     gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
-    dg:DGIDX?await dgOne(x,r).catch(()=>({none:1})):undefined};
+    dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined};
 }
 /* 당근부동산 같은 매물 찾기 → 당근 광고 검수 + 두 광고 비교 (한 건 검수와 같은 방법) */
 async function dgPrep(){
@@ -68,22 +69,25 @@ async function dgPrep(){
   status('당근부동산 매물 목록을 불러오는 중… 당근 중개소 화면이 잠깐 열렸다 닫힐 수 있습니다.');
   try{DGIDX=await dgIndex(false);}catch(e){DGNOTE=' (당근 목록을 불러오지 못해 부동산뱅크만 점검)';}
 }
-async function dgOne(x,br){
-  const k=dgBankKey(x),items=DGIDX.items||[],tried=new Set();
-  for(const same of [true,false])for(const c of dgCandidates(k,items,same).slice(0,3)){
-    if(tried.has(c.c.id))continue;tried.add(c.c.id);
-    let g;try{g=await dgFetch(c.c.id);}catch(e){continue;}
-    const dx=daangnExtract(g.html);
-    if(!dx.ok||!dgVerify(k,dx).ok||!dgIdOk(x,dx,!same)){await sleep(400);continue;}
-    const {r,cm}=dgReview(x,dx,CO);
-    const bankIds=new Set((br&&br.out||[]).map(o=>o.id));
-    const own=r.out.filter(o=>!/^DG[123]$/.test(o.id)&&(o.lv==='v'||o.lv==='w')&&!bankIds.has(o.id)).sort((a,b)=>(a.lv==='v'?0:1)-(b.lv==='v'?0:1));
-    const xs=cm.diff.map(rw=>({lv:rw.j.lv,k:rw.k,t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1]}));
-    return {id:String(dx.no||c.c.id),v:xs.filter(o=>o.lv==='v').length+own.filter(o=>o.lv==='v').length,i:xs.filter(o=>o.lv==='i').length,w:own.filter(o=>o.lv==='w').length,r:r.cnt.r,
-      x:xs,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3)};
-  }
-  return {none:1};
+/* 당근 같은 매물: 확실할 때(sure)만 수정 바로가기. 비슷하기만 하면(maybe) 확인 필요로 — 엉뚱한 매물을 고치지 않게 */
+async function dgOne(x,br,no){
+  const pair=(LS.get('dgPair',{})||{})[no],not=(LS.get('dgNot',{})||{})[no]||[];
+  const res=await dgFindMatch(x,DGIDX.items||[],dgFetch,{pair,not,pause:()=>sleep(400)});
+  if(!res||res.level==='none')return {none:1};
+  if(res.level!=='sure')return {id:res.id,level:'maybe',ident:res.m.ident||'',miss:(res.m.miss||[]).slice(0,3),n:(res.cands||[]).length};
+  const dx=res.dx;const {r,cm}=dgReview(x,dx,CO);
+  const bankIds=new Set((br&&br.out||[]).map(o=>o.id));
+  const own=r.out.filter(o=>!/^DG[123]$/.test(o.id)&&(o.lv==='v'||o.lv==='w')&&!bankIds.has(o.id)).sort((a,b)=>(a.lv==='v'?0:1)-(b.lv==='v'?0:1));
+  const xs=cm.diff.map(rw=>({lv:rw.j.lv,k:rw.k,t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1]}));
+  return {id:res.id,level:'sure',confirmed:!!res.confirmed,ident:res.m.ident||'',v:xs.filter(o=>o.lv==='v').length+own.filter(o=>o.lv==='v').length,i:xs.filter(o=>o.lv==='i').length,w:own.filter(o=>o.lv==='w').length,r:r.cnt.r,
+    x:xs,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3)};
 }
+/* 당근 매물 하나가 부동산뱅크 매물 둘 이상과 "확실"로 맞으면 어느 쪽인지 모름 → 모두 확인 필요로 */
+function dgDedupe(no){const d=RES[no]&&RES[no].dg;if(!d||d.level!=='sure'||d.confirmed)return;
+  for(const [o,r] of Object.entries(RES)){if(o===no||!r||!r.dg||r.dg.level!=='sure'||r.dg.id!==d.id||r.dg.confirmed)continue;
+    for(const q of [o,no]){const g=RES[q].dg;RES[q].dg={id:g.id,level:'maybe',ident:g.ident,miss:['당근 1건이 뱅크 '+o+'·'+no+'과 모두 맞음'],n:2};}}}
+const dgSure=d=>!!(d&&d.id&&d.level==='sure');
+const dgMaybe=d=>!!(d&&d.id&&d.level!=='sure');
 async function runAll(onlyErr){
   if(RUN)return;RUN=true;STOP=false;
   $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
@@ -96,7 +100,7 @@ async function runAll(onlyErr){
     if(!first)await wait(GAP+Math.round(Math.random()*JIT),s=>'다음 매물까지 '+s+'초 · '+(i)+'/'+todo.length);
     if(STOP)break;first=false;
     CURNO=it.no;draw();status('매물 '+it.no+' 읽는 중… ('+(i+1)+'/'+todo.length+')');
-    try{RES[it.no]=await checkOne(it);blocked=0;}
+    try{RES[it.no]=await checkOne(it);dgDedupe(it.no);blocked=0;}
     catch(e){
       const m=(e&&e.message)||'NET';
       if(m==='BLOCKED'){
@@ -129,13 +133,13 @@ function table(){
   const H1=head.map(h=>({v:h,s:'head'}));const out=[H1];
   const LB={v:'위반',i:'중요',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'};
   B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);const ok=r&&r.st==='ok';const n=nums(r),d=(r&&r.dg)||{};
-    const lines=ok?[dgDiffLine(d),...(r.top||[]).map(o=>({t:'['+o.id+'] '+o.t})),dgOwnLine(d)].filter(Boolean).map(o=>o.t):[];
+    const ds=dgSure(d)?d:{};const lines=ok?[dgChkLine(d),dgDiffLine(ds),...(r.top||[]).map(o=>({t:'['+o.id+'] '+o.t})),dgOwnLine(ds)].filter(Boolean).map(o=>o.t):[];
     out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',
       {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.i,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
       {v:'결과 보기',link:APPBASE()+'?no='+it.no},
       r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
-      d.id?{v:'수정하기',link:dgEditUrl(d.id)}:(d.none?'없음':''),
+      dgSure(d)?{v:'수정'+(d.ident?'('+d.ident+')':''),link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':''),
       '']);});
   return out;
 }

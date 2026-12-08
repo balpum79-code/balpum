@@ -129,16 +129,74 @@ function dgPost(r,dx){
   return r;}
 /* 당근 중개사 화면의 매물 수정 주소 (매물번호 = 공개 매물 화면 번호) */
 const dgEditUrl=id=>DG_BASE+'ceo/articles/'+String(id).replace(/\D/g,'')+'/edit';
-/* 같은 매물인지 한 번 더: 건물 정보(사용승인 연도·총층)가 둘 다 있는데 다르면 다른 건물일 가능성이 큼.
-   가격까지 다른 후보는 하나만 달라도 제외, 가격이 같은 후보는 둘 다 다를 때 제외 */
-function dgIdOk(x,dx,priceDiff){
-  const a=parse(x.text),b=parse(dx.text);let c=0;
-  /* 해당층이 둘 다 숫자인데 다르면 같은 건물(단지)의 다른 호실 — 예: 두산 102동 2107호(21층)와 808호(8층), 가격·면적·동이 같아도 다른 매물 */
-  const fa=a.floor&&a.floor.cur,fb=b.floor&&b.floor.cur;
-  if(fa&&fb&&/^\d+$/.test(fa)&&/^\d+$/.test(fb)&&+fa!==+fb)return false;
-  if(a.appr&&b.appr&&a.appr.y&&b.appr.y&&+a.appr.y!==+b.appr.y)c++;
-  if(a.floor&&b.floor&&a.floor.total&&b.floor.total&&+a.floor.total!==+b.floor.total)c++;
-  return priceDiff?c===0:c<2;
+/* ── 같은 매물인지 판정 (엉뚱한 매물을 고치지 않도록) ──
+   'sure'  : 호실을 가르는 값(면적·건물·동·해당층)이 모두 있고 같으며 가격도 같음 → 수정 바로가기를 줌
+   'maybe' : 비슷하지만 확인할 값이 없거나(동·층 없음) 가격·방향·방/욕실이 다름 → 수정 바로가기 없이 "같은 매물인지 확인"
+   'no'    : 면적·건물·법정동·아파트 동·해당층 중 하나라도 다름 → 다른 매물(같은 단지의 다른 호실 등) */
+function aptDongOf(s){s=String(s||'');const m=s.match(/\(([^()]*)\)\s*(.*)$/);if(!m)return '';
+  const seg=(m[1].split(',').slice(1).join(',')+' '+m[2]).trim();
+  const mm=seg.match(/(\d{1,4}|[A-Za-z]|[가나다라마바사아자차카타파하]|에이|비|씨|디)\s*동(?![가-힣])/);return mm?mm[1].toUpperCase():'';}
+function dongNo(v){const m=String(v||'').replace(/\s+/g,'').match(/^(\d{1,4}|[A-Za-z]|[가나다라마바사아자차카타파하]|에이|비|씨|디)동?$/);return m?m[1].toUpperCase():'';}
+function dgIdent(f,P){const dn=dongNo(f['해당동'])||aptDongOf(f['소재지']);const fl=P&&P.floor&&P.floor.cur;
+  return [dn?dn+'동':'',fl?(/^\d+$/.test(fl)?fl+'층':fl):'',f['전용면적']||''].filter(Boolean).join(' ');}
+function dgMatch(x,dx,k){
+  k=k||dgBankKey(x);const fa=x.fields||{},fb=dx.fields||{};
+  const a=parse(x.text),b=parse(dx.text);
+  const num=s=>{const m=String(s||'').replace(/,/g,'').match(/([\d.]+)/);return m?parseFloat(m[1]):null;};
+  const no=why=>({level:'no',why:[why],miss:[],ident:dgIdent(fb,b),bident:dgIdent(fa,a)});const miss=[];
+  /* 1. 면적: 두 광고에 다 있는 면적(전용·공급·연면적·대지)은 모두 0.06㎡ 안에서 같아야 */
+  const pairs=[[k.excl,num(fb['전용면적'])],[k.supply,num(fb['공급/계약면적'])],[k.gross,num(fb['연면적'])],[num(fa['대지면적']),num(fb['대지면적'])]].filter(p=>p[0]!=null&&p[1]!=null);
+  for(const [p,q] of pairs)if(Math.abs(p-q)>0.06)return no('면적이 다름('+p+'㎡ / '+q+'㎡)');
+  if(!pairs.length)miss.push('면적을 비교할 수 없음');
+  /* 2. 건물: 사용승인 연도·총층 */
+  let bld=0;
+  if(a.appr&&b.appr&&a.appr.y&&b.appr.y){if(+a.appr.y!==+b.appr.y)return no('사용승인 연도가 다름');bld++;}
+  if(a.floor.total&&b.floor.total){if(+a.floor.total!==+b.floor.total)return no('총층이 다름');bld++;}
+  if(!bld)miss.push('같은 건물인지 확인할 값(사용승인·총층)이 없음');
+  /* 3. 법정동: 당근 주소 괄호 안의 동이 다르면 다른 매물 */
+  const ld=(String(fb['소재지']||'').match(/\(([가-힣0-9]+(?:동|리|가))[,)]/)||[])[1];
+  if(k.dong&&ld&&ld!==k.dong)return no('동네가 다름('+k.dong+' / '+ld+')');
+  /* 4. 아파트 동(102동 등) */
+  const da=dongNo(fa['해당동'])||dongNo((String(x.title||'').match(/\s(\d{1,4})\s*동\s/)||[])[1]),db=dongNo(fb['해당동'])||aptDongOf(fb['소재지']);
+  if(da&&db&&da!==db)return no('동이 다름('+da+'동 / '+db+'동)');
+  if(!!da!==!!db)miss.push('한쪽에만 동('+(da||db)+'동)이 있어 같은 동인지 모름');
+  /* 5. 해당층: 건물 전체 매물이 아니면 꼭 같아야 */
+  if(!(a.whole&&b.whole)){const ca=a.floor.cur,cb=b.floor.cur;
+    if(ca&&cb){const na=/^\d+$/.test(ca),nb=/^\d+$/.test(cb);
+      if(na&&nb){if(+ca!==+cb)return no('해당층이 다름('+ca+'층 / '+cb+'층)');}
+      else if(na!==nb)miss.push('층 표기가 달라(숫자/저·중·고) 같은 층인지 모름');
+      else if(ca.replace(/층/g,'')!==cb.replace(/층/g,''))return no('해당층이 다름('+ca+' / '+cb+')');}
+    else miss.push('한쪽에 해당층이 없어 같은 호실인지 모름');}
+  /* 6. 같은 호실이라도 다르면 확인할 것: 가격·방향·방/욕실 */
+  const D=dgDeal((fb['매매가']?'매매 '+fb['매매가']:fb['보증금/월세']?(fb['거래유형']||'월세')+' '+fb['보증금/월세']:fb['전세가']?'전세 '+fb['전세가']:''))||{};
+  if(D.deal&&!dgPriceEq(k,D))miss.push('가격이 다름');
+  const ra=a.rooms||{},rb=b.rooms||{};if((ra.r!=null&&rb.r!=null&&ra.r!==rb.r)||(ra.b!=null&&rb.b!=null&&ra.b!==rb.b))miss.push('방·욕실 수가 다름');
+  const fd=s=>{const m=String(s||'').match(/(북동|북서|남동|남서|동|서|남|북)향/);return m?({'북동':45,'북서':315,'남동':135,'남서':225,'동':90,'서':270,'남':180,'북':0})[m[1]]:null;};
+  const xa=fd(fa['방향']),xb=fd(fb['방향']);if(xa!=null&&xb!=null){const d=Math.abs(xa-xb)%360;if(Math.min(d,360-d)>=90)miss.push('방향이 다름');}
+  return {level:miss.length?'maybe':'sure',miss,why:[],ident:dgIdent(fb,b),bident:dgIdent(fa,a)};
+}
+/* 예전 이름 유지(테스트·다른 화면 호환) */
+function dgIdOk(x,dx){return dgMatch(x,dx).level!=='no';}
+/* 당근 목록에서 같은 매물 찾기 — 한 건 검수·일괄 점검 공용.
+   같은 가격 후보를 여러 개 열어 보고, 'sure'가 딱 하나일 때만 확정. 둘 이상이면 'maybe'(어느 것인지 모름).
+   opt.pair: 사장님이 "같은 매물 맞음"으로 확인해 둔 당근 번호, opt.not: "다른 매물"로 표시한 번호들 */
+async function dgFindMatch(x,items,fetchFn,opt){
+  opt=opt||{};const k=dgBankKey(x);const seen=new Set(opt.not||[]);const sure=[],maybe=[];
+  const look=async id=>{let g;try{g=await fetchFn(id);}catch(e){return null;}const dx=daangnExtract(g.html);if(!dx.ok)return null;return {id:String(dx.no||id),g,dx,m:dgMatch(x,dx,k)};};
+  if(opt.pair){const r=await look(opt.pair);if(r&&r.m.level!=='no')return Object.assign(r,{level:'sure',confirmed:true});}
+  for(const same of [true,false]){
+    for(const c of dgCandidates(k,items,same).slice(0,4)){
+      if(seen.has(c.c.id))continue;seen.add(c.c.id);
+      const r=await look(c.c.id);if(opt.cancelled&&opt.cancelled())return null;
+      if(r){if(r.m.level==='sure')sure.push(r);else if(r.m.level==='maybe')maybe.push(r);}
+      if(opt.pause)await opt.pause();
+    }
+    if(sure.length)break;
+  }
+  if(sure.length===1)return Object.assign(sure[0],{level:'sure'});
+  if(sure.length>1)return Object.assign(sure[0],{level:'maybe',cands:sure,multi:true,m:Object.assign({},sure[0].m,{miss:['조건(면적·동·층·가격)이 같은 당근 매물이 '+sure.length+'건이라 어느 것인지 모름']})});
+  if(maybe.length){maybe.sort((p,q)=>p.m.miss.length-q.m.miss.length);return Object.assign(maybe[0],{level:'maybe',cands:maybe});}
+  return {level:'none'};
 }
 /* 부동산뱅크 광고(x)와 당근 광고(dx)를 함께 검수: 당근 광고 자체 지적 + 두 광고 비교(위반 DG2 / 중요 DG3) — 한 건 검수·일괄 점검 공용 */
 function dgReview(x,dx,S){
@@ -153,4 +211,4 @@ function dgReview(x,dx,S){
   return {r,cm:{keep,diff}};
 }
 
-if(typeof module!=='undefined')module.exports={dgEditUrl,dgIdOk,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
+if(typeof module!=='undefined')module.exports={dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
