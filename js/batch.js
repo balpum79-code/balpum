@@ -66,8 +66,11 @@ function drawDg(){const ks=DGKEYS();const sec=$('#dgSec');if(!sec)return;sec.hid
     const its=dgLines(d);
     return '<tr><td class="n"><a href="'+H(DG_BASE+'articles/'+d.id)+'" target="_blank" rel="noopener">'+H(d.id)+'</a><div class="sm"><a href="'+H(dgEditUrl(d.id))+'" target="_blank" rel="noopener">수정 ↗</a></div></td><td>'+H(d.title)+'<div class="sm"><b>'+H(d.ident||'')+'</b> · '+(d.sure&&d.sure.length?'<a href="./?no='+H(d.sure[0])+'" target="_blank" rel="noopener">'+H(dgPairTxt(d))+'</a>':H(dgPairTxt(d)))+'</div></td><td>'+chip+'</td><td><ul class="iss">'+its.slice(0,5).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(d.more?'<li class="sm mut">외 '+d.more+'건</li>':'')+'</ul></td></tr>';}).join('');}
 function counts(){const c={all:B.items.length,v:0,i:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
+function drawBldNote(){const el=$('#bldNote');if(!el)return;const vs=Object.entries(RES).filter(([k,v])=>!/^dg:/.test(k)&&v&&v.bld);if(!vs.length){el.hidden=true;return;}
+  const n=t=>vs.filter(([k,v])=>String(v.bld).indexOf(t)===0).length;const errs=vs.filter(([k,v])=>/^err:/.test(v.bld));
+  el.hidden=false;el.textContent='건축물대장 대조: '+(n('same')+n('diff'))+'건 대조 (대장과 다른 항목 있음 '+n('diff')+'건)'+(n('none')?' · 대장 없음 '+n('none')+'건':'')+(errs.length?' · 조회 실패 '+errs.length+'건 — '+bldErrText(errs[0][1].bld.slice(4)):'');}
 function draw(){
-  const c=counts();
+  const c=counts();drawBldNote();
   $('#cAll').textContent=c.all;$('#cV').textContent=c.v;$('#cI').textContent=c.i;$('#cW').textContent=c.w;$('#cOk').textContent=c.ok;$('#cErr').textContent=c.err;
   $('#barI').style.width=(c.all?Math.round(c.done/c.all*100):0)+'%';
   const left=c.all-c.done;$('#eta').textContent=c.done+' / '+c.all+'건 점검'+(left?' · 남은 시간 약 '+fmtDur(Math.round(left*(GAP+JIT/2+1500)/1000)):'')+(B.at?' · 목록 '+stamp(new Date(B.at)):'');
@@ -93,11 +96,13 @@ document.querySelectorAll('.tally button').forEach(b=>b.addEventListener('click'
 async function checkOne(it){
   const g=await bankFetch(it.no);
   const x=bankExtract(g.html);if(!x.ok)throw new Error('PARSE');
-  const r=check(x.text,CO,x.type);
+  let r=check(x.text,CO,x.type);
+  let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(g.url),key:bk});r=bldPost(r,J);}
   const rank={v:0,w:1,r:2};
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
     bk:{f:x.fields,t:String(x.title||'').slice(0,80)},gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):'',
     dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined};
 }
 /* 당근부동산 같은 매물 찾기 → 당근 광고 검수 + 두 광고 비교 (한 건 검수와 같은 방법) */

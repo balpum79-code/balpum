@@ -1,7 +1,7 @@
 {
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let CO=null,ME='',CUR=null,FORCE=false;
+let CO=null,ME='',CUR=null,FORCE=false,FORCE_BLD=false;
 const GN={v:'위반 — 고치세요',i:'중요 — 같은 매물인데 두 광고가 서로 다름',w:'위반 소지·확인 필요',r:'권고'};
 const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
@@ -59,6 +59,20 @@ function render(no,x,r,url){
   document.title='검수 '+no+' · '+(r.cnt.v?'위반 '+r.cnt.v:r.cnt.w?'확인 '+r.cnt.w:'통과');
   if(site.id==='bank')try{Promise.resolve(saveHistory({no,title:$('#pTitle').textContent,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}
 }
+/* 건축물대장 대조 칸 */
+function drawBld(J){
+  const sec=$('#bld');if(!sec)return;const body=$('#bldBody');sec.hidden=false;
+  const from=bldKeyFrom(CO);
+  const keyBox='<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><input id="bldKeyIn" type="password" autocomplete="off" placeholder="공공데이터포털 인증키(일반 인증키)" style="flex:1;min-width:16em"><button type="button" id="bldKeySave" class="pri">이 PC에 저장</button></div><p class="sm mut" style="margin:6px 0 0">키는 이 PC에만 저장됩니다. 직원 PC에 한꺼번에 나눠 주려면 확장 프로그램 설정(2.3.4 이상)의 "건축물대장 인증키"에 넣고 설정 코드를 다시 만드세요. <a href="install.html#bld" target="_blank" rel="noopener">인증키 받는 법</a></p><p class="sm" id="bldKeyMsg" style="margin:6px 0 0"></p>';
+  if(!J||J.off){body.innerHTML='<p style="margin:6px 0 0">건축물대장 자동 조회가 꺼져 있습니다. 공공데이터포털 인증키를 넣으면 <b>용도·사용승인일·총 층수·주차대수·면적</b>을 건축물대장과 자동으로 대조합니다.</p>'+keyBox;bldKeyBind();return;}
+  if(J.err){body.innerHTML='<p style="margin:6px 0 0;color:var(--amb)">건축물대장을 불러오지 못했습니다 — '+H(bldErrText(J.err))+'</p>'+(J.addr?'<p class="sm mut" style="margin:4px 0 0">조회한 주소: '+H(J.addr)+'</p>':'')+(/^API(30|31|20)/.test(J.err)&&from==='pc'?keyBox:'');if(/^API(30|31|20)/.test(J.err)&&from==='pc')bldKeyBind();return;}
+  if(J.none){body.innerHTML='<p style="margin:6px 0 0">이 지번에 건축물대장(표제부)이 없습니다. 미등기·무허가 건물이면 광고에 "미등기건물"로 표시해야 합니다(명시사항 고시 제6조4호).</p><p class="sm mut">조회한 주소: '+H(J.addr||'')+'</p>';return;}
+  const jc=j=>j==='다름'?'color:var(--red);font-weight:700':j==='같음'?'color:var(--grn)':'color:var(--mut)';
+  body.innerHTML='<div class="scroll"><table style="margin-top:8px"><thead><tr><th>항목</th><th>광고</th><th>건축물대장</th><th>판정</th></tr></thead><tbody>'+J.rows.map(r=>'<tr><td style="white-space:nowrap">'+H(r.k)+'</td><td>'+H(r.ad||'')+'</td><td>'+H(r.reg||'')+'</td><td style="white-space:nowrap;'+jc(r.j)+'">'+H(r.j)+'</td></tr>').join('')+'</tbody></table></div>'
+    +(J.out.length?'<p style="margin:10px 0 0;font-weight:700">대장과 다른 항목 '+J.out.length+'건은 위 지적 사항에 함께 넣었습니다.</p>':'<p style="margin:10px 0 0;font-weight:700">대조한 항목은 건축물대장과 맞습니다.</p>')
+    +'<p class="sm mut" style="margin:6px 0 0">위반건축물 여부는 이 조회로 확인되지 않습니다 — 세움터·정부24에서 대장 위반사항란을 보세요. 출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(J.cached?' · 오늘 조회한 결과 재사용':'')+'</p>';
+}
+function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('click',()=>{const v=bldKeyNorm($('#bldKeyIn').value);if(v.length<20){$('#bldKeyMsg').textContent='인증키를 확인해 주세요(공공데이터포털 마이페이지 → 일반 인증키).';return;}LS.set('bldKey',v);$('#bldKeyMsg').textContent='저장했습니다. "고친 뒤 다시 검수"를 누르면 대장과 대조합니다.';});}
 let LICBLOCK=false;
 async function run(no){
   if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
@@ -74,20 +88,22 @@ async function run(no){
     FORCE=false;
     const x=bankExtract(html);
     if(!x.ok)throw new Error('PARSE');
-    const sel=$('#type').value;const r=check(x.text,CO,sel==='auto'?x.type:sel);
-    render(no,x,r,url);
-    status('검수 완료 · '+stamp(new Date()));
+    const sel=$('#type').value;let r=check(x.text,CO,sel==='auto'?x.type:sel);
+    let J=null;const bk=bldKeyGet(CO);if(bk){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(url),force:FORCE_BLD,key:bk});r=bldPost(r,J);}FORCE_BLD=false;
+    render(no,x,r,url);CUR.bld=J;drawBld(J);
+    status('검수 완료 · '+stamp(new Date())+(J&&J.ok?' · 건축물대장 대조':''));
     dgStart(no,x).catch(()=>{});
   }catch(e){
     const m=e&&e.message;
     status(m==='NOEXT'?'이 PC에 검수기 확장 프로그램이 없어 매물번호로 불러올 수 없습니다. 아래 "광고 글 붙여넣어 검수"를 쓰거나, 설치 안내를 따라 확장 프로그램을 설치하세요.':m==='TIMEOUT'?'확장 프로그램이 응답하지 않습니다. 크롬을 다시 열거나 chrome://extensions에서 검수기를 새로고침하세요.':m==='BLOCKED'?'부동산뱅크가 짧은 시간에 요청이 많다고 이 인터넷(IP)을 잠시 차단했습니다(보통 10분). 잠시 뒤 다시 시도하세요.':m==='NOTFOUND'?'부동산뱅크에 노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).':m==='PARSE'?'매물 화면을 읽지 못했습니다. 부동산뱅크 화면 구조가 바뀌었을 수 있습니다.':'부동산뱅크에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.',true);
   }finally{$('#go').disabled=false;$('#again').disabled=false;}
 }
-function runPageData(pg){
+async function runPageData(pg){
   const x=pageExtract(pg);const sel=$('#type').value;
   let r=check(x.text,CO,sel==='auto'?x.type:sel);
   if(x.site.id==='daangn'&&!x.generic)r=dgPost(r,x);
-  render(x.no||'',x,r,pg.url);
+  let J=null;const bk=bldKeyGet(CO);if(bk&&x.from!=='sel'){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(pg.url),key:bk});r=bldPost(r,J);}
+  render(x.no||'',x,r,pg.url);CUR.bld=J;drawBld(J);
   const e=pg.extra||{};const xn=(e.pop||[]).length+(e.hid||[]).length+(e.tip||[]).length;
   status('검수 완료 · '+stamp(new Date())+' · '+x.site.name+' 화면'+(x.generic&&x.from!=='sel'?(e.opened?' · 상세보기·더보기 '+e.opened+'곳을 열어 읽음':'')+(xn?' · 팝업·접힌 내용 '+xn+'줄 포함':''):''));
 }
@@ -98,14 +114,14 @@ async function runPage(at){
   let pg=null;try{pg=await ext('getPage',{at});}catch(e){}
   if(!pg){status(verLt(EXT.version,NEED_EXT_PAGE)?'확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"를 쓸 수 있습니다.':'읽어 온 화면이 없습니다(1시간이 지났거나 다른 화면을 새로 읽음). 매물 화면에서 확장 프로그램 아이콘 → "이 화면 검수"를 다시 눌러 주세요.',true);return;}
   if(pg.error){status(PAGEERR[pg.error]||'이 화면을 읽지 못했습니다.',true);return;}
-  try{runPageData(pg);}catch(e){status('화면 글을 검수하지 못했습니다. 광고 글을 복사해 "광고 글 붙여넣어 검수"를 쓰세요.',true);}
+  try{await runPageData(pg);}catch(e){status('화면 글을 검수하지 못했습니다. 광고 글을 복사해 "광고 글 붙여넣어 검수"를 쓰세요.',true);}
 }
 $('#f').addEventListener('submit',e=>{e.preventDefault();run($('#no').value);});
 $('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site||{id:'bank'};
   if(st.id==='bank'&&/^\d{6,12}$/.test(CUR.no)){FORCE=true;run(CUR.no);return;}
-  if(st.id==='daangn'&&CUR.no&&typeof dgReady==='function'&&dgReady()){status('당근에서 매물 '+CUR.no+'을 다시 불러오는 중…');try{const g=await dgFetch(CUR.no);runPageData({url:g.url,html:g.html,title:'',text:'',full:''});}catch(e){status('당근 매물을 다시 불러오지 못했습니다. 당근 매물 화면에서 "이 화면 검수"를 다시 누르세요.',true);}return;}
+  if(st.id==='daangn'&&CUR.no&&typeof dgReady==='function'&&dgReady()){status('당근에서 매물 '+CUR.no+'을 다시 불러오는 중…');try{const g=await dgFetch(CUR.no);await runPageData({url:g.url,html:g.html,title:'',text:'',full:''});}catch(e){status('당근 매물을 다시 불러오지 못했습니다. 당근 매물 화면에서 "이 화면 검수"를 다시 누르세요.',true);}return;}
   status('고친 뒤 '+st.name+' 매물 화면에서 다시 "이 화면 검수"를 눌러 주세요(화면을 새로 읽어야 합니다).');});
-$('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);render(CUR.no,CUR.x,r,CUR.url);}});
+$('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);const bj=CUR.bld;r=bldPost(r,bj);render(CUR.no,CUR.x,r,CUR.url);CUR.bld=bj;drawBld(bj);}});
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
   const head=['[매물광고 검수] '+((CUR.site&&CUR.site.name)||'부동산뱅크')+' '+CUR.no+' '+$('#pTitle').textContent,...(CUR.site&&CUR.site.id!=='bank'?['화면: '+CUR.url]:[]),'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
   const body=r.out.map(o=>'('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||'')+(typeof kbFor==='function'&&kbFor(o.id).length?' / 참고: '+kbFor(o.id).slice(0,3).map(e=>e.t).join(', '):''));
