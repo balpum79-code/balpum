@@ -212,12 +212,74 @@ function dgIdOk(x,dx){return dgMatch(x,dx).level!=='no';}
 /* 당근 목록에서 같은 매물 찾기 — 한 건 검수·일괄 점검 공용.
    같은 가격 후보를 여러 개 열어 보고, 'sure'가 딱 하나일 때만 확정. 둘 이상이면 'maybe'(어느 것인지 모름).
    opt.pair: 사장님이 "같은 매물 맞음"으로 확인해 둔 당근 번호, opt.not: "다른 매물"로 표시한 번호들 */
+/* ── 주소로 같은 매물 찾기 (2026.12.9) ──
+   당근 중개소 홈 목록은 주소가 지번·동·층·호까지 다 나옴. 부동산뱅크는 소재지(지번) + 해당동·해당층 + 관리자 목록 "매물상세"(동·호).
+   지번이 같고 호수까지 같으면 같은 매물로 확정. 호수가 한쪽에 없으면 지번·동·층이 같은 매물이 하나이고 면적·가격 중 하나가 맞을 때만 확정. */
+const DG_ABC={'에이':'A','비':'B','씨':'C','디':'D'};
+const dgBd=s=>{let v=String(s||'').replace(/^제/,'').replace(/동$/,'').replace(/\s/g,'').toUpperCase();return DG_ABC[v]||v;};
+/* 층은 둘 다 지상 숫자일 때만 비교(지하·반지하·B1 표기는 사이트마다 달라 비교하지 않음) */
+const dgFlOk=(a,b)=>!(/^\d+$/.test(a||'')&&/^\d+$/.test(b||''))||+a===+b;
+function dgAddrOf(s){
+  s=String(s||'').replace(/\s+/g,' ').trim();if(!s)return null;
+  const br=(s.match(/\[([^\]]+)\]/)||[])[1]||'';const main=s.replace(/\[[^\]]*\]/g,' ').replace(/\s+/g,' ');
+  const jre=/(^|[\s(,])([가-힣]+\d*(?:동|리|가))\s+(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?(?![\d가-힣])/;
+  let src=main,m=jre.exec(main);if(!m&&br){src=' '+br;m=jre.exec(src);}
+  const r={umd:'',jb:'',bd:'',fl:'',ho:'',part:/일부/.test(s)};
+  if(m){r.umd=m[2];r.jb=(m[3]?'산':'')+(+m[4])+(m[5]&&+m[5]?'-'+(+m[5]):'');}
+  else if(/[가-힣](?:시|군|구)\s/.test(main))return r; /* 지번 없는 주소("…원미구 원미동")에서 법정동을 건물 동으로 읽지 않게 */
+  const rest=(m&&src===main?main.slice(m.index+m[0].length):main).replace(/제\s*(?=[\dA-Za-z가-힣])/g,'');
+  const fm=rest.match(/(지하\s*\d+|B\s*\d+|\d+)\s*층/);if(fm)r.fl=fm[1].replace(/\s/g,'').replace(/^B/i,'지하');
+  const hm=rest.match(/([A-Za-z]?\d+(?:-\d+)?)\s*호/);if(hm){let h=hm[1];if(/-/.test(h)){const pr=h.split('-');r.bd=dgBd(pr[0]);h=pr[1];}r.ho=h.replace(/^0+(?=\d)/,'').toUpperCase();}
+  const dm=rest.match(/(?:^|\s)([A-Za-z가-힣0-9]{1,6})\s*동(?=\s*(?:지하\s*)?\d+\s*층|\s*\d+\s*호|\s*$)/);if(dm&&!r.bd)r.bd=dgBd(dm[1]);
+  return r;}
+/* 부동산뱅크 쪽 주소: 소재지 지번 + 해당동 + 해당층 + 매물상세(관리자 목록의 동·층·호) */
+function dgAddrBank(x,detail){const f=(x&&x.fields)||{};const a=dgAddrOf(f['소재지']||'')||{umd:'',jb:'',bd:'',fl:'',ho:''};
+  /* 상가 등은 소재지에 지번이 없고 매물상세 앞에 있음("60-8 1층 일부") */
+  if(!a.jb){const jm=String(detail||'').trim().match(/^(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?(?=\s|$)/);const um=String(f['소재지']||'').match(/([가-힣]+\d*(?:동|리|가))\s*$/);
+    if(jm&&um){a.umd=um[1];a.jb=(jm[1]?'산':'')+(+jm[2])+(jm[3]&&+jm[3]?'-'+(+jm[3]):'');}}
+  const d=dgAddrOf(detail||'')||{};if(d.ho)a.ho=d.ho;if(d.bd&&!a.bd)a.bd=d.bd;if(d.fl&&!a.fl)a.fl=d.fl;
+  if(!a.bd&&f['해당동'])a.bd=dgBd(String(f['해당동']).replace(/\s/g,''));
+  if(!a.fl){const k=dgBankKey(x);if(/^(지하)?\d+$/.test(k.floor||''))a.fl=k.floor;}
+  return a;}
+/* 'ho' 호수까지 같음 · 'same' 지번(·동·층) 같음(호수 비교 못 함) · 'no' 다름 · null 비교 못 함 */
+function dgAddrCmp(a,b){if(!a||!b||!a.jb||!b.jb)return null;if(a.umd!==b.umd||a.jb!==b.jb)return 'no';
+  if(a.bd&&b.bd&&a.bd!==b.bd)return 'no';if(!dgFlOk(a.fl,b.fl))return 'no';
+  const hn=h=>String(h||'').replace(/^([A-Z]?)0+(?=\d)/,'$1');if(a.ho&&b.ho)return hn(a.ho)===hn(b.ho)?'ho':'no';return 'same';}
+function dgAddrFind(x,items,detail){
+  const rows=(items||[]).filter(it=>it&&it.addr);if(!rows.length)return null;
+  const a=dgAddrBank(x,detail);if(!a.jb)return null;const k=dgBankKey(x);
+  const hits=[];for(const it of rows){const b=dgAddrOf(it.addr);const c=dgAddrCmp(a,b);if(!c||c==='no')continue;const cd=dgCard(it);if(cd.D.deal&&k.deal&&cd.D.deal!==k.deal)continue;hits.push({it,b,c,cd});}
+  /* 같은 호실이 숨김·거래완료로도 남아 있으면 지금 광고 중(판매중·예약중)인 것을 고름 */
+  const pub=h=>!h.it.st||/^(판매중|예약중|광고중)/.test(h.it.st);
+  let strong=hits.filter(h=>h.c==='ho');if(strong.length>1&&strong.filter(pub).length>=1)strong=strong.filter(pub);
+  if(strong.length===1)return {sure:strong[0].it,how:'지번·동·호수'};
+  if(strong.length>1)return {maybe:strong.map(h=>h.it),how:'호수까지 같은 당근 매물이 '+strong.length+'건'};
+  let hs=hits;if(hs.length>1&&hs.filter(pub).length>=1)hs=hs.filter(pub);
+  if(hs.length===1){const h=hs[0];const py=parseFloat(h.it.py);const m2=isFinite(py)?py*3.3058:null;const bases=[k.excl,k.supply,k.gross].filter(v=>v!=null);
+    const areaOk=m2!=null&&bases.some(b=>Math.abs(b-m2)<=Math.max(1.5,b*0.03));const priceOk=dgPriceEq(k,h.cd.D);
+    if(areaOk||priceOk)return {sure:h.it,how:'지번'+(a.bd||h.b.bd?'·동':'')+(a.fl||h.b.fl?'·층':'')+(priceOk?'·가격':'·면적')};
+    return {maybe:[h.it],how:'지번'+(a.fl?'·층':'')+'은 같은데 면적·가격이 다름'};}
+  if(hs.length>1)return {maybe:hs.map(h=>h.it),how:'지번'+(a.fl?'·층':'')+'이 같은 당근 매물이 '+hs.length+'건 — 호수를 확인하세요'};
+  return {none:true};}
 async function dgFindMatch(x,items,fetchFn,opt){
   opt=opt||{};const k=dgBankKey(x);const seen=new Set(opt.not||[]);const sure=[],maybe=[],near=[];
   const look=async id=>{let g;try{g=await fetchFn(id);}catch(e){return null;}const dx=daangnExtract(g.html);if(!dx.ok)return null;return {id:String(dx.no||id),g,dx,m:dgMatch(x,dx,k)};};
   if(opt.pair){const r=await look(opt.pair);if(r&&r.m.level!=='no')return Object.assign(r,{level:'sure',confirmed:true});}
+  /* 1. 주소로(당근 중개소 홈 목록이 있을 때) */
+  const A=dgAddrFind(x,items,opt.detail);let capMaybe=false;
+  if(A&&A.sure&&!seen.has(String(A.sure.id))){const r=await look(A.sure.id);
+    if(r){const ho=/호수/.test(A.how);if(ho||r.m.level!=='no'){r.m=Object.assign({},r.m,{level:'sure',byAddr:A.how,miss:[]});return Object.assign(r,{level:'sure',byAddr:A.how});}
+      return Object.assign(r,{level:'maybe',cands:[r],byAddr:A.how,m:Object.assign({},r.m,{level:'maybe',miss:['주소('+A.how+')는 같지만 '+(r.m.why||[]).slice(0,1).join('')]})});}}
+  if(A&&A.maybe){const cands=[];for(const it of A.maybe.slice(0,4)){if(seen.has(String(it.id)))continue;seen.add(String(it.id));const r=await look(it.id);if(r)cands.push(r);if(opt.pause)await opt.pause();}
+    if(cands.length)return Object.assign(cands[0],{level:'maybe',cands,multi:cands.length>1,byAddr:A.how,m:Object.assign({},cands[0].m,{level:'maybe',miss:[A.how]})});}
+  /* 당근 목록 주소에 이 매물이 없을 때: 뱅크 쪽 호수까지 알면 당근에 없는 매물로 봄(다른 호수를 엉뚱하게 잇지 않음).
+     호수를 모르면 예전 방식(가격·면적)으로 찾되, 같은 법정동 매물만, "확실"로는 정하지 않음 */
+  let sameDong=null;
+  if(A&&A.none){const ba=dgAddrBank(x,opt.detail);if(ba.ho)return {level:'none',near:[],byAddr:'당근 중개소 목록에 이 주소(지번·호수) 매물 없음'};
+    sameDong=new Set(items.filter(it=>{const b=dgAddrOf(it.addr);return b&&b.umd===ba.umd;}).map(it=>String(it.id)));}
+  if(A&&(A.none||A.maybe))capMaybe=true;
   for(const same of [true,false]){
-    for(const c of dgCandidates(k,items,same).slice(0,4)){
+    for(const c of dgCandidates(k,items,same).filter(c=>!sameDong||sameDong.has(String(c.c.id))).slice(0,4)){
       if(seen.has(c.c.id))continue;seen.add(c.c.id);
       const r=await look(c.c.id);if(opt.cancelled&&opt.cancelled())return null;
       if(r){if(r.m.level==='sure')sure.push(r);else if(r.m.level==='maybe')maybe.push(r);else if(/해당층|동이 다름/.test((r.m.why||[]).join('')))near.push({id:r.id,ident:r.m.ident,why:r.m.why[0]});}
@@ -225,6 +287,7 @@ async function dgFindMatch(x,items,fetchFn,opt){
     }
     if(sure.length)break;
   }
+  if(sure.length===1&&capMaybe)return Object.assign(sure[0],{level:'maybe',cands:sure,m:Object.assign({},sure[0].m,{level:'maybe',miss:['당근 중개소 목록 주소(지번)와 맞지 않음 — 주소를 확인하세요']})});
   if(sure.length===1)return Object.assign(sure[0],{level:'sure'});
   if(sure.length>1)return Object.assign(sure[0],{level:'maybe',cands:sure,multi:true,m:Object.assign({},sure[0].m,{miss:['조건(면적·동·층·가격)이 같은 당근 매물이 '+sure.length+'건이라 어느 것인지 모름']})});
   if(maybe.length){maybe.sort((p,q)=>p.m.miss.length-q.m.miss.length);return Object.assign(maybe[0],{level:'maybe',cands:maybe});}
@@ -243,4 +306,4 @@ function dgReview(x,dx,S){
   return {r,cm:{keep,diff}};
 }
 
-if(typeof module!=='undefined')module.exports={dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
+if(typeof module!=='undefined')module.exports={dgAddrOf,dgAddrBank,dgAddrCmp,dgAddrFind,dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};

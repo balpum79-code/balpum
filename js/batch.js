@@ -33,18 +33,23 @@ const bankX=b=>({fields:b.f||{},title:b.t||'',text:Object.entries(b.f||{}).map((
 const DGKEYS=()=>Object.keys(RES).filter(k=>/^dg:/.test(k));
 async function dgPhase(){
   const items=(DGIDX&&DGIDX.items)||[];if(!items.length)return;
-  const banks=B.items.map(it=>({no:it.no,r:RES[it.no]})).filter(b=>b.r&&b.r.st==='ok'&&b.r.bk).map(b=>({no:b.no,dg:b.r.dg||{},x:bankX(b.r.bk)}));
+  const banks=B.items.map(it=>({no:it.no,r:RES[it.no],det:it.detail||''})).filter(b=>b.r&&b.r.st==='ok'&&b.r.bk).map(b=>{const x=bankX(b.r.bk);return {no:b.no,dg:b.r.dg||{},x,a:dgAddrBank(x,b.det)};});
   let n=0;
   for(const it of items){
     if(STOP)break;const key='dg:'+it.id;n++;
+    if(it.st&&!/^(판매중|예약중|광고중)/.test(it.st))continue; /* 숨김·거래완료·미노출은 광고가 아니므로 점검하지 않음 */
     if(RES[key]&&RES[key].st==='ok')continue;
     status('당근 매물 '+it.id+' 점검 중… ('+n+'/'+items.length+') — 짝이 없는 당근 매물도 놓치지 않게 모두 봅니다');
     let g;try{g=await dgFetchC(it.id);}catch(e){RES[key]={st:'err',id:String(it.id),err:(e&&e.message)||'NET',at:Date.now()};continue;}
     const dx=daangnExtract(g.html);if(!dx.ok){RES[key]={st:'err',id:String(it.id),err:'PARSE',at:Date.now()};continue;}
     const r=dgPost(check(dx.text,CO,dx.type),dx);const id=String(dx.no||it.id);
     const sure=[],maybe=[];
-    for(const b of banks){const m=dgMatch(b.x,dx);const pd=(LS.get('dgPair',{})||{})[b.no];
-      if(pd===id||(b.dg.id===id&&b.dg.level==='sure'))sure.push(b.no);else if(m.level==='sure')sure.push(b.no);else if(m.level==='maybe'||b.dg.id===id)maybe.push(b.no);}
+    const da=it.addr?dgAddrOf(it.addr):null;
+    for(const b of banks){const pd=(LS.get('dgPair',{})||{})[b.no];
+      if(pd===id||(b.dg.id===id&&b.dg.level==='sure')){sure.push(b.no);continue;}
+      const ac=da?dgAddrCmp(b.a,da):null; /* 당근 중개소 목록 주소로 먼저: 호수까지 같으면 짝, 다르면 아님 */
+      if(ac==='ho'){sure.push(b.no);continue;}if(ac==='no')continue;
+      const m=dgMatch(b.x,dx);if(m.level==='sure'&&(ac==='same'||!da))sure.push(b.no);else if(m.level==='maybe'||m.level==='sure'||b.dg.id===id)maybe.push(b.no);}
     const rank={v:0,w:1};const own=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
     const one=sure.length===1;const lone=!sure.length&&!maybe.length;
     RES[key]={st:'ok',id,title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
@@ -111,14 +116,15 @@ async function dgPrep(){
   if(!(CO&&String(CO.daangn||'').trim())){DGNOTE=' (설정에 당근 중개소 번호가 없어 부동산뱅크만 점검)';return;}
   if(!dgReady()){DGNOTE=' (확장 프로그램이 옛 버전이라 당근은 빼고 점검)';return;}
   status('당근부동산 매물 목록을 불러오는 중… 당근 중개소 화면이 잠깐 열렸다 닫힐 수 있습니다.');
-  try{DGIDX=await dgIndex(false);}catch(e){DGNOTE=' (당근 목록을 불러오지 못해 부동산뱅크만 점검)';}
+  try{DGIDX=await dgIndex(false);if(DGIDX&&Date.now()-DGIDX.at>30*60*1000)DGIDX=await dgIndex(true);}catch(e){DGNOTE=e&&e.message==='DGLOGIN'?' (당근 중개사 계정으로 로그인돼 있지 않아 부동산뱅크만 점검)':' (당근 목록을 불러오지 못해 부동산뱅크만 점검)';}
 }
 /* 당근 같은 매물: 확실할 때(sure)만 수정 바로가기. 비슷하기만 하면(maybe) 확인 필요로 — 엉뚱한 매물을 고치지 않게 */
 const DGC=new Map();
 async function dgFetchC(id){id=String(id);if(DGC.has(id))return DGC.get(id);const g=await dgFetch(id);DGC.set(id,g);if(DGC.size>400)DGC.delete(DGC.keys().next().value);return g;}
 async function dgOne(x,br,no){
   const pair=(LS.get('dgPair',{})||{})[no],not=(LS.get('dgNot',{})||{})[no]||[];
-  const res=await dgFindMatch(x,DGIDX.items||[],dgFetchC,{pair,not,pause:()=>sleep(400)});
+  const det=((B.items||[]).find(i=>i.no===no)||{}).detail||'';
+  const res=await dgFindMatch(x,DGIDX.items||[],dgFetchC,{pair,not,detail:det,pause:()=>sleep(400)});
   if(!res||res.level==='none')return {none:1};
   if(res.level!=='sure')return {id:res.id,level:'maybe',ident:res.m.ident||'',miss:(res.m.miss||[]).slice(0,3),n:(res.cands||[]).length};
   const dx=res.dx;const {r,cm}=dgReview(x,dx,CO);
@@ -221,6 +227,8 @@ $('#listGo').addEventListener('click',async()=>{
 
 async function load(){
   B=await getBatch();
+  /* 관리자 목록의 매물상세(동·층·호) — 한 건 검수에서도 당근 주소와 맞춰 보도록 이 PC에 보관 */
+  try{if(B&&B.items){const m=LS.get('bankDetail',{})||{};for(const it of B.items)if(it.detail)m[it.no]=String(it.detail).slice(0,80);LS.set('bankDetail',m);}}catch(e){}
   if(!B||!Array.isArray(B.items)||!B.items.length){B=null;$('#start').hidden=false;$('#run').hidden=true;return;}
   RES=(B.results&&typeof B.results==='object')?B.results:{};
   $('#start').hidden=true;$('#run').hidden=false;

@@ -8,14 +8,14 @@
     const tbl=findTable(doc);if(!tbl)return [];
     const head=[...tbl.querySelectorAll('thead th, tr:first-child th')].map(th=>th.textContent.replace(/\s+/g,''));
     const idx=k=>head.findIndex(h=>h.startsWith(k));
-    const iNo=idx('매물번호'),iDeal=idx('거래'),iKind=idx('물건종류'),iAddr=idx('소재지'),iName=idx('매물명'),iSt=idx('진행상황');
+    const iNo=idx('매물번호'),iDeal=idx('거래'),iKind=idx('물건종류'),iAddr=idx('소재지'),iName=idx('매물명'),iDet=idx('매물상세'),iSt=idx('진행상황');
     const out=[];
     for(const tr of tbl.querySelectorAll('tbody tr')){
       const tds=[...tr.children];if(tds.length<5)continue;
       const cell=i=>i>=0&&tds[i]?tds[i].textContent.replace(/\s+/g,' ').trim():'';
       const m=(cell(iNo)||tr.textContent).match(/\b(1\d{8})\b/);if(!m)continue;
       const st=cell(iSt);
-      out.push({no:m[1],deal:cell(iDeal),kind:cell(iKind),addr:cell(iAddr),name:cell(iName),status:st,live:/서비스중/.test(st)});
+      out.push({no:m[1],deal:cell(iDeal),kind:cell(iKind),addr:cell(iAddr),name:cell(iName),detail:cell(iDet),status:st,live:/서비스중/.test(st)}); /* detail: 매물상세(동·층·호) — 당근 주소와 맞춰 같은 매물 찾기 */
     }
     return out;
   }

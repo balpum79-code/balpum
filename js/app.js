@@ -150,7 +150,7 @@ $('#bug').addEventListener('click',async()=>{const r=CUR&&CUR.r;const lines=['[�
 /* ── 당근부동산 같은 매물 ── */
 let DG=null,DGRUN=0;
 const dgMsg=(h,err)=>{const m=$('#dgMsg');m.innerHTML=h||'';m.style.color=err?'var(--red)':'';};
-const DGERR={NODG:'설정에서 당근부동산 중개소 번호를 넣어 주세요.',TIMEOUT:'당근 화면에서 매물 목록을 읽지 못했습니다(시간 초과). "당근 목록 다시 불러오기"를 눌러 주세요.',CLOSED:'당근 화면이 닫혀 목록을 읽지 못했습니다. "당근 목록 다시 불러오기"를 눌러 주세요.',NOCARDS:'당근 중개소 화면에 매물이 보이지 않습니다. 중개소 번호를 확인하세요.',NOTFOUND:'당근에 없는 매물번호입니다(삭제·거래완료·번호 오류).',NET:'당근부동산에 연결하지 못했습니다.',BADNO:'당근 매물번호를 숫자로 넣어 주세요.',OLDEXT:'당근 검수는 확장 프로그램 2.2부터 됩니다. <a href="install.html">설치 안내</a>에서 다시 받아 설치해 주세요.'};
+const DGERR={DGLOGIN:'당근 중개사 계정으로 로그인된 크롬에서 다시 해 주세요(당근 중개소 홈의 매물 목록을 읽습니다).',NODG:'설정에서 당근부동산 중개소 번호를 넣어 주세요.',TIMEOUT:'당근 화면에서 매물 목록을 읽지 못했습니다(시간 초과). "당근 목록 다시 불러오기"를 눌러 주세요.',CLOSED:'당근 화면이 닫혀 목록을 읽지 못했습니다. "당근 목록 다시 불러오기"를 눌러 주세요.',NOCARDS:'당근 중개소 화면에 매물이 보이지 않습니다. 중개소 번호를 확인하세요.',NOTFOUND:'당근에 없는 매물번호입니다(삭제·거래완료·번호 오류).',NET:'당근부동산에 연결하지 못했습니다.',BADNO:'당근 매물번호를 숫자로 넣어 주세요.',OLDEXT:'당근 검수는 확장 프로그램 2.2부터 됩니다. <a href="install.html">설치 안내</a>에서 다시 받아 설치해 주세요.'};
 /* 당근 같은 매물 — 확실(sure)할 때만 수정 바로가기. 비슷하기만 하면 사장님이 "같은 매물 맞음"을 눌러야 연결 */
 const dgPairs=()=>LS.get('dgPair',{})||{},dgNots=()=>LS.get('dgNot',{})||{};
 function dgSetPair(no,id){const p=dgPairs();if(id)p[no]=String(id);else delete p[no];LS.set('dgPair',p);}
@@ -175,7 +175,7 @@ function dgRender(no,x,res,note){
   $('#dgCmp').innerHTML=cm.keep.length?(sure?'':'<p class="sm" style="margin:10px 0 0"><b>같은 매물이라면</b> 아래처럼 다릅니다(확인 전이라 위반으로 세지 않음).</p>')+'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>부동산뱅크</th><th>당근</th><th>판정</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
   $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(cc.v||cc.i||cc.w);
   if(sure){
-    dgMsg((res.confirmed?'사장님이 같은 매물로 확인해 둔 당근 매물입니다.'+(m.level==='no'?' <b style="color:var(--red)">다만 '+H((m.why||[]).join(', '))+' — 같은 매물이 맞다면 한쪽 광고가 틀린 것입니다.</b>':''):(note||'면적·건물·동·층·가격이 모두 같은 당근 매물을 찾아 함께 검수했습니다.'))+
+    dgMsg((res.confirmed?'사장님이 같은 매물로 확인해 둔 당근 매물입니다.'+(m.level==='no'?' <b style="color:var(--red)">다만 '+H((m.why||[]).join(', '))+' — 같은 매물이 맞다면 한쪽 광고가 틀린 것입니다.</b>':''):(note||(res.byAddr?'당근 중개소 목록에서 주소('+H(res.byAddr)+')가 같은 매물을 찾아 함께 검수했습니다.':'면적·건물·동·층·가격이 모두 같은 당근 매물을 찾아 함께 검수했습니다.')))+
       (cm.diff.length?' <b style="color:var(--'+(xv?'red':'amb')+')">두 광고가 서로 다릅니다 — '+[xv?'위반 '+xv+'건':'',xi?'중요 '+xi+'건':''].filter(Boolean).join(' · ')+'</b>':' 두 광고의 주요 내용이 같습니다.')+
       (res.confirmed?' <button type="button" class="x" id="dgUnpair">확인 취소</button>':''));
     const u=$('#dgUnpair');if(u)u.addEventListener('click',()=>{dgSetPair(no,null);dgStart(no,x).catch(()=>{});});
@@ -204,11 +204,13 @@ async function dgStart(no,x,opt){
   if(run!==DGRUN||!CUR||CUR.no!==no)return;
   const items=idx.items||[];const age=Math.round((Date.now()-idx.at)/60000);
   const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건)';
-  const res=await dgFindMatch(x,items,dgFetch,{pair:dgPairs()[no],not:dgNots()[no]||[],cancelled:()=>run!==DGRUN,pause:()=>new Promise(r=>setTimeout(r,400))});
+  const res=await dgFindMatch(x,items,dgFetch,{pair:dgPairs()[no],not:dgNots()[no]||[],detail:(LS.get('bankDetail',{})||{})[no]||'',cancelled:()=>run!==DGRUN,pause:()=>new Promise(r=>setTimeout(r,400))});
   if(!res||run!==DGRUN)return;
   if(res.level!=='none'){dgRender(no,x,res);return;}
   dgBtn((opt&&opt.force)||Date.now()-idx.at<120000?'none':'retry');
   const nr=(res.near||[]).slice(0,3);
+  if(res.byAddr&&!(opt&&opt.force)&&Date.now()-idx.at>10*60*1000){dgStart(no,x,{force:true}).catch(()=>{});return;} /* 목록이 오래됐으면 한 번 새로 읽고 다시 찾음 */
+  if(res.byAddr){dgMsg('당근 중개소 목록에 같은 주소(지번·호수)의 매물이 없습니다'+ageTxt+'. 당근에 올리지 않은 매물이면 그대로 두세요. 최근에 올렸으면 "당근 목록 다시 불러오기"를 눌러 주세요.');return;}
   dgMsg('당근부동산에서 같은 매물을 찾지 못했습니다'+ageTxt+'. 당근에 올리지 않았거나, 최근에 올렸으면 "당근 목록 다시 불러오기"를, 번호를 알면 위 칸에 넣어 주세요.'+(nr.length?'<br><span class="sm">같은 건물의 <b>다른 호실</b> 당근 매물: '+nr.map(c=>'<a href="'+H(DG_BASE+'articles/'+c.id)+'" target="_blank" rel="noopener">'+H(c.id)+(c.ident?' ('+H(c.ident)+')':'')+'</a>').join(' · ')+' — 이 매물과는 다른 매물이라 연결하지 않았습니다. 그 매물 자체는 일괄 점검의 "당근 매물" 표에서 따로 검수됩니다.</span>':''));
 }
 $('#dgRefresh').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});
