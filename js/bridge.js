@@ -52,7 +52,7 @@ async function checkUpdate(){try{const j=await fetch('version.json',{cache:'no-s
 const NEED_EXT_DG='2.2.0';
 const NEED_EXT_PAGE='2.3.0'; /* 이 화면 검수 */
 const STORE_URL='https://chromewebstore.google.com/detail/jbiipdihilieaelakcihjjgohaincbko'; /* 크롬 웹 스토어 주소 — 넣으면 설치 안내에 스토어 설치가 먼저 보임 */
-const LATEST_EXT='2.2.1'; /* 배포 중인 확장 프로그램 최신 버전 — 이보다 낮으면 다시 설치 안내 */
+const LATEST_EXT='2.3.2'; /* 배포 중인 확장 프로그램 최신 버전 — 이보다 낮으면 다시 설치 안내 */
 const dgReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_DG);
 async function dgIndex(force){if(!dgReady())throw new Error('OLDEXT');return await ext('dgIndex',{force:!!force},150000);}
 async function dgFetch(id){if(!dgReady())throw new Error('OLDEXT');return await ext('dgArticle',{id},30000);}
