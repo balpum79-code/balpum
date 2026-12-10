@@ -51,17 +51,17 @@ async function dgPhase(){
       if(ac==='ho'){sure.push(b.no);continue;}if(ac==='no')continue;
       const m=dgMatch(b.x,dx);if(m.level==='sure'&&(ac==='same'||!da))sure.push(b.no);else if(m.level==='maybe'||m.level==='sure'||b.dg.id===id)maybe.push(b.no);}
     const rank={v:0,w:1};const own=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
-    const one=sure.length===1;const lone=!sure.length&&!maybe.length;
+    const solo=!!(B&&B.dgOnly);const one=sure.length===1;const lone=!solo&&!sure.length&&!maybe.length; /* solo: 당근만 점검(뱅크 짝 맞추기 없음) */
     RES[key]={st:'ok',id,title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
-      v:r.cnt.v,w:r.cnt.w+(one?0:1),r:r.cnt.r,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3),
+      v:r.cnt.v,w:r.cnt.w+(one||solo?0:1),r:r.cnt.r,solo,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3),
       sure:one?sure:[],maybe:(one?maybe:sure.concat(maybe)).slice(0,3),lone,at:Date.now()};
     await saveBatch(RES);draw();await sleep(1200);
   }
 }
-function dgPairTxt(d){return d.lone?'부동산뱅크 짝 없음':d.sure&&d.sure.length?'뱅크 '+d.sure[0]:'뱅크 후보 '+(d.maybe||[]).join(', ')+' (확인)';}
+function dgPairTxt(d){if(d.solo)return '—';return d.lone?'부동산뱅크 짝 없음':d.sure&&d.sure.length?'뱅크 '+d.sure[0]:'뱅크 후보 '+(d.maybe||[]).join(', ')+' (확인)';}
 function dgLines(d){const L=[];
   if(d.lone)L.push({lv:'w',id:'짝 없음',t:'이번 목록의 부동산뱅크 매물과 짝이 없음 — 계약·광고 종료된 매물이면 당근에서도 지우세요(통보 후 3일 내 미삭제 400만원)'});
-  else if(!(d.sure&&d.sure.length))L.push({lv:'w',id:'확인',t:'부동산뱅크 '+(d.maybe||[]).join('·')+'과 같은 매물인지 확실하지 않음 — 이 당근 매물 자체의 지적은 그대로 고치세요'});
+  else if(!d.solo&&!(d.sure&&d.sure.length))L.push({lv:'w',id:'확인',t:'부동산뱅크 '+(d.maybe||[]).join('·')+'과 같은 매물인지 확실하지 않음 — 이 당근 매물 자체의 지적은 그대로 고치세요'});
   return L.concat(d.top||[]);}
 function drawDg(){const ks=DGKEYS();const sec=$('#dgSec');if(!sec)return;sec.hidden=!ks.length;if(!ks.length)return;
   const ds=ks.map(k=>RES[k]);const nv=ds.filter(d=>d.v).length,nw=ds.filter(d=>!d.v&&d.w).length,nl=ds.filter(d=>d.lone).length;
@@ -171,11 +171,18 @@ async function runAll(onlyErr){
   RUN=false;
   $('#goBtn').disabled=false;$('#stopBtn').disabled=true;$('#clrBtn').disabled=false;
   const c=counts();
-  if(c.done===c.all)status('점검 끝 · '+stamp(new Date())+' — 위반 있음 '+c.v+'건, 중요 '+c.i+'건, 확인 필요 '+c.w+'건, 통과 '+c.ok+'건'+(c.err?', 못 읽음 '+c.err+'건':'')+DGNOTE);
+  if(B&&B.dgOnly)status('당근 매물 점검 끝 · '+stamp(new Date())+' — 아래 "당근 매물" 표를 보세요. 이 결과는 이 화면에만 있으니 필요하면 "엑셀 저장"을 누르세요.'+DGNOTE);
+  else if(c.done===c.all)status('점검 끝 · '+stamp(new Date())+' — 위반 있음 '+c.v+'건, 중요 '+c.i+'건, 확인 필요 '+c.w+'건, 통과 '+c.ok+'건'+(c.err?', 못 읽음 '+c.err+'건':'')+DGNOTE);
   else if(!$('#status').style.color)status('멈췄습니다. '+c.done+'/'+c.all+'건 점검했습니다. "이어서 점검"을 누르면 남은 매물부터 합니다.');
   draw();
 }
 $('#goBtn').addEventListener('click',()=>runAll(false));
+/* 당근 매물만 일괄 점검(부동산뱅크 없이) — 결과는 이 화면에만(엑셀 저장 가능) */
+$('#dgOnlyGo').addEventListener('click',async()=>{
+  const pin=$('#dgPin').value.trim();if(!pin){$('#dgOnlyMsg').textContent='대표 비밀번호를 넣어 주세요.';return;}
+  try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){$('#dgOnlyMsg').textContent=m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.';return;}}
+  $('#dgPin').value='';if(!(CO&&String(CO.daangn||'').trim())){$('#dgOnlyMsg').textContent='확장 프로그램 설정에 당근부동산 중개소 번호를 넣어 주세요.';return;}
+  B={items:[],at:Date.now(),dgOnly:true};RES={};$('#start').hidden=true;$('#run').hidden=false;draw();await runAll(false);});
 $('#retryBtn').addEventListener('click',()=>runAll(true));
 $('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=true;status('멈추는 중…');});
 

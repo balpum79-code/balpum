@@ -75,15 +75,15 @@ async function bldFetch(x,P,opts){
   const a=bldAddr(src);if(!a)return {err:'NOJIBUN',addr:src};
   let cd=opts.regionCd||'';if(!cd)cd=await bldRegion(a,key);
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
-  const pk='bldD:'+Object.values(pq).join('-');const hit=BLD_LS.get(pk,null);
+  const pk='bldD2:'+Object.values(pq).join('-');const hit=BLD_LS.get(pk,null);
   if(hit&&Date.now()-hit.at<864e5&&!opts.force)return Object.assign({},hit.d,{cached:true});
   const title=await bldOp('getBrTitleInfo',pq,key,3);
   const d={pq,addr:a.raw,title,expos:null,flr:null,recap:null};
   /* 아파트 등 단지: 주차대수는 동별 표제부가 아니라 총괄표제부(단지 전체)에 있음 */
-  if(title.length>1&&title.some(t=>/집합/.test(t.regstrKindCdNm||'')))d.recap=await bldOp('getBrRecapTitleInfo',pq,key,1).catch(()=>null);
+  if(title.length>1&&title.some(bldColl))d.recap=await bldOp('getBrRecapTitleInfo',pq,key,1).catch(()=>null);
   if(title.length&&P&&!P.whole){
     const adDong=bldAdDong(x,P);const mains=bldMains(title,adDong);
-    const coll=title.some(t=>/집합/.test(t.regstrKindCdNm||''));
+    const coll=title.some(bldColl);
     if(coll&&mains.length===1&&P.areas&&P.areas.excl&&P.areas.excl.val!=null){d.expos=await bldOp('getBrExposPubuseAreaInfo',Object.assign({},pq,mains[0].dongNm?{dongNm:mains[0].dongNm}:{}),key,6);}
     else if(!coll&&P.floor&&P.floor.cur&&/^(지하)?\d+$/.test(P.floor.cur)){d.flr=await bldOp('getBrFlrOulnInfo',pq,key,2);}
   }
@@ -91,6 +91,8 @@ async function bldFetch(x,P,opts){
   return d;
 }
 
+/* 집합건축물(아파트·다세대·오피스텔 등): regstrGbCdNm='집합' (regstrKindCdNm은 '표제부'·'총괄표제부'·'일반건축물') — 2026.12.10 실제 응답 확인 */
+const bldColl=t=>/집합/.test((t&&t.regstrGbCdNm)||'')||/^(총괄)?표제부$/.test(((t&&t.regstrKindCdNm)||'').trim());
 const bldNum=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:null;};
 const bldDongNo=s=>{const m=String(s||'').match(/(\d+)/);if(m)return String(+m[1]);const l=String(s||'').replace(/제|동|\s/g,'');return l||'';};
 function bldAdDong(x,P){const f=(x&&x.fields)||{};const v=f['해당동']||(P&&P.f&&P.f.dong?P.f.dong.v:'')||'';if(v)return bldDongNo(v);const m=String(f['소재지']||'').match(/(\d{1,4})\s*동(?!\s*\d)/);return m?String(+m[1]):'';}
@@ -110,49 +112,52 @@ const bldPark=t=>{let n=0,any=false;for(const k in t)if(/Utcnt$/i.test(k)){const
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
-  const adDong=bldAdDong(x,P);const mains=bldMains(D.title,adDong);const amb=mains.length>1;const lv=amb?'w':'v';
+  const adDong=bldAdDong(x,P);const mains=bldMains(D.title,adDong);const amb=mains.length>1;const lv='w';
   const one=mains[0];const many=s=>[...new Set(mains.map(s).filter(v=>v!==''&&v!=null))].join(' / ');
   const AMBN=amb?' (같은 지번에 건물 '+mains.length+'개 — 동을 특정하지 못해 모두와 비교)':'';
+  /* 공공데이터 대장 값은 대장 열람본과 드물게 다를 수 있음(2026.12.10 사례: 데이터 19960605 / 열람본 1996.06.08) → 다르면 모두 "확인 필요" */
+  const CHK=' 대장 열람본(세움터·정부24)과 광고가 같으면 그대로 두세요 — 공공데이터 값이 열람본과 다를 수 있습니다. 열람본과도 다르면 대장대로 고치세요.';
   const B4='명시사항 고시 제6조4호 (건축물대장 용도) · 부당광고 고시 제6조 (사실과 다른 표시)';
-  rows.push({k:'건물',ad:'',reg:[one.bldNm,amb?'':one.dongNm,one.regstrKindCdNm].filter(Boolean).join(' · ')||'(이름 없음)',j:'참고'});
+  rows.push({k:'건물',ad:'',reg:[String(one.bldNm||'').trim(),amb?'':String(one.dongNm||'').trim(),bldColl(one)?'집합건축물':'일반건축물'].filter(Boolean).join(' · '),j:'참고'});
   // 용도
   const regUse=mains.map(t=>[t.mainPurpsCdNm,t.etcPurps].filter(Boolean).join(' · '));const uv=P.f&&P.f.use?String(P.f.use.v||''):'';
   {const ok=bldUseOk(bldUseCls(uv),bldUseCls(regUse.join(' ')));rows.push({k:'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름'});
-    if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장과 다릅니다'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'});}
+    if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK});}
   // 관리비 확인 불가 사유(단독주택 가목)인데 대장이 다가구·다중주택
   {const reg=regUse.join(' ');const fc=((P.fee&&P.fee.raw)||'')+' '+(P.feeCtx||'');
-    if(/다가구|다중주택/.test(reg)&&/가목의?\s*단독주택/.test(fc))out.push({id:'R4',lv:'v',cat:'대장 대조',t:'관리비 확인 불가 사유(단독주택 가목)가 대장과 맞지 않습니다 — 대장상 '+(reg.match(/다가구주택|다가구|다중주택/)||[''])[0],d:'대장 '+reg,mark:'단독주택',b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인(표시 생략은 별표1 제1호 가목 단독주택만)',fine:50,fix:'다가구·다중주택은 관리비를 표시해야 합니다. 관리비 금액·비목을 쓰거나, 없으면 "관리비 없음"으로 바꾸세요.'});}
+    if(/다가구|다중주택/.test(reg)&&/가목의?\s*단독주택/.test(fc))out.push({id:'R4',lv:'w',cat:'대장 대조',t:'관리비 확인 불가 사유(단독주택 가목)가 대장과 맞지 않습니다 — 대장상 '+(reg.match(/다가구주택|다가구|다중주택/)||[''])[0],d:'대장 '+reg,mark:'단독주택',b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인(표시 생략은 별표1 제1호 가목 단독주택만)',fine:50,fix:'다가구·다중주택은 관리비를 표시해야 합니다. 관리비 금액·비목을 쓰거나, 없으면 "관리비 없음"으로 바꾸세요.'});}
   // 사용승인일
   {const regD=mains.map(t=>bldYmd(t.useAprDay));const a=P.appr;const regTxt=[...new Set(regD.filter(Boolean).map(bldYmdTxt))].join(' / ');
-    if(regTxt){const eq=d=>d&&a&&d.y===a.y&&(a.prec==='y'||d.m===a.m)&&(a.prec!=='d'||d.d===a.d);const ok=a?regD.some(eq):null;
-      rows.push({k:'사용승인일',ad:a?(a.y+(a.m?'.'+String(a.m).padStart(2,'0'):'')+(a.d?'.'+String(a.d).padStart(2,'0'):'')):'—',reg:regTxt,j:ok==null?'참고':ok?'같음':'다름'});
-      if(ok===false)out.push({id:'R1',lv,cat:'대장 대조',t:'사용승인일이 건축물대장과 다릅니다'+AMBN,d:'광고 '+rows[rows.length-1].ad+' / 대장 '+regTxt,b:'명시사항 고시 제6조9호 (행정기관이 승인한 날짜를 정확하게) · 부당광고 고시 제6조 (사실과 다른 표시)',fine:300,fix:'건축물대장의 사용승인일('+regTxt+')로 고치세요.'});}}
+    if(regTxt){const eq=d=>d&&a&&d.y===a.y&&(a.prec==='y'||d.m===a.m)&&(a.prec!=='d'||d.d===a.d);const ok=a?regD.some(eq):null;const dayOnly=!!(a&&a.prec==='d'&&regD.some(d=>d&&d.y===a.y&&d.m===a.m));
+      const raw=[...new Set(mains.map(t=>String(t.useAprDay||'').trim()).filter(Boolean))].join(', ');
+      rows.push({k:'사용승인일',ad:a?(a.y+(a.m?'.'+String(a.m).padStart(2,'0'):'')+(a.d?'.'+String(a.d).padStart(2,'0'):'')):'—',reg:regTxt+' (공공데이터 원본 값 '+raw+')',j:ok==null?'참고':ok?'같음':'다름'});
+      if(ok===false)out.push({id:'R1',lv,cat:'대장 대조',t:'사용승인일이 건축물대장 데이터와 다릅니다'+(dayOnly?' (일자만 다름)':'')+' — 대장으로 확인하세요'+AMBN,d:'광고 '+rows[rows.length-1].ad+' / 대장 데이터 '+regTxt+' (원본 값 '+raw+')',b:'명시사항 고시 제6조9호 (행정기관이 승인한 날짜를 정확하게) · 부당광고 고시 제6조 (사실과 다른 표시)',fine:300,fix:'건축물대장의 사용승인일('+regTxt+')로 고치세요.'+CHK});}}
   // 총 층수
   {const g=mains.map(t=>({g:bldNum(t.grndFlrCnt),u:bldNum(t.ugrndFlrCnt)}));const tot=P.floor&&P.floor.total;
     const regTxt=[...new Set(g.filter(v=>v.g!=null).map(v=>'지상 '+v.g+'층'+(v.u?' · 지하 '+v.u+'층':'')))].join(' / ');
     if(regTxt){const ok=tot?g.some(v=>v.g===tot||(v.u&&v.g+v.u===tot)):null;rows.push({k:'총 층수',ad:tot?tot+'층':'—',reg:regTxt,j:ok==null?'참고':ok?'같음':'다름'});
-      if(ok===false)out.push({id:'R2',lv,cat:'대장 대조',t:'총 층수가 건축물대장과 다릅니다'+AMBN,d:'광고 '+tot+'층 / 대장 '+regTxt,b:'명시사항 고시 제6조6호 (건축물대장에 기재된 총 층수) · 부당광고 고시 제6조',fine:300,fix:'건축물대장의 층수('+regTxt+')로 고치세요.'});}}
+      if(ok===false)out.push({id:'R2',lv,cat:'대장 대조',t:'총 층수가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+tot+'층 / 대장 '+regTxt,b:'명시사항 고시 제6조6호 (건축물대장에 기재된 총 층수) · 부당광고 고시 제6조',fine:300,fix:'건축물대장의 층수('+regTxt+')로 고치세요.'+CHK});}}
   // 주차대수 — 단지(집합·여러 동)는 총괄표제부 또는 전 동 합계와 비교
-  {const ad=P.park&&P.park.total;const cx=D.title.length>1&&D.title.some(t=>/집합/.test(t.regstrKindCdNm||''));
+  {const ad=P.park&&P.park.total;const cx=D.title.length>1&&D.title.some(bldColl);
     const rc=D.recap&&D.recap.length?bldPark(D.recap[0]):null;const sumAll=D.title.map(bldPark).filter(v=>v!=null);const tot=sumAll.length?sumAll.reduce((a,b)=>a+b,0):null;
     const cands=cx?[rc,tot].filter(v=>v!=null):mains.map(bldPark).filter(v=>v!=null);
     if(cands.length){const show=cx?(rc!=null?'단지 전체 '+rc+'대(총괄표제부)':'전 동 합계 '+tot+'대'):[...new Set(cands)].map(v=>v+'대').join(' / ');
       const ok=ad!=null?cands.includes(ad):null;const sure=!cx||rc!=null;
       rows.push({k:'주차대수(대장)',ad:ad!=null?ad+'대':(P.park&&P.park.per!=null?'세대당 '+P.park.per+'대':'—'),reg:show,j:ok==null||(!ok&&!sure)?'참고':ok?'같음':'다름'});
-      if(ok===false&&sure)out.push({id:'R6',lv:'w',cat:'대장 대조',t:'주차대수가 건축물대장과 다릅니다 ('+show+')',d:'광고 '+ad+'대 / 대장 '+show,b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'건축물대장 주차대수('+show+')를 쓰고, 실제 쓸 수 있는 대수가 다르면 "실제 주차 가능 ○대"를 함께 쓰세요.'});}}
+      if(ok===false&&sure)out.push({id:'R6',lv:'w',cat:'대장 대조',t:'주차대수가 건축물대장 데이터와 다릅니다 ('+show+')',d:'광고 '+ad+'대 / 대장 '+show,b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'건축물대장 주차대수('+show+')를 쓰고, 실제 쓸 수 있는 대수가 다르면 "실제 주차 가능 ○대"를 함께 쓰세요.'});}}
   // 면적
   const tol=b=>Math.max(0.5,b*0.005);
   if(P.whole){
     for(const [k,lab,fld] of [['gross','연면적','totArea'],['land','대지면적','platArea']]){const av=P.areas&&P.areas[k]&&P.areas[k].val;const rv=[...new Set(mains.map(t=>bldNum(t[fld])).filter(v=>v))];if(!rv.length)continue;
       const ok=av!=null?rv.some(v=>Math.abs(v-av)<=tol(v)):null;rows.push({k:lab,ad:av!=null?av+'㎡':'—',reg:rv.map(v=>v+'㎡').join(' / '),j:ok==null?'참고':ok?'같음':'다름'});
-      if(ok===false)out.push({id:'R7',lv,cat:'대장 대조',t:lab+'이 건축물대장과 다릅니다'+AMBN,d:'광고 '+av+'㎡ / 대장 '+rv.join(', ')+'㎡',b:'명시사항 고시 제6조2호 (일반건축물대장의 건축물 현황 면적) · 부당광고 고시 제6조',fine:300,fix:'건축물대장의 '+lab+'('+rv.join(', ')+'㎡)으로 고치세요.'});}
+      if(ok===false)out.push({id:'R7',lv,cat:'대장 대조',t:lab+'이 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+av+'㎡ / 대장 '+rv.join(', ')+'㎡',b:'명시사항 고시 제6조2호 (일반건축물대장의 건축물 현황 면적) · 부당광고 고시 제6조',fine:300,fix:'건축물대장의 '+lab+'('+rv.join(', ')+'㎡)으로 고치세요.'+CHK});}
   }else if(D.expos&&P.areas&&P.areas.excl&&P.areas.excl.val!=null){
     const av=P.areas.excl.val;const cur=P.floor&&P.floor.cur;const fl=cur&&/^\d+$/.test(cur)?+cur:null;
     let ex=D.expos.filter(e=>/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1');if(adDong)ex=ex.filter(e=>!e.dongNm||bldDongNo(e.dongNm)===adDong);
     const onFl=fl!=null?ex.filter(e=>bldNum(e.flrNo)===fl&&!/지하/.test(e.flrGbCdNm||'')):ex;const pool=onFl.length?onFl:ex;
     const vals=[...new Set(pool.map(e=>bldNum(e.area)).filter(v=>v))].sort((a,b)=>a-b);
     if(vals.length){const ok=vals.some(v=>Math.abs(v-av)<=0.05);rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':''),j:ok?'같음':'다름'});
-      if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'광고한 전용면적과 같은 호실이 대장에 없습니다'+(onFl.length&&fl!=null?' ('+fl+'층)':''),d:'광고 '+av+'㎡ / 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적)',fine:300,fix:'집합건축물대장(전유부)의 해당 호실 전용면적으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지도 확인하세요.'});}
+      if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'광고한 전용면적과 같은 호실이 대장 데이터에 없습니다'+(onFl.length&&fl!=null?' ('+fl+'층)':''),d:'광고 '+av+'㎡ / 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적)',fine:300,fix:'집합건축물대장(전유부)의 해당 호실 전용면적으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지도 확인하세요.'});}
   }
   // 해당 층 용도(일반건축물 일부 임대: 상가주택·다가구 등)
   if(D.flr&&P.floor&&P.floor.cur){const cur=P.floor.cur;const under=/^지하/.test(cur);const n=+String(cur).replace(/\D/g,'');
@@ -163,7 +168,7 @@ function bldJudge(P,D,x){
   // 세대·가구·호수(참고)
   {const s=mains.map(t=>[bldNum(t.hhldCnt)?t.hhldCnt+'세대':'',bldNum(t.fmlyCnt)?t.fmlyCnt+'가구':'',bldNum(t.hoCnt)?t.hoCnt+'호':''].filter(Boolean).join(' ')).filter(Boolean);if(s.length)rows.push({k:'세대·가구·호수',ad:'',reg:[...new Set(s)].join(' / '),j:'참고'});}
   // 위반 표시(서비스에 항목이 생기면 잡히도록)
-  for(const t of mains)for(const k in t)if(/viol|vio[A-Z]|위반/i.test(k)&&/^(Y|1|위반)/.test(String(t[k]||''))){if(!/위반\s*건축물/.test(uv)&&!/위반건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y)/.test(x&&x.text||''))out.push({id:'R9',lv:'v',cat:'대장 대조',t:'건축물대장에 위반건축물로 표시돼 있습니다',d:k+'='+t[k],b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시)',fine:300,fix:'광고 용도에 "위반건축물"이라고 표시하세요.'});break;}
+  for(const t of mains)for(const k in t)if(/viol|vio[A-Z]|위반/i.test(k)&&/^(Y|1|위반)/.test(String(t[k]||''))){if(!/위반\s*건축물/.test(uv)&&!/위반건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y)/.test(x&&x.text||''))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'건축물대장에 위반건축물로 표시돼 있습니다',d:k+'='+t[k],b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시)',fine:300,fix:'광고 용도에 "위반건축물"이라고 표시하세요.'});break;}
   return {rows,out,amb,count:mains.length};
 }
 

@@ -69,10 +69,34 @@ function drawBld(J){
   if(J.none){body.innerHTML='<p style="margin:6px 0 0">이 지번에 건축물대장(표제부)이 없습니다. 미등기·무허가 건물이면 광고에 "미등기건물"로 표시해야 합니다(명시사항 고시 제6조4호).</p><p class="sm mut">조회한 주소: '+H(J.addr||'')+'</p>';return;}
   const jc=j=>j==='다름'?'color:var(--red);font-weight:700':j==='같음'?'color:var(--grn)':'color:var(--mut)';
   body.innerHTML='<div class="scroll"><table style="margin-top:8px"><thead><tr><th>항목</th><th>광고</th><th>건축물대장</th><th>판정</th></tr></thead><tbody>'+J.rows.map(r=>'<tr><td style="white-space:nowrap">'+H(r.k)+'</td><td>'+H(r.ad||'')+'</td><td>'+H(r.reg||'')+'</td><td style="white-space:nowrap;'+jc(r.j)+'">'+H(r.j)+'</td></tr>').join('')+'</tbody></table></div>'
-    +(J.out.length?'<p style="margin:10px 0 0;font-weight:700">대장과 다른 항목 '+J.out.length+'건은 위 지적 사항에 함께 넣었습니다.</p>':'<p style="margin:10px 0 0;font-weight:700">대조한 항목은 건축물대장과 맞습니다.</p>')
-    +'<p class="sm mut" style="margin:6px 0 0">위반건축물 여부는 이 조회로 확인되지 않습니다 — 세움터·정부24에서 대장 위반사항란을 보세요. 출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(J.cached?' · 오늘 조회한 결과 재사용':'')+'</p>';
+    +(J.out.length?'<p style="margin:10px 0 0;font-weight:700">대장 데이터와 다른 항목 '+J.out.length+'건을 위 지적 사항에 "확인 필요"로 넣었습니다. 대장 열람본과 광고가 같으면 그대로 두세요.</p>':'<p style="margin:10px 0 0;font-weight:700">대조한 항목은 건축물대장 데이터와 맞습니다.</p>')
+    +'<p class="sm mut" style="margin:6px 0 0">공공데이터포털의 대장 데이터는 대장 열람본과 드물게 다를 수 있어, 다른 항목은 "위반"이 아니라 "확인 필요"로 표시합니다. 위반건축물 여부는 이 조회로 확인되지 않습니다 — 세움터·정부24에서 대장 위반사항란을 보세요. 출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(J.cached?' · 오늘 조회한 결과 재사용':'')+'</p>';
 }
 function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('click',()=>{const v=bldKeyNorm($('#bldKeyIn').value);if(v.length<20){$('#bldKeyMsg').textContent='인증키를 확인해 주세요(공공데이터포털 마이페이지 → 일반 인증키).';return;}LS.set('bldKey',v);$('#bldKeyMsg').textContent='저장했습니다. "고친 뒤 다시 검수"를 누르면 대장과 대조합니다.';});}
+/* 매물번호·링크 → 어느 플랫폼인지: 부동산뱅크(1로 시작하는 9자리) · 당근(6~8자리·당근 링크) · 네이버(10자리·네이버 링크) */
+function noKind(v){v=String(v||'').trim();if(!v)return null;
+  let m=v.match(/daangn\.com\/(?:[^\s?#]*\/)?articles\/(\d{4,10})/);if(m)return {k:'dg',no:m[1]};
+  m=v.match(/land\.naver\.com\/\S*?(?:articles?\/|articleNo=|article\/info\/)(\d{8,12})/);if(m)return {k:'naver',no:m[1]};
+  m=v.match(/maemul_cd=(\d{6,12})|offerings_cd=[A-Z]+_(\d{6,12})/);if(m)return {k:'bank',no:m[1]||m[2]};
+  const d=v.replace(/\D/g,'');
+  if(/^1\d{8}$/.test(d))return {k:'bank',no:d};if(/^\d{10}$/.test(d))return {k:'naver',no:d};if(/^\d{6,8}$/.test(d))return {k:'dg',no:d};
+  return d.length>=6?{k:'bank',no:d}:null;}
+async function runAny(v){const k=noKind(v);
+  if(!k){status('매물번호를 숫자로 넣거나 매물 링크를 붙여넣어 주세요.',true);$('#no').focus();return;}
+  if(k.k==='dg')return runDg(k.no);
+  if(k.k==='naver'){status('네이버 매물번호 검수는 준비 중입니다. 지금은 부동산뱅크·당근 매물번호로 검수할 수 있습니다.',true);return;}
+  return run(k.no);}
+/* 당근 매물번호로 검수 */
+async function runDg(id){
+  if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
+  if(!EXT.ready){status('이 PC에 검수기 확장 프로그램이 없어 당근 매물을 불러올 수 없습니다.',true);return;}
+  if(typeof dgReady!=='function'||!dgReady()){status(DGERR.OLDEXT,true);return;}
+  $('#no').value=id;history.replaceState(null,'','?dg='+id);
+  $('#go').disabled=true;status('당근부동산에서 매물 '+id+'을 불러오는 중…');
+  try{const g=await dgFetch(id);await runPageData({url:g.url,html:g.html,title:'',text:'',full:''});}
+  catch(e){status(DGERR[e&&e.message]||'당근 매물을 불러오지 못했습니다.',true);}
+  finally{$('#go').disabled=false;}
+}
 let LICBLOCK=false;
 async function run(no){
   if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
@@ -116,7 +140,7 @@ async function runPage(at){
   if(pg.error){status(PAGEERR[pg.error]||'이 화면을 읽지 못했습니다.',true);return;}
   try{await runPageData(pg);}catch(e){status('화면 글을 검수하지 못했습니다. 광고 글을 복사해 "광고 글 붙여넣어 검수"를 쓰세요.',true);}
 }
-$('#f').addEventListener('submit',e=>{e.preventDefault();run($('#no').value);});
+$('#f').addEventListener('submit',e=>{e.preventDefault();runAny($('#no').value);});
 $('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site||{id:'bank'};
   if(st.id==='bank'&&/^\d{6,12}$/.test(CUR.no)){FORCE=true;run(CUR.no);return;}
   if(st.id==='daangn'&&CUR.no&&typeof dgReady==='function'&&dgReady()){status('당근에서 매물 '+CUR.no+'을 다시 불러오는 중…');try{const g=await dgFetch(CUR.no);await runPageData({url:g.url,html:g.html,title:'',text:'',full:''});}catch(e){status('당근 매물을 다시 불러오지 못했습니다. 당근 매물 화면에서 "이 화면 검수"를 다시 누르세요.',true);}return;}
@@ -239,9 +263,9 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   drawHist();
   const bankUser=!String((CO&&CO.cps)||'').trim()||/부동산뱅크/.test(CO.cps);
-  if(!bankUser){$('#f').classList.add('nobank');$('#empty').innerHTML=$('#emptyPage').innerHTML;}
+  if(!bankUser)$('#no').placeholder='당근 매물번호 또는 링크';
   if(!hasExt||verLt(EXT.version,NEED_EXT_PAGE)){const t=$('#pageTip');if(t)t.hidden=true;if(!bankUser)$('#empty').insertAdjacentHTML('beforeend','<p class="sm" style="margin:8px 0 0;color:var(--red)">이 PC의 확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"가 보입니다(크롬 웹 스토어판은 자동 업데이트).</p>');}
-  const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page');
-  if(pq&&!LICBLOCK)runPage(pq);else if(q&&!LICBLOCK)run(q);else if(bankUser)$('#no').focus();
+  const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page'),dq=sp.get('dg');
+  if(pq&&!LICBLOCK)runPage(pq);else if(dq&&/^\d{4,10}$/.test(dq)&&!LICBLOCK)runDg(dq);else if(q&&!LICBLOCK)run(q);else $('#no').focus();
 })();
 }
