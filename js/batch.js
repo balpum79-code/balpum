@@ -91,7 +91,7 @@ function draw(){
     const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
-    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(isSv(it)?'<div><a class="sm ed" data-win="sv_edit_'+H(it.no)+'" href="'+H(svEditUrl(it.no))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(it.cp?(e=>'<div><a class="sm ed" data-win="'+H(it.cp)+'_edit_'+H(it.no)+'" href="'+H(e.u)+'" target="_blank" rel="noopener">'+H(e.t)+'</a></div>')(cpEdit(it)):'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
   drawDg();
@@ -110,9 +110,24 @@ async function checkSv(it){
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 const isSv=it=>!!(it&&it.cp==='sv');
-const noLink=it=>isSv(it)?'./?sv='+it.no:'./?no='+it.no;
+const isCp=it=>!!(it&&(it.cp==='fos'||it.cp==='mk'));
+const noLink=it=>it&&it.cp?'./?'+it.cp+'='+it.no:'./?no='+it.no;
+const CPNAME={sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)'};
+function cpEdit(it){return it.cp==='sv'?{u:svEditUrl(it.no),t:'수정 ↗'}:it.cp==='fos'?{u:fosEditUrl(it.no),t:'수정 ↗'}:it.cp==='mk'?{u:MK_ADMIN,t:'목록 ↗'}:null;}
+/* 부동산포스·이실장(매경): 공개 매물 화면을 받아 읽음(확장 프로그램이 업체마다 3초 간격으로) */
+async function checkCp(it){
+  const url=it.cp==='fos'?fosViewUrl(it.no):mkViewUrl(it.no);const g=await cpFetch(url);
+  const x=it.cp==='fos'?fosExtract(g.html,url):mkExtract(g.html,url);if(!x.ok||(x.no&&x.no!==it.no))throw new Error('NOTFOUND');
+  let r=cpPost(check(x.text,CO,x.type),x);
+  let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=cpPost(bldPost(r,J),Object.assign({},x,{feeMismatch:null}));}
+  const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  return {st:'ok',cp:it.cp,v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||it.name||'').slice(0,60),bk:{f:x.fields,t:String(x.title||'').slice(0,80)},
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
+}
 async function checkOne(it){
   if(isSv(it))return await checkSv(it);
+  if(isCp(it))return await checkCp(it);
   const g=await bankFetch(it.no);
   const x=bankExtract(g.html);if(!x.ok)throw new Error('PARSE');
   let r=check(x.text,CO,x.type);
@@ -159,12 +174,12 @@ async function runAll(onlyErr){
   $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
   if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await saveBatch(RES);}
   const todo=B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
-  const hasBank=B.items.some(it=>!isSv(it))||!!B.dgOnly;
+  const hasBank=B.items.some(it=>!it.cp)||!!B.dgOnly;
   if(todo.length&&hasBank)await dgPrep();
   let first=true,blocked=0;
   for(let i=0;i<todo.length&&!STOP;i++){
     const it=todo[i];
-    if(!first&&!isSv(it))await wait(GAP+Math.round(Math.random()*JIT),s=>'다음 매물까지 '+s+'초 · '+(i)+'/'+todo.length);
+    if(!first&&!it.cp)await wait(GAP+Math.round(Math.random()*JIT),s=>'다음 매물까지 '+s+'초 · '+(i)+'/'+todo.length);
     else if(!first&&!(it.pg&&it.pg.text))await sleep(1500);
     if(STOP)break;first=false;
     CURNO=it.no;draw();status('매물 '+it.no+' 읽는 중… ('+(i+1)+'/'+todo.length+')');
@@ -217,6 +232,25 @@ $('#svGo').addEventListener('click',async()=>{
   await load();if(miss)status('써브 목록 '+rows.length+'건 중 '+miss+'건은 번호를 읽지 못해 뺐습니다. 나머지 '+items.length+'건을 점검합니다.');
   if(B&&B.items.length)await runAll(false);
 });
+/* 부동산포스 중개사무소 홈(업체매물)의 매물 전체 점검 — 목록 쪽을 차례로 받아 매물번호를 모음 */
+{const fh=$('#fosHome');if(fh)fh.value=LS.get('fosHome','')||'';}
+$('#fosGo').addEventListener('click',async()=>{
+  const msg=t=>{$('#fosMsg').textContent=t;};
+  const pin=$('#fosPin').value.trim();if(!pin){msg('대표 비밀번호를 넣어 주세요.');return;}
+  if(!cpReady()){msg('확장 프로그램을 '+NEED_EXT_CP+' 이상으로 업데이트해야 포스 매물을 읽을 수 있습니다.');return;}
+  const id=fosOfficeOf($('#fosHome').value)||fosOfficeOf((CO&&CO.fos)||'');if(!id){msg('포스 중개사무소 홈 주소를 넣어 주세요. 포스 매물 상세의 "업체매물" 주소(…sale_list_agency.php?PK_ID=숫자)입니다.');return;}
+  try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){msg(m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.');return;}}
+  LS.set('fosHome',id);$('#fosGo').disabled=true;
+  const ids=[];let name='';
+  try{for(let p=1;p<=50;p++){msg('포스 중개사무소 매물 목록 '+p+'쪽을 읽는 중… (지금까지 '+ids.length+'건)');
+      const g=await cpFetch(fosOfficeUrl(id,p));const o=fosOfficeIds(g.html);if(p===1)name=o.name;const add=o.ids.filter(x=>!ids.includes(x));if(!add.length)break;ids.push(...add);}}
+  catch(e){msg('포스 매물 목록을 읽지 못했습니다('+((e&&e.message)||'오류')+').');$('#fosGo').disabled=false;return;}
+  if(!ids.length){msg('이 포스 중개사무소 홈에서 매물을 찾지 못했습니다. 주소를 확인해 주세요.');$('#fosGo').disabled=false;return;}
+  try{await startBatchList(pin,ids.map(no=>({no,cp:'fos'})));}catch(e){msg('시작하지 못했습니다.');$('#fosGo').disabled=false;return;}
+  $('#fosPin').value='';$('#fosGo').disabled=false;msg('');
+  await load();status((name?name+' — ':'')+'포스 매물 '+ids.length+'건을 점검합니다(업체 화면을 3초 간격으로 읽음).');
+  if(B&&B.items.length)await runAll(false);
+});
 $('#dgOnlyGo').addEventListener('click',async()=>{
   const pin=$('#dgPin').value.trim();if(!pin){$('#dgOnlyMsg').textContent='대표 비밀번호를 넣어 주세요.';return;}
   try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){$('#dgOnlyMsg').textContent=m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.';return;}}
@@ -237,8 +271,8 @@ function table(){
     out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',
       {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.i,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
-      {v:'결과 보기',link:APPBASE()+(isSv(it)?'?sv=':'?no=')+it.no},
-      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:isSv(it)?{v:'수정하기',link:svEditUrl(it.no)}:'',
+      {v:'결과 보기',link:APPBASE()+(it.cp?'?'+it.cp+'=':'?no=')+it.no},
+      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:it.cp?{v:it.cp==='mk'?'이실장 목록':'수정하기',link:cpEdit(it).u}:'',
       dgSure(d)?{v:'수정하기',link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':'')]);});
   const ks=DGKEYS();
   if(ks.length){out.push([]);out.push(['','당근번호','거래','종류','당근 매물','결과','위반','중요','확인','권고','주요 지적','당근 보기','뱅크 짝','당근 수정'].map(h=>({v:h,s:'head'})));
@@ -265,9 +299,15 @@ $('#csvBtn').addEventListener('click',()=>{
 armButton($('#clrBtn'),'점검 목록 지우기','한 번 더 누르면 지웁니다',async()=>{if(RUN)return;await clearBatch();B=null;RES={};$('#run').hidden=true;$('#start').hidden=false;});
 
 $('#listGo').addEventListener('click',async()=>{
-  const nos=[...new Set(($('#nos').value.match(/\d{6,12}/g)||[]))];
-  if(!nos.length){$('#listMsg').textContent='매물번호를 넣어 주세요.';return;}
-  try{await startBatchList($('#pin').value.trim(),nos.map(no=>({no})));$('#pin').value='';await load();}
+  const sel=($('#nosCp')&&$('#nosCp').value)||'bank';const seen=new Set();const items=[];
+  for(const tok of $('#nos').value.split(/[\n,，\t]+/).map(x=>x.trim()).filter(Boolean)){
+    let cp=sel,no='';const sv=svNoOf(tok),fo=fosNoOf(tok),mk=mkNoOf(tok),bk=(tok.match(/maemul_cd=(\d{6,12})/)||[])[1];
+    if(sv){cp='sv';no=sv;}else if(fo){cp='fos';no=fo;}else if(mk){cp='mk';no=mk;}else if(bk){cp='bank';no=bk;}else no=(tok.match(/\d{5,12}/)||[''])[0];
+    if(!no||seen.has(cp+no))continue;seen.add(cp+no);items.push(cp==='bank'?{no}:{no,cp});}
+  if(!items.length){$('#listMsg').textContent='매물번호를 넣어 주세요.';return;}
+  if(items.some(i=>i.cp==='sv')&&!svReady()){$('#listMsg').textContent='써브 매물은 확장 프로그램 '+NEED_EXT_SV+' 이상이 필요합니다.';return;}
+  if(items.some(i=>i.cp==='fos'||i.cp==='mk')&&!cpReady()){$('#listMsg').textContent='부동산포스·이실장 매물은 확장 프로그램 '+NEED_EXT_CP+' 이상이 필요합니다.';return;}
+  try{await startBatchList($('#pin').value.trim(),items);$('#pin').value='';await load();}
   catch(e){const m=e&&e.message;$('#listMsg').textContent=m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':m==='UNKNOWN'?'확장 프로그램을 2.1 이상으로 다시 설치하세요.':'시작하지 못했습니다.';}
 });
 

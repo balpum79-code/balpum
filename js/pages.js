@@ -4,6 +4,8 @@ const SITES=[
   {id:'bank',name:'부동산뱅크',re:/^https:\/\/(?:www\.)?neonet\.co\.kr\//},
   {id:'daangn',name:'당근부동산',re:/^https:\/\/realty\.daangn\.com\//},
   {id:'serve',name:'부동산써브',re:/^https:\/\/(?:www\.)?serve\.co\.kr\//},
+  {id:'fos',name:'부동산포스',re:/^https:\/\/(?:www\.)?rfine\.kr\//},
+  {id:'mk',name:'이실장(매경부동산)',re:/^https:\/\/land\.mk\.co\.kr\//},
   {id:'naver',name:'네이버부동산',re:/^https:\/\/(?:[a-z]+\.)?land\.naver\.com\//},
 ];
 function siteOf(url){
@@ -45,6 +47,7 @@ function pageExtract(pg){
   const site=siteOf(pg.url);
   if(pg.sel&&pg.sel.trim().length>20)return Object.assign(genericExtract(pg.sel,pg,site),{from:'sel'});
   if(site.id==='bank'&&pg.html&&typeof bankExtract==='function'){try{const x=bankExtract(pg.html);if(x.ok)return Object.assign(x,{site,miss:[]});}catch(e){}}
+  if((site.id==='fos'||site.id==='mk')&&pg.html&&typeof fosExtract==='function'){try{const x=site.id==='fos'?fosExtract(pg.html,pg.url):mkExtract(pg.html,pg.url);if(x.ok)return Object.assign(x,{site,miss:pageMiss(parse(x.text),x.text).filter(k=>k!=='중개사무소 등록번호'||!x.office.reg)});}catch(e){}}
   if(site.id==='serve'&&pg.text&&typeof serveExtract==='function'&&/매물번호/.test(pg.text)){try{const x=serveExtract({text:pg.text,fee:pg.fee||(pg.extra&&(pg.extra.pop||[]).find(t=>/관리비합계|부과방식/.test(t)))||'',kind:pg.kind||''});if(x.ok)return Object.assign(x,{site,miss:pageMiss(parse(x.text),x.text).filter(k=>k!=='중개사무소 등록번호'||!x.office.reg)});}catch(e){}}
   if(site.id==='daangn'&&pg.html&&typeof daangnExtract==='function'){try{const x=daangnExtract(pg.html);if(x.ok)return Object.assign(x,{site,miss:[]});}catch(e){}}
   const ex=pageExtra(pg);const wx=t=>ex?String(t||'')+'\n\n'+ex:String(t||'');

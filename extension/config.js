@@ -1,8 +1,8 @@
 /* 회사 기준값은 이 파일에 넣지 않습니다(설치 파일이 인터넷에 공개되므로).
    대표가 설정에서 입력하고 "설정 코드"로 직원 PC에 나눠 줍니다. */
-const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:'',daangn:'',cps:'',bldKey:'',serve:''};
+const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:'',daangn:'',cps:'',bldKey:'',serve:'',fos:''};
 /* 네이버 광고업체(쉼표 구분). 비어 있으면 예전 설정 — 부동산뱅크로 봄 */
-const AD_COMPANIES=['부동산뱅크','부동산써브','이실장','부동산포스','한방','부동산114','매경부동산'];
+const AD_COMPANIES=['부동산뱅크','부동산써브','이실장','부동산포스','한방','매경부동산'];
 function companyCps(c){const v=String((c&&c.cps)||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean);return v.length?v:['부동산뱅크'];}
 const usesBank=c=>companyCps(c).includes('부동산뱅크');
 function loadCompany(){return new Promise(res=>{try{chrome.storage.sync.get(['company'],r=>{res(Object.assign({},DEFAULT_COMPANY,(r&&r.company)||{}));});}catch(e){res(Object.assign({},DEFAULT_COMPANY));}});}

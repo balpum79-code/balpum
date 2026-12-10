@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "부동산 매물광고 검수기",
-  "version": "2.3.6",
-  "description": "부동산뱅크·부동산써브·당근·네이버부동산 등 매물 광고를 공인중개사법·고시 기준으로 검수합니다. 검수 기준은 웹에서 자동으로 최신화됩니다.",
+  "version": "2.3.7",
+  "description": "부동산뱅크·부동산써브·부동산포스·이실장(매경)·당근·네이버부동산 등 매물 광고를 공인중개사법·고시 기준으로 검수합니다. 검수 기준은 웹에서 자동으로 최신화됩니다.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "매물광고 검수 (이 화면 검수)",
@@ -29,7 +29,9 @@
   "host_permissions": [
     "https://www.neonet.co.kr/*",
     "https://realty.daangn.com/*",
-    "https://www.serve.co.kr/*"
+    "https://www.serve.co.kr/*",
+    "https://www.rfine.kr/*",
+    "https://land.mk.co.kr/*"
   ],
   "background": {
     "service_worker": "bg.js"

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사무소 매물 일괄 점검 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.4">
+<link rel="stylesheet" href="css/style.css?v=2.6.5">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -58,9 +58,16 @@ table.res tr.cur td{background:var(--pan)}
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="svHome" placeholder="써브 중개사무소 홈 주소 (…serve.co.kr)" style="min-width:18em"><input id="svPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="대표 비밀번호" style="width:10em"><button type="button" class="pri" id="svGo" style="white-space:nowrap">써브 매물 전체 점검</button></div>
       <p class="sm" id="svMsg" style="margin:6px 0 0"></p>
     </div>
+    <div style="margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--pan)">
+      <h3 style="margin:0;font-size:18px">부동산포스 매물 점검</h3>
+      <p class="sm" style="margin:6px 0 0">포스 중개사무소 홈(업체매물)에 올라 있는 매물을 모두 읽어 검수합니다. 포스 공개 화면을 3초 간격으로 읽으니 매물 100건에 5분쯤 걸립니다. 보기만 하고 아무것도 고치지 않습니다.</p>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="fosHome" placeholder="포스 업체매물 주소 (…PK_ID=숫자)" style="min-width:18em"><input id="fosPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="대표 비밀번호" style="width:10em"><button type="button" class="pri" id="fosGo" style="white-space:nowrap">포스 매물 전체 점검</button></div>
+      <p class="sm" id="fosMsg" style="margin:6px 0 0"></p>
+    </div>
+    <p class="sm" style="margin:14px 0 0"><b>이실장</b>은 공개 중개사무소 목록이 없어, 이실장 <b>매물광고 → 엑셀다운</b>으로 받은 "매경 매물번호"를 아래 "매물번호를 직접 붙여넣어 점검하기"에 붙여넣고 업체를 "이실장(매경)"으로 고르세요.</p>
     <details style="margin-top:14px"><summary>매물번호를 직접 붙여넣어 점검하기</summary>
       <div class="form2">
-        <div><label for="nos">매물번호 (여러 개, 줄바꿈·쉼표 구분)</label><textarea id="nos" rows="5" placeholder="147410206&#10;147533675"></textarea></div>
+        <div><label for="nos" style="white-space:nowrap">매물번호·링크 (여러 개, 줄바꿈·쉼표 구분)</label><select id="nosCp" aria-label="숫자만 넣은 번호의 업체" style="margin:4px 0 6px"><option value="bank">숫자만 넣은 번호: 부동산뱅크</option><option value="sv">숫자만 넣은 번호: 부동산써브</option><option value="fos">숫자만 넣은 번호: 부동산포스</option><option value="mk">숫자만 넣은 번호: 이실장(매경)</option></select><textarea id="nos" rows="5" placeholder="147410206&#10;147533675"></textarea></div>
         <div><label for="pin">대표 비밀번호</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><p style="margin-top:10px"><button type="button" class="pri" id="listGo">점검 시작</button></p><p class="sm" id="listMsg"></p></div>
       </div>
     </details>
@@ -100,15 +107,16 @@ table.res tr.cur td{background:var(--pan)}
     </section>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.4"></script>
-<script src="js/engine.js?v=2.6.4"></script>
-<script src="js/kb.js?v=2.6.4"></script>
-<script src="js/extract.js?v=2.6.4"></script>
-<script src="js/daangn.js?v=2.6.4"></script>
-<script src="js/serve.js?v=2.6.4"></script>
-<script src="js/license.js?v=2.6.4"></script>
-<script src="js/xlsx.js?v=2.6.4"></script>
-<script src="js/bld.js?v=2.6.4"></script>
-<script src="js/batch.js?v=2.6.4"></script>
+<script src="js/bridge.js?v=2.6.5"></script>
+<script src="js/engine.js?v=2.6.5"></script>
+<script src="js/kb.js?v=2.6.5"></script>
+<script src="js/extract.js?v=2.6.5"></script>
+<script src="js/daangn.js?v=2.6.5"></script>
+<script src="js/serve.js?v=2.6.5"></script>
+<script src="js/cps.js?v=2.6.5"></script>
+<script src="js/license.js?v=2.6.5"></script>
+<script src="js/xlsx.js?v=2.6.5"></script>
+<script src="js/bld.js?v=2.6.5"></script>
+<script src="js/batch.js?v=2.6.5"></script>
 </body>
 </html>
