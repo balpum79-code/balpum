@@ -91,7 +91,7 @@ function draw(){
     const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
-    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(isSv(it)?'<div><a class="sm ed" data-win="sv_edit" href="'+H(SV_ADMIN)+'" target="_blank" rel="noopener">써브 관리 ↗</a></div>':'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(isSv(it)?'<div><a class="sm ed" data-win="sv_edit_'+H(it.no)+'" href="'+H(svEditUrl(it.no))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
   drawDg();
@@ -238,7 +238,7 @@ function table(){
       {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.i,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
       {v:'결과 보기',link:APPBASE()+(isSv(it)?'?sv=':'?no=')+it.no},
-      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:isSv(it)?{v:'써브 매물관리',link:SV_ADMIN}:'',
+      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:isSv(it)?{v:'수정하기',link:svEditUrl(it.no)}:'',
       dgSure(d)?{v:'수정하기',link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':'')]);});
   const ks=DGKEYS();
   if(ks.length){out.push([]);out.push(['','당근번호','거래','종류','당근 매물','결과','위반','중요','확인','권고','주요 지적','당근 보기','뱅크 짝','당근 수정'].map(h=>({v:h,s:'head'})));

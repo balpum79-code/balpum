@@ -2,7 +2,11 @@
    확장 프로그램이 써브 화면을 창으로 열어 상세 칸 글(text)과 관리비 상세보기 팝업 글(fee)을 읽어 온다.
    항목 이름은 부동산뱅크·당근과 같게 맞춘다(같은 검수 규칙이 그대로 적용되게). */
 const SV_BASE='https://www.serve.co.kr/';
-const SV_ADMIN=SV_BASE+'mypage/articleRegistList'; /* 써브 "등록 매물" 관리 화면(로그인 필요) — 매물별 수정 주소는 아직 확인 전이라 목록 화면으로 */
+/* 써브 중개사 화면(통합매물관리, ma.serve.co.kr — 로그인 필요). 매물번호는 공개 화면 atcl과 같은 번호(atclNo).
+   수정: 등록 리스트의 수정과 같은 주소(type=articleUpdate) — 2026.12.10 써브 화면 코드에서 확인 */
+const SV_MA='https://ma.serve.co.kr/';
+const SV_ADMIN=SV_MA+'good/articleRegistList';
+const svEditUrl=no=>{no=String(no||'').replace(/\D/g,'');return no?SV_MA+'good/articleRegistManage?atclNo='+no+'&type=articleUpdate':SV_ADMIN;};
 const svViewUrl=(no,m)=>SV_BASE+'good/map?m='+(m||2)+'&lat=37.5&lng=127.0&atcl='+String(no).replace(/\D/g,'');
 /* 링크·"써브 337868073" → 매물번호 */
 function svNoOf(s){s=String(s||'').trim();let m=s.match(/serve\.co\.kr\/\S*?[?&]atcl=(\d{6,12})/);if(m)return m[1];m=s.match(/^(?:부동산)?써브\s*[:#]?\s*(\d{6,12})$/);return m?m[1]:'';}
@@ -86,4 +90,4 @@ function svPost(r,x){
   if(x&&x.aptNoAddr){const o=r.out.find(o=>o.id==='B1b');if(o){o.lv='r';o.id='SV1';o.cat='플랫폼';o.t='써브 매물정보 칸에는 단지명·동만 보입니다 — 지번은 써브 "단지정보"에 나옵니다';o.d=(x.fields&&x.fields['소재지'])||'';o.b='명시사항 고시 제6조1호나목 (주택은 지번까지) — 써브는 단지 주소를 단지정보 칸에 보여 줌';o.fine=null;o.fix='써브에 매물을 올릴 때 단지(동)를 맞게 골랐는지만 확인하세요. 상세설명에 지번 주소를 함께 적어 두면 더 확실합니다.';}}
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
   return r;}
-if(typeof module!=='undefined')module.exports={svNoOf,svOfficeOf,serveExtract,svPost,svViewUrl,SV_ADMIN,SV_LABELS};
+if(typeof module!=='undefined')module.exports={svNoOf,svOfficeOf,serveExtract,svPost,svViewUrl,svEditUrl,SV_ADMIN,SV_LABELS};
