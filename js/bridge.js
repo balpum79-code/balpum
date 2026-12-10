@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.2';
+const APP_VERSION='2.6.3';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null};
@@ -56,6 +56,11 @@ const LATEST_EXT='2.3.4'; /* 배포 중인 확장 프로그램 최신 버전 —
 const dgReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_DG);
 async function dgIndex(force){if(!dgReady())throw new Error('OLDEXT');return await ext('dgIndex',{force:!!force},150000);}
 async function dgFetch(id){if(!dgReady())throw new Error('OLDEXT');return await ext('dgArticle',{id},30000);}
+/* 부동산써브 (확장 프로그램 2.3.6 이상) */
+const NEED_EXT_SV='2.3.6';
+const svReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_SV);
+async function svFetchExt(no,m){if(!svReady())throw new Error('OLDEXT');return await ext('svFetch',{no,m:m||''},120000);}
+async function svOfficeExt(id,start,n){if(!svReady())throw new Error('OLDEXT');return await ext('svOffice',{id,start,n},240000);}
 function openOptions(){if(EXT.ready)ext('openOptions').catch(()=>{});}
 /* 두 번 눌러야 실행되는 버튼 */
 function armButton(btn,label,armedLabel,fn){let t=null;btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(btn.dataset.armed){clearTimeout(t);delete btn.dataset.armed;btn.textContent=label;fn();return;}btn.dataset.armed='1';btn.textContent=armedLabel;t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=label;},3000);});}

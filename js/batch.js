@@ -12,7 +12,7 @@ const sleep=ms=>new Promise(r=>{if(W){const id=++_wid;_wp[id]=r;W.postMessage({i
 async function wait(ms,label){const end=Date.now()+ms;while(!STOP&&Date.now()<end){if(label)status(label(Math.ceil((end-Date.now())/1000)));await sleep(Math.min(1000,end-Date.now()));}}
 
 function status(t,err){const s=$('#status');s.textContent=t||'';s.style.color=err?'var(--red)':'';}
-const ERRN={BLOCKED:'부동산뱅크 일시 차단',NOTFOUND:'노출 안 됨(종료·비공개·번호 오류)',PARSE:'화면을 읽지 못함',NET:'연결 실패',TIMEOUT:'응답 없음',BADNO:'번호 오류'};
+const ERRN={GONE:'써브에서 노출 중이 아님(종료·거래완료)',BUSY:'써브 화면 읽는 중',CLOSED:'써브 창이 닫힘',NOPERM:'확장 프로그램 권한 없음(업데이트 필요)',OLDEXT:'확장 프로그램 업데이트 필요',BLOCKED:'부동산뱅크 일시 차단',NOTFOUND:'노출 안 됨(종료·비공개·번호 오류)',PARSE:'화면을 읽지 못함',NET:'연결 실패',TIMEOUT:'응답 없음',BADNO:'번호 오류'};
 const fmtDur=s=>s>=3600?Math.floor(s/3600)+'시간 '+Math.round(s%3600/60)+'분':s>=60?Math.round(s/60)+'분':s+'초';
 const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
@@ -91,14 +91,28 @@ function draw(){
     const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
     const title=(r&&r.title)||it.name||'';
-    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="./?no='+H(it.no)+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(isSv(it)?'<div><a class="sm ed" data-win="sv_edit" href="'+H(SV_ADMIN)+'" target="_blank" rel="noopener">써브 관리 ↗</a></div>':'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
   drawDg();
 }
 document.querySelectorAll('.tally button').forEach(b=>b.addEventListener('click',()=>{FILTER=b.dataset.f;document.querySelectorAll('.tally button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();}));
 
+/* 부동산써브 매물: 목록을 읽을 때 상세 칸 글도 함께 읽어 둠(pg). 없으면 매물번호로 써브 화면을 열어 읽음 */
+async function checkSv(it){
+  const g=it.pg&&it.pg.text?it.pg:await svFetchExt(it.no,it.m);
+  const x=serveExtract({text:g.text,fee:g.fee||'',kind:it.kind||''});if(!x.ok)throw new Error('PARSE');
+  let r=svPost(check(x.text,CO,x.type),x);
+  let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=svPost(bldPost(r,J),x);}
+  const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  return {st:'ok',cp:'sv',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||it.name||'').slice(0,60),bk:{f:x.fields,t:String(x.title||'').slice(0,80)},
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
+}
+const isSv=it=>!!(it&&it.cp==='sv');
+const noLink=it=>isSv(it)?'./?sv='+it.no:'./?no='+it.no;
 async function checkOne(it){
+  if(isSv(it))return await checkSv(it);
   const g=await bankFetch(it.no);
   const x=bankExtract(g.html);if(!x.ok)throw new Error('PARSE');
   let r=check(x.text,CO,x.type);
@@ -145,11 +159,13 @@ async function runAll(onlyErr){
   $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
   if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await saveBatch(RES);}
   const todo=B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
-  if(todo.length)await dgPrep();
+  const hasBank=B.items.some(it=>!isSv(it))||!!B.dgOnly;
+  if(todo.length&&hasBank)await dgPrep();
   let first=true,blocked=0;
   for(let i=0;i<todo.length&&!STOP;i++){
     const it=todo[i];
-    if(!first)await wait(GAP+Math.round(Math.random()*JIT),s=>'다음 매물까지 '+s+'초 · '+(i)+'/'+todo.length);
+    if(!first&&!isSv(it))await wait(GAP+Math.round(Math.random()*JIT),s=>'다음 매물까지 '+s+'초 · '+(i)+'/'+todo.length);
+    else if(!first&&!(it.pg&&it.pg.text))await sleep(1500);
     if(STOP)break;first=false;
     CURNO=it.no;draw();status('매물 '+it.no+' 읽는 중… ('+(i+1)+'/'+todo.length+')');
     try{RES[it.no]=await checkOne(it);dgDedupe(it.no);blocked=0;}
@@ -161,13 +177,14 @@ async function runAll(onlyErr){
         await wait(BLOCK_WAIT,s=>'부동산뱅크가 잠시 차단했습니다. '+fmtDur(s)+' 뒤 저절로 이어서 합니다. (이 사이 한 건 검수도 쉬어 주세요)');
         i--;continue;
       }
+      if(m==='CLOSED'&&isSv(it)){RES[it.no]={st:'err',err:m,at:Date.now()};status('써브 창이 닫혀 멈췄습니다. "이어서 점검"을 누르면 남은 매물부터 합니다.',true);STOP=true;break;}
       if(m==='NOEXT'||m==='TIMEOUT'){status('확장 프로그램이 응답하지 않습니다. chrome://extensions에서 검수기를 새로고침한 뒤 "이어서 점검"을 누르세요.',true);STOP=true;break;}
       RES[it.no]={st:'err',err:m,at:Date.now()};
     }
     CURNO=null;await saveBatch(RES);draw();
   }
   CURNO=null;
-  if(!STOP){const c0=counts();if(c0.done===c0.all){if(!DGIDX)await dgPrep();if(DGIDX)await dgPhase();}}
+  if(!STOP&&hasBank){const c0=counts();if(c0.done===c0.all){if(!DGIDX)await dgPrep();if(DGIDX)await dgPhase();}}
   RUN=false;
   $('#goBtn').disabled=false;$('#stopBtn').disabled=true;$('#clrBtn').disabled=false;
   const c=counts();
@@ -178,6 +195,28 @@ async function runAll(onlyErr){
 }
 $('#goBtn').addEventListener('click',()=>runAll(false));
 /* 당근 매물만 일괄 점검(부동산뱅크 없이) — 결과는 이 화면에만(엑셀 저장 가능) */
+/* 부동산써브 중개사무소 홈의 매물 전체 점검 */
+{const sh=$('#svHome');if(sh)sh.value=LS.get('svHome','')||'';}
+$('#svGo').addEventListener('click',async()=>{
+  const msg=t=>{$('#svMsg').textContent=t;};
+  const pin=$('#svPin').value.trim();if(!pin){msg('대표 비밀번호를 넣어 주세요.');return;}
+  if(!svReady()){msg('확장 프로그램을 '+NEED_EXT_SV+' 이상으로 업데이트해야 써브 매물을 읽을 수 있습니다.');return;}
+  const id=svOfficeOf($('#svHome').value)||svOfficeOf((CO&&CO.serve)||'');if(!id){msg('써브 중개사무소 홈 주소를 넣어 주세요. 써브 매물 상세 아래 "광고주"에 보이는 …serve.co.kr 주소입니다.');return;}
+  try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){msg(m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.');return;}}
+  LS.set('svHome',id);$('#svGo').disabled=true;
+  const rows=[];let start=0,count=0;
+  try{do{msg('써브 중개사무소 화면에서 매물을 읽는 중… '+start+(count?'/'+count:'')+'건 (써브 창을 닫지 마세요)');
+      const r=await svOfficeExt(id,start,40);count=r.count||0;rows.push(...(r.rows||[]));start+=40;}while(start<count);}
+  catch(e){const m=e&&e.message;msg(m==='NONE'?'이 써브 중개사무소 홈에 올라 있는 매물이 없습니다.':m==='NOSV'?'써브 중개사무소 홈 주소를 확인해 주세요.':m==='CLOSED'?'써브 창이 닫혀 멈췄습니다. 다시 누르세요.':m==='BUSY'?'써브 화면을 읽는 중입니다. 잠시 뒤 다시 누르세요.':'써브 매물 목록을 읽지 못했습니다('+(m||'오류')+').');$('#svGo').disabled=false;return;}
+  const SVM=t=>/아파트|오피스텔|분양권|도시형|주상/.test(t)?'1':/원룸|투룸|쓰리룸/.test(t)?'3':/상가|사무실|점포|지식산업/.test(t)?'4':/빌딩|공장|창고|토지|건물/.test(t)?'5':'2';
+  const items=rows.filter(x=>x.no).map(x=>{const c=String(x.card||'').split('\n');const dm=String(x.card||'').match(/(매매|전세|월세|단기임대)/);
+    return {no:x.no,cp:'sv',m:SVM(x.type||''),deal:dm?dm[1]:'',kind:String(x.type||''),name:(c[1]||'').slice(0,60),pg:x.text?{url:svViewUrl(x.no,SVM(x.type||'')),text:x.text,fee:x.fee||''}:undefined};});
+  const miss=rows.length-items.length;
+  try{await startBatchList(pin,items);}catch(e){msg(e&&e.message==='EMPTY'?'써브 매물 번호를 하나도 읽지 못했습니다.':'시작하지 못했습니다.');$('#svGo').disabled=false;return;}
+  $('#svPin').value='';$('#svGo').disabled=false;msg('');
+  await load();if(miss)status('써브 목록 '+rows.length+'건 중 '+miss+'건은 번호를 읽지 못해 뺐습니다. 나머지 '+items.length+'건을 점검합니다.');
+  if(B&&B.items.length)await runAll(false);
+});
 $('#dgOnlyGo').addEventListener('click',async()=>{
   const pin=$('#dgPin').value.trim();if(!pin){$('#dgOnlyMsg').textContent='대표 비밀번호를 넣어 주세요.';return;}
   try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){$('#dgOnlyMsg').textContent=m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.';return;}}
@@ -198,8 +237,8 @@ function table(){
     out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',
       {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.i,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):lines.join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
-      {v:'결과 보기',link:APPBASE()+'?no='+it.no},
-      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:'',
+      {v:'결과 보기',link:APPBASE()+(isSv(it)?'?sv=':'?no=')+it.no},
+      r&&r.gbn?{v:'수정하기',link:agencyEditUrl(it.no,r.gbn)}:isSv(it)?{v:'써브 매물관리',link:SV_ADMIN}:'',
       dgSure(d)?{v:'수정하기',link:dgEditUrl(d.id)}:dgMaybe(d)?{v:'확인 필요',link:APPBASE()+'?no='+it.no}:(d.none?'없음':'')]);});
   const ks=DGKEYS();
   if(ks.length){out.push([]);out.push(['','당근번호','거래','종류','당근 매물','결과','위반','중요','확인','권고','주요 지적','당근 보기','뱅크 짝','당근 수정'].map(h=>({v:h,s:'head'})));

@@ -94,6 +94,91 @@ async function dgIndex(force){
   const items=(await dgCollect(biz)).map(x=>({id:String(x.id).replace(/\D/g,''),t:String(x.t||'').slice(0,300)})).filter(x=>x.id);
   const v={biz,at:Date.now(),items};await setLocal({dg_index:v});return v;
 }
+/* 부동산써브: 공개 매물 화면(지도 오른쪽 상세 칸)을 창으로 열어 읽기만 함. 써브 내부 자료 주소는 부르지 않음.
+   한 건: 매물번호 주소로 열기(종류 칸 m이 다르면 머리 글이 비어 다른 m으로 다시) / 일괄: 중개사무소 홈(매물 목록)에서 매물을 하나씩 눌러 읽음 */
+const SV='https://www.serve.co.kr/';
+const svUrl=(no,m)=>SV+'good/map?m='+m+'&lat=37.5&lng=127.0&atcl='+no;
+async function SVPAGE(mode,want,max){
+  const sl=ms=>new Promise(r=>setTimeout(r,ms));
+  const T=s=>String(s||'').replace(/ /g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n').trim();
+  const wrap=()=>document.querySelector('.t-map-saleDetail-wrap');
+  const has=(w,no)=>w&&new RegExp('매물번호\\s*'+no+'(?!\\d)').test(String(w.innerText||'').replace(/\s+/g,' '));
+  async function readOne(no,limit){
+    const t0=Date.now();let w=null;
+    while(Date.now()-t0<limit){w=wrap();if(has(w,no))break;
+      if(w&&/현재 노출중인 매물이 아닙니다/.test(w.innerText||'')&&!/매물번호/.test(w.innerText||''))return {no,gone:true};
+      w=null;await sl(300);}
+    if(!w)return {no,err:'NOTFOUND'};
+    await sl(500);
+    const tx=T(w.innerText); /* 관리비 팝업을 열기 전 글(팝업이 상세설명 칸 안에 끼어 보이므로) */
+    let fee='';const btn=[...w.querySelectorAll('button,a')].find(b=>(b.innerText||'').trim()==='상세보기');
+    if(btn){try{btn.click();}catch(e){}await sl(900);
+      const p=[...document.querySelectorAll('div')].filter(e=>/관리비 상세/.test(e.innerText||'')&&/관리비합계|부과방식/.test(e.innerText||'')).sort((a,b)=>a.innerText.length-b.innerText.length)[0];
+      if(p){fee=T(String(p.innerText||'').replace(/\t+/g,' : '));const cl=[...p.querySelectorAll('button')].find(b=>/닫기|close/i.test((b.innerText||'')+' '+(b.getAttribute('aria-label')||'')+' '+String(b.className||'')));if(cl){try{cl.click();}catch(e){}}}}
+    return {no,text:tx.slice(0,20000),fee:fee.slice(0,2000),undef:/undefined/.test(tx.split('매물번호')[0].slice(0,800))};
+  }
+  if(mode==='one')return await readOne(String(want),12000);
+  /* 중개사무소 홈: 목록 카드를 하나씩 눌러(보기만) 매물번호와 상세 칸을 읽음. 오래 걸리므로 start부터 n개씩 나눠서 */
+  const start=+want||0;
+  const t0=Date.now();while(Date.now()-t0<25000&&!document.querySelector('div.tag'))await sl(500);
+  const total=+((String(document.body.innerText||'').match(/조회결과\s*([\d,]+)\s*건/)||[])[1]||'0').replace(/,/g,'');
+  const cards=()=>[...document.querySelectorAll('div.tag')].map(t=>t.closest('li')).filter(Boolean);
+  if(!cards().length)return {ok:false,error:/조회결과\s*0\s*건/.test(document.body.innerText||'')?'NONE':'EMPTY'};
+  for(let i=0;i<60&&cards().length<total;i++){const c=cards();c[c.length-1].scrollIntoView({block:'end'});await sl(700);}
+  const all=cards();const out=[];let prev=new URL(location.href).searchParams.get('atcl');
+  for(const li of all.slice(start,start+(max||40))){
+    const card=T(li.innerText).slice(0,400);const type=T((li.querySelector('.type')||{}).innerText||'');
+    try{(li.querySelector('a,button,div')||li).click();}catch(e){}
+    let a=null;const t1=Date.now();while(Date.now()-t1<6000){await sl(150);a=new URL(location.href).searchParams.get('atcl');if(a&&a!==prev)break;}
+    if(!a||a===prev){out.push({no:'',card,type,err:'NOCLICK'});continue;}
+    prev=a;const r=await readOne(a,10000);out.push(Object.assign(r,{card,type}));
+  }
+  return {ok:true,total,count:all.length,rows:out};
+}
+let svBusy=null,svWinId=null,svIdle=null;
+async function svTab(url){
+  clearTimeout(svIdle);
+  if(svWinId!=null){try{const w=await chrome.windows.get(svWinId,{populate:true});const t=w.tabs&&w.tabs[0];if(t){await chrome.tabs.update(t.id,{url});return t.id;}}catch(e){svWinId=null;}}
+  const w=await chrome.windows.create({url,type:'popup',width:1280,height:900,focused:true});svWinId=w.id;
+  const t=w.tabs&&w.tabs[0];if(!t)throw new Error('NOTAB');return t.id;
+}
+function svDone(){clearTimeout(svIdle);svIdle=setTimeout(async()=>{if(svBusy)return;if(svWinId!=null){try{await chrome.windows.remove(svWinId);}catch(e){}svWinId=null;}},45000);}
+async function svReady(tabId){const t0=Date.now();await new Promise(r=>setTimeout(r,1200));
+  while(Date.now()-t0<25000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}
+    if(tab.status==='complete'&&/^https:\/\/www\.serve\.co\.kr\//.test(tab.url||''))return;await new Promise(r=>setTimeout(r,600));}throw new Error('TIMEOUT');}
+async function svRun(tabId,args){let rs;
+  try{rs=await chrome.scripting.executeScript({target:{tabId},func:SVPAGE,args});}catch(e){throw new Error(/error page/i.test(String(e&&e.message))?'NET':'NOPERM');}
+  return rs&&rs[0]&&rs[0].result;}
+function svLock(fn){if(svBusy)throw new Error('BUSY');svBusy=(async()=>{try{return await fn();}finally{svBusy=null;svDone();}})();return svBusy;}
+/* 한 건: m(종류 칸) 추측 순서대로 열어 머리 글(면적·층)이 제대로 나오는 것을 씀 */
+const SV_M={'1':[1,2,3,4,5],'2':[2,1,3,4,5],'3':[3,2,1,4,5],'4':[4,5,2,1,3],'5':[5,4,2,1,3]};
+function svFetch(no,m){
+  if(!/^\d{6,12}$/.test(String(no)))throw new Error('BADNO');
+  return svLock(async()=>{
+    let last=null;
+    for(const mm of (SV_M[String(m||'')]||SV_M['2'])){
+      const tabId=await svTab(svUrl(no,mm));await svReady(tabId);
+      let r;try{r=await svRun(tabId,['one',String(no)]);}
+      catch(e){if((e&&e.message)!=='NET')throw e;try{await chrome.tabs.reload(tabId);}catch(e2){throw new Error('CLOSED');}await svReady(tabId);r=await svRun(tabId,['one',String(no)]);} /* 처음 열 때 오류 화면이면 한 번 새로고침 */
+      if(!r)throw new Error('NET');if(r.gone)throw new Error('GONE');if(r.err)throw new Error(r.err);
+      last=Object.assign(r,{url:svUrl(no,mm),m:mm});if(!r.undef)return last;
+    }
+    return last;
+  });
+}
+function svOffice(id,start,n){
+  id=String(id||'').trim().replace(/^https?:\/\//,'').replace(/\.serve\.co\.kr.*$/,'');if(!/^[\w-]{3,40}$/.test(id))throw new Error('NOSV');
+  start=Math.max(0,+start||0);n=Math.min(60,Math.max(1,+n||40));
+  return svLock(async()=>{
+    const want=SV+'good/map?bi='+encodeURIComponent(id)+'&m=1';let tabId=null;
+    if(start>0&&svWinId!=null){try{const w=await chrome.windows.get(svWinId,{populate:true});const t=w.tabs&&w.tabs[0];if(t&&/^https:\/\/www\.serve\.co\.kr\/good\/map/.test(t.url||''))tabId=t.id;}catch(e){svWinId=null;}}
+    if(tabId==null){tabId=await svTab(want);await svReady(tabId);}
+    let r;try{r=await svRun(tabId,['office',String(start),n]);}
+    catch(e){if((e&&e.message)!=='NET'||start>0)throw e;try{await chrome.tabs.reload(tabId);}catch(e2){throw new Error('CLOSED');}await svReady(tabId);r=await svRun(tabId,['office',String(start),n]);}
+    if(!r)throw new Error('NET');if(!r.ok)throw new Error(r.error||'ERR');
+    return r;
+  });
+}
 /* ── 이 화면 검수: 사람이 보고 있는 매물 화면의 글을 읽어 검수 화면으로 (activeTab — 누른 탭만, 사이트별 권한 없이) ── */
 async function GRAB(selMode){
   try{
@@ -212,7 +297,7 @@ async function fetchPage(u){
 const getLocal=k=>new Promise(res=>chrome.storage.local.get([k],r=>res(r&&r[k])));
 const setLocal=o=>new Promise(res=>chrome.storage.local.set(o,res));
 const delLocal=k=>new Promise(res=>chrome.storage.local.remove(k,res));
-function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80)})).filter(x=>/^\d{6,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
+function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80),...(x.cp==='sv'?{cp:'sv',m:String(x.m||'').slice(0,2),pg:x.pg&&typeof x.pg==='object'?{url:String(x.pg.url||'').slice(0,300),text:String(x.pg.text||'').slice(0,9000),fee:String(x.pg.fee||'').slice(0,2000)}:undefined}:{})})).filter(x=>/^\d{6,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
 async function needPin(pin){const l=await loadLock();if(!l)throw new Error('NOLOCK');if(!(await checkPin(String(pin||''))))throw new Error('PIN');}
 async function handle(type,p){
   switch(type){
@@ -226,6 +311,8 @@ async function handle(type,p){
     case 'openOptions':chrome.runtime.openOptionsPage();return true;
     case 'dgArticle':return await dgArticle(String(p.id||''));
     case 'dgIndex':return await dgIndex(!!p.force);
+    case 'svFetch':return await svFetch(String(p.no||''),String(p.m||''));
+    case 'svOffice':return await svOffice(p.id,p.start,p.n);
     case 'getLockState':return {locked:!!(await loadLock()),empty:companyEmpty(await loadCompany())};
     case 'getBatch':return (await getLocal('batch'))||null;
     case 'saveBatch':{const b=await getLocal('batch');if(!b)return false;const res=(p.results&&typeof p.results==='object')?p.results:{};b.results=res;await setLocal({batch:b});return true;}
