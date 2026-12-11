@@ -164,7 +164,7 @@ function parse(text,forceType,S){
   // 주차
   /* 부동산뱅크 "상세정보" 탭의 주차여부는 "2.0 대 (세대기준)"처럼 세대당 대수로 나옴 */
   if(f.park){const v=f.park.v;const per=v.match(/세대당\s*([\d.]+)\s*대/)||v.match(/([\d.]+)\s*대\s*\(?\s*세대\s*기준/);const tot=v.replace(per?per[0]:'\u0000','').match(/(\d+(?:\.\d+)?)\s*대/);P.park={raw:v,per:per?+per[1]:null,total:tot?Math.round(+tot[1]):null};}
-  if(!P.park||(P.park.per==null&&P.park.total==null)){const per=t.match(/세대당\s*([\d.]+)\s*대/);const tot=t.match(/총\s*주차\s*(?:대수)?\s*[:：]?\s*(\d+)\s*대|주차\s*[:：]?\s*(?:총)?\s*(\d+)\s*대/);if(per||tot)P.park=Object.assign(P.park||{raw:''},{per:per?+per[1]:(P.park?P.park.per:null),total:tot?+(tot[1]||tot[2]):(P.park?P.park.total:null)});}
+  if(!P.park||(P.park.per==null&&P.park.total==null)){const per=t.match(/세대당\s*([\d.]+)\s*대/);const tot=t.match(/총\s*주차\s*(?:대수)?\s*[:：]?\s*(\d+)\s*대|주차\s*(?:대수)?\s*[:：]?\s*(?:건축물\s*대장\s*(?:상|기준)?\s*)?(?:총)?\s*(\d+)\s*대/);if(per||tot)P.park=Object.assign(P.park||{raw:''},{per:per?+per[1]:(P.park?P.park.per:null),total:tot?+(tot[1]||tot[2]):(P.park?P.park.total:null)});}
   // 사용승인
   if(f.appr){P.appr=parseDate(f.appr.v);P.apprLabel=f.appr.label;}
   // 입주
@@ -406,7 +406,11 @@ function check(text,S,forceType){
     const pkNo=/주차\s*[:：]?\s*(?:불가|불가능|없음|안\s*됨|X)/.test(t);
     if((!pk||(pk.total==null&&pk.per==null))&&pkNo){list.push({g:'매물',k:'주차대수',ok:'warn',v:'불가'});add({id:'B10',lv:'w',cat:'명시사항',t:'"주차 불가"만 있고 주차대수가 없습니다',d:(findLine(P,/주차\s*[:：]?\s*(?:불가|불가능|없음|안\s*됨|X)/)||{text:''}).text.trim(),b:'명시사항 고시 제6조10호 (건축물대장상 주차대수 또는 세대당 주차대수)',fine:50,fix:'대장상 주차대수를 숫자로 쓰세요. 없으면 "주차 0대"처럼 씁니다.'});}
     else if(!pk||(pk.total==null&&pk.per==null)){list.push({g:'매물',k:'주차대수',ok:false,v:pk?pk.raw:''});add({id:'B10',lv:'v',cat:'명시사항',t:'광고 화면에 주차대수(숫자)가 나오지 않습니다',d:pk&&pk.raw?'주차 "'+pk.raw+'"만 있고 숫자가 없습니다':'매물 화면에 "총주차대수" 칸이 없습니다 — 매물 등록 때 주차대수 칸을 비워 둔 것으로 보입니다',b:'명시사항 고시 제6조10호 (건축물대장상 총 주차대수 또는 세대당 주차대수) — 등록 칸이든 상세설명이든 광고 화면에 숫자로 보이면 됩니다',fine:50,fix:'상세설명에 따로 쓸 필요 없이, 매물 등록(수정) 화면의 "총 주차대수"와 "세대당 주차대수" 칸에 건축물대장 숫자를 넣으세요. 부동산뱅크는 두 칸을 모두 넣어야 네이버에도 그 값이 나오고, 하나만 넣거나 비우면 네이버 단지정보 값이 대신 나와 대장과 다를 수 있습니다. 건축물대장에 주차장이 없으면(0대) 총 주차대수 0, 세대당 주차대수 0을 넣으세요 — 총 주차대수 0은 화면에 "-"로 보이지만 세대당 0은 "세대당 0대"로 보입니다. 세대당 칸이 없는 매물 종류(상가 등)는 상세설명에 "주차 0대(건축물대장상 주차장 없음)"라고 쓰세요. "가능", "100%"만으로는 부족합니다.'});}
-    else ok('주차대수',(pk.total!=null?'총 '+pk.total+'대':'')+(pk.per!=null?' (세대당 '+pk.per+'대)':''));
+    else{ok('주차대수',(pk.total!=null?'총 '+pk.total+'대':'')+(pk.per!=null?' (세대당 '+pk.per+'대)':''));
+      /* 설명에 "주차 0대(건축물대장)"처럼 대장 숫자를 따로 적었는데 주차대수 칸 숫자와 다르면 — 칸에는 대장 숫자, 실제 대수는 함께 표시(고시 단서) */
+      const lm=t.match(/주차[^\n\d]{0,12}?(\d+)\s*대\s*\(?\s*(?:건축물\s*)?대장/)||t.match(/(?:건축물\s*)?대장[^\n\d]{0,10}?(?:총\s*)?주차[^\n\d]{0,6}?(\d+)\s*대/);
+      if(lm&&pk.total!=null&&+lm[1]!==pk.total&&!/대장/.test(pk.raw||''))add({id:'B10d',lv:'w',cat:'명시사항',t:'주차대수 칸('+pk.total+'대)과 설명의 건축물대장 주차대수('+lm[1]+'대)가 다릅니다',d:lm[0].trim(),mark:lm[0],b:'명시사항 고시 제6조10호 — 주차대수는 건축물대장상 주차대수(또는 세대당)를 표시하고, 실제 사용 가능한 대수가 다르면 함께 표시',fine:50,
+        fix:'주차대수 칸에는 건축물대장 숫자('+lm[1]+'대)를 넣고, 실제로 세울 수 있는 대수는 설명에 "건축물대장 '+lm[1]+'대, 실제 '+pk.total+'대 주차 가능(집 앞 도로)"처럼 함께 쓰세요.'});}
     // 관리비
     const fe=P.fee;
     if(!fe){if(T==='house'){list.push({g:'매물',k:'관리비',ok:'warn',v:''});add({id:'B11d',lv:'w',cat:'명시사항',t:'단독주택 관리비 표시를 확인하세요',b:'명시사항 고시 제6조11호 · 국토부 문답 Q24 (사용료 외 별도 관리비가 없으면 생략 가능)',fine:50,fix:'별도 관리비가 있으면 금액을 쓰고, 없으면 "관리비 없음(사용료 실비)"이라고 쓰세요.'});}else if(RESI&&P.whole&&(P.deal==='매매'||P.deal==='교환')){list.push({g:'매물',k:'관리비',ok:'warn',v:''});add({id:'B11w',lv:'w',cat:'명시사항',t:'건물 전체 매매 — 관리비 부과 현황을 적으세요',b:'명시사항 고시 제6조11호 (주택 관리비 월 평균액) · 감시센터 관리비 문답 10(모르면 사유 표시)',fine:50,fix:'세대별 관리비 부과 현황(예: "세대당 월 5만원, 공용전기·청소 포함")이나 확인할 수 없는 사유를 쓰세요.'});}
