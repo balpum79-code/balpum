@@ -7,10 +7,11 @@
 <style>
 body{width:360px;padding:16px}
 h1{font-size:20px;margin-bottom:10px}
-#f{display:flex;gap:8px;margin-top:12px}
+#f{display:flex;gap:8px;margin-top:4px}
+#f input{min-height:48px}#f button{min-height:48px;font-size:17px;padding:0 18px}
 [hidden]{display:none!important}
 .wide{width:100%;min-height:48px;font-size:17px}
-.hint{margin:6px 0 0;line-height:1.45}
+.hint{margin:6px 0 0;line-height:1.45;word-break:keep-all}
 #no{flex:1;font-size:18px;font-weight:700}
 .me{margin:10px 0 0;font-size:14px}
 ul{list-style:none;padding:0;margin:14px 0 0}
@@ -24,10 +25,10 @@ li .d{font-size:12px;color:var(--mut)}
 </head>
 <body>
 <h1>매물광고 검수</h1>
-<button type="button" id="page" class="pri wide">이 화면 검수</button>
-<p class="sm mut hint">지금 보고 있는 매물 화면(네이버부동산·광고업체·당근 등)을 읽어 검수합니다. 글을 드래그해 고른 뒤 누르면 고른 글만 검수합니다.</p>
+<form id="f" autocomplete="off"><input id="no" placeholder="네이버 매물번호 또는 링크" maxlength="300" aria-label="매물번호 또는 링크" autofocus><button class="pri" style="white-space:nowrap">검수</button></form>
+<p class="sm mut hint">네이버 매물번호(10자리)나 매물 링크를 넣으세요. 어느 광고업체로 올렸든 됩니다. 부동산뱅크·써브·포스·이실장·당근 번호도 됩니다.</p>
+<p class="sm hint" style="margin-top:10px">번호를 모르면 매물 화면을 연 채로 <button type="button" id="page" class="x" style="min-height:30px;padding:0 10px">이 화면 검수</button></p>
 <p id="pageMsg" class="sm" hidden></p>
-<form id="f" autocomplete="off"><input id="no" placeholder="네이버 매물번호 또는 링크" maxlength="300" aria-label="매물번호 또는 링크"><button>번호로 검수</button></form>
 <p class="me mut" id="me"></p>
 <div id="recent"></div>
 <p style="margin:8px 0 0"><button type="button" class="x" id="clear" hidden>기록 전체 삭제</button></p>

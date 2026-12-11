@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.11">
+<link rel="stylesheet" href="css/style.css?v=2.6.12">
 <link rel="icon" href="data:,">
 <style>
 .note{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)}
@@ -73,9 +73,10 @@ p,li{word-break:keep-all}
       <b>이렇게 쓰세요</b><br>
       · <b>새 사무소에 팔 때:</b> 아래 "새 사무소 추가"에 이름 → 코드 만들기 → <b>변경 저장</b> → 나온 코드를 그 사무소에 알려 주기. 그 사무소는 검수 화면 위 칸에 코드를 넣으면 됩니다.<br>
       · <b>입금이 안 되면:</b> 그 줄의 <b>정지</b> → <b>변경 저장</b>. 10분쯤 뒤 그 사무소의 모든 PC에서 검수가 막힙니다. 다시 열 때는 <b>재개</b> → <b>변경 저장</b>.<br>
+      · <b>일괄 점검:</b> 새로 만든 코드는 <b>꺼짐</b>(매물번호 검수만)입니다. 발품 코드처럼 일괄 점검을 쓸 코드만 <b>켜기</b> → <b>변경 저장</b>. 예전에 만든 코드는 켜져 있으니, 발품이 아닌 줄은 <b>끄기</b>를 눌러 주세요.<br>
       · 무엇을 바꾸든 마지막에 <b>변경 저장</b>을 눌러야 반영됩니다.
     </div>
-    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">일괄 점검</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     <h3 style="margin-top:22px">새 사무소 추가</h3>
     <div class="form2">
       <div><label for="nName">사무소 이름</label><input id="nName" placeholder="예: OO공인중개사사무소"></div>
@@ -85,8 +86,8 @@ p,li{word-break:keep-all}
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.11"></script>
-<script src="js/license.js?v=2.6.11"></script>
-<script src="js/admin.js?v=2.6.11"></script>
+<script src="js/bridge.js?v=2.6.12"></script>
+<script src="js/license.js?v=2.6.12"></script>
+<script src="js/admin.js?v=2.6.12"></script>
 </body>
 </html>

@@ -37,11 +37,13 @@ function draw(){
   $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
     '<td class="code">'+(x.code?H(x.code)+' <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</td>'+
     '<td><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></td>'+
+    '<td><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></td>'+
     '<td class="sm">'+H(x.e.t||'')+'</td>'+
-    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="5" class="mut">아직 없습니다.</td></tr>';
+    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="6" class="mut">아직 없습니다.</td></tr>';
 }
 $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tg!=null){const x=VIEW[+b.dataset.tg];x.e.on=!x.e.on;draw();dirty();}
+  else if(b.dataset.bt!=null){const x=VIEW[+b.dataset.bt];x.e.b=x.e.b===false;draw();dirty();}
   else if(b.dataset.cp!=null){try{await navigator.clipboard.writeText(VIEW[+b.dataset.cp].code);b.textContent='복사됨';}catch(x){}}
   else if(b.dataset.setc!=null){const x=VIEW[+b.dataset.setc];const v=prompt('이 줄의 사용 코드를 넣으면 관리 화면에 보관됩니다 (맞는 코드인지 확인합니다)','');if(v!=null&&licNorm(v)){if(await licHash(v)===x.h){x.code=licNorm(v);draw();dirty();}else alert('이 줄의 코드와 다릅니다.');}}
   else if(b.dataset.ren!=null){const x=VIEW[+b.dataset.ren];const v=prompt('사무소 이름',x.name||'');if(v!=null){x.name=v.trim();draw();dirty();}}
@@ -50,7 +52,7 @@ $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button')
 function dirty(){$('#saveMsg').textContent='저장하지 않은 변경이 있습니다.';}
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
-  VIEW.unshift({h,e:{on:true,exp:'',n:'',c:'',t:licToday()},name,code});draw();dirty();
+  VIEW.unshift({h,e:{on:true,exp:'',n:'',c:'',t:licToday(),b:false},name,code}); /* 새 코드는 매물번호 검수만(일괄 점검 꺼짐) */draw();dirty();
   $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span> — "변경 저장"을 눌러야 쓸 수 있습니다. 이 코드를 그 사무소 대표에게 전달하세요.';
   $('#nName').value='';});
 $('#save').addEventListener('click',async()=>{
@@ -58,7 +60,7 @@ $('#save').addEventListener('click',async()=>{
   if(lost&&!confirm('관리 비밀번호가 달라 이름·코드를 풀지 못한 사무소가 '+lost+'곳 있습니다. 이대로 저장하면 그 사무소들의 이름·코드는 지워집니다(정지·재개 상태는 그대로). 계속할까요?'))return;
   $('#save').disabled=true;$('#saveMsg').textContent='저장하는 중…';
   try{
-    const keys={};for(const x of VIEW){keys[x.h]={on:!!x.e.on,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};}
+    const keys={};for(const x of VIEW){keys[x.h]={on:!!x.e.on,b:x.e.b!==false,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};}
     const out={v:1,graceUntil:L.graceUntil||'',kdf:L.kdf,keys};
     const body={message:'사용 코드 변경 (관리 화면)',content:utf8b64(JSON.stringify(out,null,1)+'\n'),sha:SHA,branch:'main'};
     const r=await gh('PUT',body);SHA=r.content&&r.content.sha||SHA;L=out;

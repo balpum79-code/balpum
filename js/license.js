@@ -10,13 +10,14 @@ async function licHash(code){const d=new TextEncoder().encode(LIC_SALT+licNorm(c
 function licCode(co){let s='';try{s=localStorage.getItem(LIC_LS)||'';}catch(e){}return licNorm((co&&co.license)||s);}
 function licSave(code){try{localStorage.setItem(LIC_LS,licNorm(code));}catch(e){}}
 async function licLoad(){try{const r=await fetch('licenses.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
-/* → {ok, state:'ok'|'grace'|'offline'|'nocode'|'unknown'|'off'|'expired'|'offline-block', exp, until} */
+/* → {ok, state:'ok'|'grace'|'offline'|'nocode'|'unknown'|'off'|'expired'|'offline-block', exp, until, batch}
+   batch: 이 코드로 일괄 점검을 쓸 수 있는지(관리 화면의 "일괄 점검" 켜기). 예전에 만든 코드(b 칸 없음)는 켜진 것으로 봄. 코드 없이 쓰는 기간에는 일괄 점검 안 됨 */
 async function licCheck(co,codeOverride){
   const code=codeOverride!=null?licNorm(codeOverride):licCode(co);const today=licToday();
   const L=await licLoad();
   if(!L){
     let last=null;try{last=JSON.parse(localStorage.getItem(LIC_OK)||'null');}catch(e){}
-    if(code&&last&&last.h===await licHash(code)&&Date.now()-last.at<3*24*3600*1000)return {ok:true,state:'offline'};
+    if(code&&last&&last.h===await licHash(code)&&Date.now()-last.at<3*24*3600*1000)return {ok:true,state:'offline',batch:!!last.b};
     if(!code&&today<=LIC_GRACE_DEFAULT)return {ok:true,state:'grace',until:LIC_GRACE_DEFAULT};
     return {ok:false,state:'offline-block'};
   }
@@ -26,8 +27,9 @@ async function licCheck(co,codeOverride){
   if(!e)return {ok:false,state:'unknown'};
   if(!e.on)return {ok:false,state:'off'};
   if(e.exp&&today>e.exp)return {ok:false,state:'expired',exp:e.exp};
-  try{localStorage.setItem(LIC_OK,JSON.stringify({h,at:Date.now()}));}catch(x){}
-  return {ok:true,state:'ok',exp:e.exp||''};
+  const batch=e.b!==false;
+  try{localStorage.setItem(LIC_OK,JSON.stringify({h,at:Date.now(),b:batch}));}catch(x){}
+  return {ok:true,state:'ok',exp:e.exp||'',batch};
 }
 const LIC_TXT={
   grace:r=>['사용 코드를 넣어 주세요.',r.until+'까지는 코드 없이 쓸 수 있고, 그 뒤에는 코드가 있어야 검수할 수 있습니다.'],
@@ -37,6 +39,18 @@ const LIC_TXT={
   expired:r=>['사용 기간이 끝났습니다 ('+r.exp+').','연장하려면 대표(관리자)에게 문의하세요.'],
   'offline-block':()=>['사용 코드를 확인하지 못했습니다.','인터넷 연결을 확인한 뒤 새로고침해 주세요.'],
 };
+/* 일괄 점검 화면: 일괄 점검이 켜진 사용 코드가 있어야 함. 막아야 하면 true(안내 상자 #lic에 코드 넣는 칸) */
+async function licBatchGate(co){
+  const box=document.getElementById('lic');if(!box)return false;
+  const r=await licCheck(co);if(r.ok&&r.batch){box.hidden=true;return false;}
+  const why=!r.ok?(LIC_TXT[r.state]||LIC_TXT.unknown)(r).join(' '):r.state==='grace'?'코드 없이 쓰는 기간에도 일괄 점검은 일괄 점검이 켜진 사용 코드가 있어야 합니다.':'이 사무소의 사용 코드는 매물번호 검수용입니다. 일괄 점검은 쓸 수 없습니다.';
+  box.hidden=false;box.style.background='#fde2e2';
+  box.innerHTML='<b>일괄 점검을 쓸 수 없습니다.</b> '+why+' 매물 검수는 <a href="./">검수 화면</a>에서 매물번호로 하세요.<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><input id="licIn" placeholder="일괄 점검이 켜진 사용 코드" style="max-width:20em" autocomplete="off"><button type="button" id="licGo" class="pri">확인</button><span id="licMsg" class="sm"></span></div>';
+  const go=async()=>{const v=document.getElementById('licIn').value;if(!licNorm(v))return;const r2=await licCheck(co,v);
+    if(r2.ok&&r2.state==='ok'&&r2.batch){licSave(v);location.reload();}
+    else document.getElementById('licMsg').textContent=r2.ok?'이 코드는 일괄 점검이 꺼져 있습니다.':(LIC_TXT[r2.state]||LIC_TXT.unknown)(r2)[0];};
+  document.getElementById('licGo').addEventListener('click',go);document.getElementById('licIn').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
+  return true;}
 /* 화면 안내 상자(#lic)를 그리고, 막아야 하면 true */
 async function licGate(co,onChange){
   const box=document.getElementById('lic');if(!box)return false;

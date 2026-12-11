@@ -331,6 +331,8 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   const cfg=await loadConfig();CO=cfg.company;ME=cfg.me||'';
   LICBLOCK=await licGate(CO,()=>{LICBLOCK=false;$('#go').disabled=!hasExt;$('#pasteGo').disabled=false;});
   if(LICBLOCK){$('#go').disabled=true;$('#pasteGo').disabled=true;}
+  /* 일괄 점검은 일괄 점검이 켜진 사용 코드에서만 보임 */
+  licCheck(CO).then(r=>{const b=document.getElementById('startBatch');if(b)b.hidden=!(r&&r.ok&&r.batch);}).catch(()=>{});
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
