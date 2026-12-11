@@ -478,7 +478,7 @@ function check(text,S,forceType){
   if(!P.mixed&&/근린생활|근생|업무시설|숙박|사무소|공장|창고/.test(uv)&&!/오피스텔/.test(uv)){
     const skipKL=l=>/^(매물종류|원룸구분|원룸형태|주택구분|건물명|건물구분|상가구분)\t/.test(l);
     const fl2=(re)=>{for(let i=0;i<P.lines.length;i++){if(skipKL(P.lines[i]))continue;const m=P.lines[i].match(re);if(m)return {line:i,text:P.lines[i],hit:m[0]};}return null;};
-    const strong=fl2(/원룸|투룸|쓰리룸|주거용|가정집|전입|신혼집|살림/);const weak=fl2(/주택(?!가)|거주|빌라|아파트(?!형\s*공장)/);const roomKind=/원룸|투룸/.test(P.f.kindv?P.f.kindv.v:'');
+    const strong=fl2(/원룸|투룸|쓰리룸|주거용|가정집|전입|신혼집|살림/);const weak=fl2(/주택(?!가)|거주|빌라|아파트(?!형\s*공장|\s*(?:단지\s*)?(?:내\s*)?상가|\s*단지\s*내)/); /* "아파트 단지내 상가"·"아파트 상가"는 주거 표현 아님 */const roomKind=/원룸|투룸/.test(P.f.kindv?P.f.kindv.v:'');
     if((strong||weak||roomKind)&&T!=='officetel'){const h=strong||weak||{text:'매물종류: '+P.f.kindv.v,hit:P.f.kindv.v};add({id:'C6',lv:(strong&&/전입|주거용|가정집/.test(strong.hit))?'v':'w',cat:'부당광고',t:'주택 외 용도('+uv+')를 주거용으로 광고',d:h.text.trim(),mark:h.hit,b:'부당광고 고시 제6조①·제7조 — 2026 최다 적발 유형',fine:300,fix:'건축물대장 용도대로 쓰고, 주거로 쓸 수 없는 용도면 주거 표현을 빼거나 "제2종 근린생활시설 — 주택 아님(전입·주택담보대출·보증보험 제한 가능)"처럼 제한을 분명히 알리세요.'});}
   }
   // 생활숙박시설·숙박 + 전입 가능

@@ -46,8 +46,8 @@ function render(no,x,r,url){
   {const w=$('#pageWarn');const pm=site.id!=='bank'||!!x.generic;w.hidden=!pm;
    if(pm)w.innerHTML=(x.miss&&x.miss.length?'<b>'+H(site.name)+' 화면에서 '+H(x.miss.join(', '))+' 칸을 읽지 못했습니다.</b> 이 칸이 "없다"는 지적은 화면을 못 읽어서일 수 있습니다. 매물 상세 화면이 다 열리고 해당 부분이 보이게 펼친 뒤 다시 누르세요.<br>':'')
      +'<span class="sm">'+H(site.name)+' 화면'+(x.from==='sel'?'에서 고른 글':'에 보이는 글')+'로 검수했습니다. 읽어 온 글은 맨 아래 "읽어 온 광고 원문"에서 확인할 수 있습니다. 결과가 이상하면 "오류·개선 의견 복사"로 보내 주세요.</span>';}
-  if(site.id!=='bank'){const a=$('#edit');a.hidden=true;const d=$('#dgEdit');d.hidden=!((site.id==='daangn'||site.id==='serve'||site.id==='fos'||site.id==='mk')&&x.no);if(!d.hidden){if(site.id==='fos'){d.href=fosEditUrl(x.no);d.dataset.win='fos_edit_'+x.no;d.textContent='부동산포스에서 이 매물 수정 ↗';d.style.background='#2b6a3f';armEditLink(d);}else if(site.id==='mk'){d.href=MK_ADMIN;d.dataset.win='mk_edit';d.textContent='이실장 매물광고 목록 열기 ↗';d.style.background='#e8590c';armEditLink(d);}else if(site.id==='serve'){d.href=svEditUrl(x.no);d.dataset.win='sv_edit_'+x.no;d.textContent='부동산써브에서 이 매물 수정 ↗';d.style.background='#1d4fa8';armEditLink(d);}else{d.href=dgEditUrl(x.no);d.dataset.win='dg_edit_'+x.no;d.textContent='당근에서 이 매물 수정 ↗';d.style.background='#ff6f0f';}}
-   $('#dg').hidden=true;$('#editNote').textContent=site.id==='fos'?'부동산포스 매물관리센터(rfine.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='mk'?'이실장은 매물마다 따로 여는 수정 주소가 없어 매물광고 목록을 엽니다. 목록의 "매물번호" 검색에 매경 매물번호 '+(x.no||'')+'을 넣어 찾은 뒤 "수정"을 누르세요.':site.id==='serve'?'써브 통합매물관리(ma.serve.co.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='daangn'?'당근 중개사 계정으로 로그인된 크롬에서 수정 화면이 열립니다. 고친 뒤 당근 매물 화면에서 다시 "이 화면 검수"를 누르세요.':(site.id==='naver'?'네이버부동산 광고는 매물을 올린 광고업체(부동산뱅크·부동산써브 등)에서 고칩니다.':site.name+'에서 광고를 고칩니다.')+' 고친 뒤 매물 화면에서 다시 "이 화면 검수"를 누르세요.';}
+  if(site.id!=='bank'){const a=$('#edit');a.hidden=true;const d=$('#dgEdit');d.hidden=!(((site.id==='daangn'||site.id==='serve'||site.id==='fos'||site.id==='mk')&&x.no)||(site.id==='naver'&&x.admin));if(!d.hidden){if(site.id==='naver'){d.href=x.admin.url;d.dataset.win='nv_edit_'+x.admin.name;d.textContent=x.admin.name+'에서 고치기 ↗';d.style.background='#03a94d';armEditLink(d);}else if(site.id==='fos'){d.href=fosEditUrl(x.no);d.dataset.win='fos_edit_'+x.no;d.textContent='부동산포스에서 이 매물 수정 ↗';d.style.background='#2b6a3f';armEditLink(d);}else if(site.id==='mk'){d.href=MK_ADMIN;d.dataset.win='mk_edit';d.textContent='이실장 매물광고 목록 열기 ↗';d.style.background='#e8590c';armEditLink(d);}else if(site.id==='serve'){d.href=svEditUrl(x.no);d.dataset.win='sv_edit_'+x.no;d.textContent='부동산써브에서 이 매물 수정 ↗';d.style.background='#1d4fa8';armEditLink(d);}else{d.href=dgEditUrl(x.no);d.dataset.win='dg_edit_'+x.no;d.textContent='당근에서 이 매물 수정 ↗';d.style.background='#ff6f0f';}}
+   $('#dg').hidden=true;$('#editNote').textContent=site.id==='naver'&&x.plat==='nv'?(x.prov?'이 광고는 네이버에 "'+x.prov+' 제공"으로 올라 있습니다. '+(x.admin?x.admin.name+' 매물관리 화면이 새 창으로 열리니 네이버 매물번호 '+(x.no||'')+'인 매물을 찾아 고친 뒤':x.prov+' 매물관리에서 고친 뒤'):'광고를 올린 업체의 매물관리에서 고친 뒤')+' 이 화면의 "고친 뒤 다시 검수"를 누르세요(네이버에 바뀐 내용이 나오기까지 시간이 걸릴 수 있습니다).':site.id==='fos'?'부동산포스 매물관리센터(rfine.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='mk'?'이실장은 매물마다 따로 여는 수정 주소가 없어 매물광고 목록을 엽니다. 목록의 "매물번호" 검색에 매경 매물번호 '+(x.no||'')+'을 넣어 찾은 뒤 "수정"을 누르세요.':site.id==='serve'?'써브 통합매물관리(ma.serve.co.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='daangn'?'당근 중개사 계정으로 로그인된 크롬에서 수정 화면이 열립니다. 고친 뒤 당근 매물 화면에서 다시 "이 화면 검수"를 누르세요.':(site.id==='naver'?'네이버부동산 광고는 매물을 올린 광고업체(부동산뱅크·부동산써브 등)에서 고칩니다.':site.name+'에서 광고를 고칩니다.')+' 고친 뒤 매물 화면에서 다시 "이 화면 검수"를 누르세요.';}
   else{$('#edit').hidden=false;}
   if(site.id==='bank'){const gbn=gbnFrom(url),a=$('#edit');a.href=agencyEditUrl(no,gbn);a.dataset.win='bp_edit_'+no;armEditLink(a);
    a.textContent=gbn?'부동산뱅크에서 이 매물 수정 ↗':'중개회원 관리자 매물관리 열기 ↗';
@@ -75,11 +75,11 @@ function drawBld(J){
 function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('click',()=>{const v=bldKeyNorm($('#bldKeyIn').value);if(v.length<20){$('#bldKeyMsg').textContent='인증키를 확인해 주세요(공공데이터포털 마이페이지 → 일반 인증키).';return;}LS.set('bldKey',v);$('#bldKeyMsg').textContent='저장했습니다. "고친 뒤 다시 검수"를 누르면 대장과 대조합니다.';});}
 /* 매물번호·링크 → 어느 업체인지. 링크·"포스 123" 같은 앞말이 있으면 그대로, 숫자만 있으면 자릿수 + 설정의 광고업체로 고름.
    부동산뱅크(1로 시작 9자리) · 이실장/매경(9자리, 뱅크와 겹침) · 부동산써브(3으로 시작 9자리) · 부동산포스(8자리 안팎) · 당근(6~8자리) · 네이버(10자리) */
-const CPN={bank:'부동산뱅크',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',naver:'네이버'};
+const CPN={nv:'네이버부동산',bank:'부동산뱅크',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',naver:'네이버'};
 function cpsHas(n){return String((CO&&CO.cps)||'').split(/[,，]/).map(x=>x.trim()).includes(n);}
 function noKind(v){v=String(v||'').trim();if(!v)return null;
   let m=v.match(/daangn\.com\/(?:[^\s?#]*\/)?articles\/(\d{4,10})/);if(m)return {k:'dg',no:m[1]};
-  m=v.match(/land\.naver\.com\/\S*?(?:articles?\/|articleNo=|article\/info\/)(\d{8,12})/);if(m)return {k:'naver',no:m[1]};
+  {const nv=typeof nvNoOf==='function'?nvNoOf(v):'';if(nv)return {k:'naver',no:nv};}
   m=v.match(/maemul_cd=(\d{6,12})|offerings_cd=[A-Z]+_(\d{6,12})/);if(m)return {k:'bank',no:m[1]||m[2]};
   {const sv=typeof svNoOf==='function'?svNoOf(v):'';if(sv)return {k:'sv',no:sv};}
   {const fo=typeof fosNoOf==='function'?fosNoOf(v):'';if(fo)return {k:'fos',no:fo};}
@@ -97,11 +97,25 @@ function noKind(v){v=String(v||'').trim();if(!v)return null;
 function askKind(no,c){const s=$('#status');s.classList.remove('err');s.innerHTML='매물번호 '+H(no)+'은 어느 업체 번호인가요? '+c.map(k=>'<button type="button" class="sm" data-k="'+k+'" style="margin-left:6px;white-space:nowrap">'+H(CPN[k])+'</button>').join('')+' <span class="sm mut">(매물 링크를 붙여넣으면 고르지 않고 바로 검수합니다)</span>';
   s.querySelectorAll('button[data-k]').forEach(b=>b.addEventListener('click',()=>runKind({k:b.dataset.k,no})));}
 function runKind(k){if(k.k==='dg')return runDg(k.no);if(k.k==='sv')return runSv(k.no);if(k.k==='fos'||k.k==='mk')return runCp(k.k,k.no);if(k.k==='ask')return askKind(k.no,k.c);
-  if(k.k==='naver'){status('네이버 매물번호 검수는 준비 중입니다. 지금은 부동산뱅크·부동산써브·부동산포스·이실장(매경)·당근 매물번호로 검수할 수 있습니다.',true);return;}
+  if(k.k==='naver')return runNv(k.no);
   return run(k.no);}
 async function runAny(v){const k=noKind(v);
   if(!k){status('매물번호를 숫자로 넣거나 매물 링크를 붙여넣어 주세요.',true);$('#no').focus();return;}
   return runKind(k);}
+/* 네이버부동산 매물번호로 검수 — 어느 광고업체로 올렸든 네이버 매물 화면을 사용자 크롬에서 잠깐 열어 읽음 */
+const NVERR={OLDEXT:'네이버 매물을 읽으려면 확장 프로그램을 '+NEED_EXT_NV+' 이상으로 업데이트해야 합니다(크롬 웹 스토어판은 자동 업데이트).',NOTFOUND:'네이버부동산에 노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).',GONE:'네이버부동산에서 삭제됐거나 거래완료·노출 종료된 매물입니다.',BLOCKED:'네이버가 잠시 자동 접근을 막았습니다(보안 문자 등). 네이버 창에서 직접 풀고 몇 분 뒤 다시 누르세요.',BUSY:'네이버 화면을 읽는 중입니다. 잠시 뒤 다시 누르세요.',NOPERM:'확장 프로그램에 네이버 읽기 권한이 없습니다. 확장 프로그램을 '+NEED_EXT_NV+' 이상으로 업데이트하세요.',TIMEOUT:'네이버 화면이 늦게 열립니다. 잠시 뒤 다시 누르세요.',CLOSED:'네이버 창이 닫혀 읽지 못했습니다. 다시 누르고, 읽는 동안 창을 닫지 마세요.',NET:'네이버 화면을 열지 못했습니다. 인터넷 연결을 확인하세요.'};
+async function runNv(no){
+  if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
+  if(!EXT.ready){status('이 PC에 검수기 확장 프로그램이 없어 네이버 매물을 불러올 수 없습니다.',true);return;}
+  if(!nvReady()){status(NVERR.OLDEXT,true);return;}
+  $('#no').value=no;history.replaceState(null,'','?nv='+no);
+  $('#go').disabled=true;status('네이버부동산에서 매물 '+no+'을 불러오는 중… 네이버 화면이 잠깐 열렸다 닫힙니다(최대 30초).');
+  try{const g=await nvFetchExt(no);
+    if(g.realtor&&CO&&CO.regno){try{const x=nvExtract({lines:g.lines});if(x.office&&String(x.office.reg).replace(/\s/g,'')===String(CO.regno).replace(/\s/g,''))LS.set('nvRealtor',g.realtor);}catch(e){}}
+    await runPageData({url:nvViewUrl(no),lines:g.lines,text:(g.lines||[]).join('\n'),fee:g.fee,title:'',full:''});}
+  catch(e){status(NVERR[e&&e.message]||'네이버 매물을 불러오지 못했습니다.',true);}
+  finally{$('#go').disabled=false;}
+}
 /* 부동산포스·이실장(매경) 매물번호로 검수 — 공개 매물 화면을 받아 읽음 */
 const CPERR={OLDEXT:'부동산포스·이실장(매경) 매물을 읽으려면 확장 프로그램을 '+NEED_EXT_CP+' 이상으로 업데이트해야 합니다(크롬 웹 스토어판은 자동 업데이트).',NOPERM:'확장 프로그램에 이 업체 읽기 권한이 없습니다. 확장 프로그램을 '+NEED_EXT_CP+' 이상으로 업데이트하세요.',NOTFOUND:'노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).',NET:'업체 화면을 열지 못했습니다. 인터넷 연결을 확인하세요.',TIMEOUT:'업체 화면이 늦게 열립니다. 잠시 뒤 다시 누르세요.'};
 async function runCp(kind,no){
@@ -170,6 +184,7 @@ async function runPageData(pg){
   if(x.site.id==='daangn'&&!x.generic)r=dgPost(r,x);
   if(x.site.id==='serve'&&!x.generic&&typeof svPost==='function')r=svPost(r,x);
   if((x.site.id==='fos'||x.site.id==='mk')&&!x.generic&&typeof cpPost==='function')r=cpPost(r,x);
+  if(x.site.id==='naver'&&x.plat==='nv'&&typeof nvPost==='function')r=nvPost(r,x);
   let J=null;const bk=bldKeyGet(CO);if(bk&&x.from!=='sel'){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(pg.url),key:bk});r=bldPost(r,J);}
   render(x.no||'',x,r,pg.url);CUR.bld=J;drawBld(J);
   const e=pg.extra||{};const xn=(e.pop||[]).length+(e.hid||[]).length+(e.tip||[]).length;
@@ -190,6 +205,7 @@ $('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site|
   if(st.id==='daangn'&&CUR.no&&typeof dgReady==='function'&&dgReady()){status('당근에서 매물 '+CUR.no+'을 다시 불러오는 중…');try{const g=await dgFetch(CUR.no);await runPageData({url:g.url,html:g.html,title:'',text:'',full:''});}catch(e){status('당근 매물을 다시 불러오지 못했습니다. 당근 매물 화면에서 "이 화면 검수"를 다시 누르세요.',true);}return;}
   if(st.id==='serve'&&CUR.no&&!CUR.x.generic){runSv(CUR.no);return;}
   if((st.id==='fos'||st.id==='mk')&&CUR.no&&!CUR.x.generic){runCp(st.id,CUR.no);return;}
+  if(st.id==='naver'&&CUR.x.plat==='nv'&&CUR.no){runNv(CUR.no);return;}
   status('고친 뒤 '+st.name+' 매물 화면에서 다시 "이 화면 검수"를 눌러 주세요(화면을 새로 읽어야 합니다).');});
 $('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);if(CUR.site&&CUR.site.id==='serve'&&!CUR.x.generic)r=svPost(r,CUR.x);if(CUR.site&&(CUR.site.id==='fos'||CUR.site.id==='mk')&&!CUR.x.generic)r=cpPost(r,CUR.x);const bj=CUR.bld;r=bldPost(r,bj);render(CUR.no,CUR.x,r,CUR.url);CUR.bld=bj;drawBld(bj);}});
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
@@ -311,7 +327,7 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   const bankUser=!String((CO&&CO.cps)||'').trim()||/부동산뱅크/.test(CO.cps);
   if(!bankUser)$('#no').placeholder=/부동산써브/.test(CO.cps||'')?'부동산써브·당근 매물번호 또는 링크':'당근 매물번호 또는 링크';
   if(!hasExt||verLt(EXT.version,NEED_EXT_PAGE)){const t=$('#pageTip');if(t)t.hidden=true;if(!bankUser)$('#empty').insertAdjacentHTML('beforeend','<p class="sm" style="margin:8px 0 0;color:var(--red)">이 PC의 확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"가 보입니다(크롬 웹 스토어판은 자동 업데이트).</p>');}
-  const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page'),dq=sp.get('dg'),sq=sp.get('sv'),fq=sp.get('fos'),mq=sp.get('mk');
-  if(pq&&!LICBLOCK)runPage(pq);else if(dq&&/^\d{4,10}$/.test(dq)&&!LICBLOCK)runDg(dq);else if(sq&&/^\d{6,12}$/.test(sq)&&!LICBLOCK)runSv(sq);else if(fq&&/^\d{5,10}$/.test(fq)&&!LICBLOCK)runCp('fos',fq);else if(mq&&/^\d{6,12}$/.test(mq)&&!LICBLOCK)runCp('mk',mq);else if(q&&!LICBLOCK)run(q);else $('#no').focus();
+  const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page'),dq=sp.get('dg'),sq=sp.get('sv'),fq=sp.get('fos'),mq=sp.get('mk'),nq=sp.get('nv');
+  if(pq&&!LICBLOCK)runPage(pq);else if(dq&&/^\d{4,10}$/.test(dq)&&!LICBLOCK)runDg(dq);else if(sq&&/^\d{6,12}$/.test(sq)&&!LICBLOCK)runSv(sq);else if(fq&&/^\d{5,10}$/.test(fq)&&!LICBLOCK)runCp('fos',fq);else if(mq&&/^\d{6,12}$/.test(mq)&&!LICBLOCK)runCp('mk',mq);else if(nq&&/^\d{8,12}$/.test(nq)&&!LICBLOCK)runNv(nq);else if(q&&!LICBLOCK)run(q);else $('#no').focus();
 })();
 }

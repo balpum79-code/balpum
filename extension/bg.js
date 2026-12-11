@@ -179,6 +179,75 @@ function svOffice(id,start,n){
     return r;
   });
 }
+/* 네이버부동산: 사용자 크롬에서 매물 화면(fin.land.naver.com/articles/번호)을 창으로 열어 읽기만 함 — 네이버 내부 자료 주소는 부르지 않음.
+   상세 칸의 글 조각을 한 줄씩(lines), 관리비 "상세보기" 팝업 글(fee), 중개사무소 매물 목록 주소(realtor)를 돌려줌.
+   일괄: 중개사무소 매물 목록(realtors/아이디)을 내려 보며 매물번호를 모음. */
+const NV='https://fin.land.naver.com/';
+async function NVPAGE(mode,want){
+  const sl=ms=>new Promise(r=>setTimeout(r,ms));
+  const lines=(el,max)=>{const out=[];if(!el)return out;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||/^(SCRIPT|STYLE|NOSCRIPT|SVG|TEMPLATE)$/i.test(p.tagName)||p.closest('svg'))return NodeFilter.FILTER_REJECT;return String(n.nodeValue||'').trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});let n;while((n=w.nextNode())&&out.length<(max||2000)){for(const x of String(n.nodeValue).split(/\n+/)){const y=x.replace(/[ \t\u00a0]+/g,' ').trim();if(y)out.push(y);}}return out;}; /* 글 조각 안의 줄바꿈(매물 소개)은 줄로 나눔 */
+  const bodyT=()=>String(document.body&&document.body.innerText||'');
+  const blocked=()=>/자동입력\s*방지|보안\s*문자|비정상적인\s*(접근|트래픽)|일시적으로\s*제한|captcha/i.test(bodyT());
+  if(mode==='one'){
+    const no=String(want);const has=e=>{const t=e.textContent||'';return t.includes('기본 정보')&&t.includes('매물번호')&&t.includes(no)&&/등록번호|중개소/.test(t);};
+    let panel=null;const t0=Date.now();
+    while(Date.now()-t0<20000){if(blocked())return {blocked:true};
+      const c=[...document.querySelectorAll('div,section,article,aside,main')].filter(has);if(c.length){panel=c.sort((a,b)=>(a.textContent||'').length-(b.textContent||'').length)[0];break;}
+      if(Date.now()-t0>6000&&/삭제된\s*매물|존재하지\s*않|거래(가)?\s*완료된|노출(이)?\s*종료|찾을\s*수\s*없/.test(bodyT()))return {gone:true};
+      await sl(400);}
+    if(!panel)return {err:'NOTFOUND'};
+    await sl(600);
+    const L=lines(panel,2500);
+    /* 관리비 줄의 "상세보기"만 누름(보기 전용) */
+    let fee='';const fb=[...panel.querySelectorAll('button,a')].find(b=>{if((b.innerText||'').trim()!=='상세보기')return false;let r=b;for(let k=0;k<4&&r;k++){r=r.parentElement;const t=(r&&r.textContent||'').replace(/\s+/g,' ');if(r&&t.length<90&&/관리비/.test(t))return true;}return false;});
+    const feeLike=()=>[...document.querySelectorAll('div,section')].filter(d=>d.offsetParent!==null&&/관리비/.test(d.textContent||'')&&/부과|포함|기준|정액|항목/.test(d.textContent||'')&&(d.textContent||'').length<1500);
+    if(fb&&fb.tagName!=='A'){const before=new Set([...document.querySelectorAll('[role="dialog"],[aria-modal="true"]'),...feeLike()]);try{fb.click();}catch(e){}await sl(1100);
+      let dlg=[...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')].filter(d=>!before.has(d)&&/관리비/.test(d.textContent||''))[0];
+      if(!dlg){dlg=feeLike().filter(d=>!before.has(d)).sort((a,b)=>(a.textContent||'').length-(b.textContent||'').length)[0];} /* 누른 뒤 새로 보이는 칸만 */
+      if(dlg){fee=lines(dlg,200).join('\n');const cl=[...dlg.querySelectorAll('button')].find(b=>/닫기|close/i.test((b.innerText||'')+' '+(b.getAttribute('aria-label')||'')+' '+String(b.className||'')));if(cl){try{cl.click();}catch(e){}}else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));}}
+    const rl=[...panel.querySelectorAll('a[href*="/realtors/"]')].map(a=>a.getAttribute('href')||'').find(h=>/\/realtors\/[\w-]+/.test(h))||'';
+    return {no,lines:L,fee:fee.slice(0,3000),realtor:(rl.match(/\/realtors\/([\w-]+)/)||[])[1]||''};
+  }
+  /* 중개사무소 매물 목록: 매물번호 모으기 */
+  const t0=Date.now();while(Date.now()-t0<25000&&!document.querySelector('a[href*="/articles/"]')){if(blocked())return {ok:false,error:'BLOCKED'};await sl(500);}
+  const first=document.querySelector('a[href*="/articles/"]');if(!first)return {ok:false,error:'EMPTY'};
+  const total=+((bodyT().match(/매물\s*([\d,]+)\s*개/)||[])[1]||'0').replace(/,/g,'');
+  let box=first.parentElement;while(box&&box!==document.body){const cs=getComputedStyle(box);if(box.scrollHeight>box.clientHeight+40&&/(auto|scroll)/.test(cs.overflowY))break;box=box.parentElement;}
+  if(!box||box===document.body)box=document.scrollingElement||document.documentElement;
+  const ids=new Set();let still=0;
+  for(let i=0;i<400;i++){const before=ids.size;document.querySelectorAll('a[href*="/articles/"]').forEach(a=>{const m=(a.getAttribute('href')||'').match(/\/articles\/(\d{8,12})/);if(m)ids.add(m[1]);});
+    if(total&&ids.size>=total)break;still=ids.size===before?still+1:0;if(still>=8)break;if(blocked())return {ok:false,error:'BLOCKED',ids:[...ids],total};
+    box.scrollTop=box.scrollTop+Math.max(300,box.clientHeight*0.85);await sl(650);}
+  return {ok:true,total,ids:[...ids]};
+}
+let nvBusy=null,nvWinId=null,nvIdle=null;
+async function nvTab(url){
+  clearTimeout(nvIdle);
+  if(nvWinId!=null){try{const w=await chrome.windows.get(nvWinId,{populate:true});const t=w.tabs&&w.tabs[0];if(t){await chrome.tabs.update(t.id,{url});return t.id;}}catch(e){nvWinId=null;}}
+  const w=await chrome.windows.create({url,type:'popup',width:1280,height:900,focused:true});nvWinId=w.id;const t=w.tabs&&w.tabs[0];if(!t)throw new Error('NOTAB');return t.id;
+}
+function nvDone(){clearTimeout(nvIdle);nvIdle=setTimeout(async()=>{if(nvBusy)return;if(nvWinId!=null){try{await chrome.windows.remove(nvWinId);}catch(e){}nvWinId=null;}},60000);}
+async function nvReadyTab(tabId){const t0=Date.now();await new Promise(r=>setTimeout(r,1200));
+  while(Date.now()-t0<25000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}
+    if(tab.status==='complete'&&/^https:\/\/fin\.land\.naver\.com\//.test(tab.url||''))return;await new Promise(r=>setTimeout(r,600));}throw new Error('TIMEOUT');}
+async function nvRun(tabId,args){let rs;try{rs=await chrome.scripting.executeScript({target:{tabId},func:NVPAGE,args});}catch(e){throw new Error(/error page/i.test(String(e&&e.message))?'NET':'NOPERM');}return rs&&rs[0]&&rs[0].result;}
+function nvLock(fn){if(nvBusy)throw new Error('BUSY');nvBusy=(async()=>{try{return await fn();}finally{nvBusy=null;nvDone();}})();return nvBusy;}
+function nvFetch(no){
+  if(!/^\d{8,12}$/.test(String(no)))throw new Error('BADNO');
+  return nvLock(async()=>{
+    const url=NV+'articles/'+no;const tabId=await nvTab(url);await nvReadyTab(tabId);
+    let r;try{r=await nvRun(tabId,['one',String(no)]);}catch(e){if((e&&e.message)!=='NET')throw e;try{await chrome.tabs.reload(tabId);}catch(e2){throw new Error('CLOSED');}await nvReadyTab(tabId);r=await nvRun(tabId,['one',String(no)]);}
+    if(!r)throw new Error('NET');if(r.blocked)throw new Error('BLOCKED');if(r.gone)throw new Error('GONE');if(r.err)throw new Error(r.err);
+    return Object.assign(r,{url});
+  });
+}
+function nvOffice(id){
+  id=String(id||'').trim();if(!/^[\w-]{4,40}$/.test(id))throw new Error('NONV');
+  return nvLock(async()=>{
+    const tabId=await nvTab(NV+'realtors/'+encodeURIComponent(id));await nvReadyTab(tabId);
+    const r=await nvRun(tabId,['realtor','']);if(!r)throw new Error('NET');if(!r.ok)throw new Error(r.error||'ERR');return r;
+  });
+}
 /* ── 이 화면 검수: 사람이 보고 있는 매물 화면의 글을 읽어 검수 화면으로 (activeTab — 누른 탭만, 사이트별 권한 없이) ── */
 async function GRAB(selMode){
   try{
@@ -297,7 +366,7 @@ async function fetchPage(u){
 const getLocal=k=>new Promise(res=>chrome.storage.local.get([k],r=>res(r&&r[k])));
 const setLocal=o=>new Promise(res=>chrome.storage.local.set(o,res));
 const delLocal=k=>new Promise(res=>chrome.storage.local.remove(k,res));
-function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80),...(x.cp==='sv'?{cp:'sv',m:String(x.m||'').slice(0,2),pg:x.pg&&typeof x.pg==='object'?{url:String(x.pg.url||'').slice(0,300),text:String(x.pg.text||'').slice(0,9000),fee:String(x.pg.fee||'').slice(0,2000)}:undefined}:(x.cp==='fos'||x.cp==='mk')?{cp:x.cp}:{})})).filter(x=>/^\d{5,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
+function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80),...(x.cp==='sv'?{cp:'sv',m:String(x.m||'').slice(0,2),pg:x.pg&&typeof x.pg==='object'?{url:String(x.pg.url||'').slice(0,300),text:String(x.pg.text||'').slice(0,9000),fee:String(x.pg.fee||'').slice(0,2000)}:undefined}:(x.cp==='fos'||x.cp==='mk'||x.cp==='nv')?{cp:x.cp}:{})})).filter(x=>/^\d{5,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
 async function needPin(pin){const l=await loadLock();if(!l)throw new Error('NOLOCK');if(!(await checkPin(String(pin||''))))throw new Error('PIN');}
 async function handle(type,p){
   switch(type){
@@ -313,6 +382,8 @@ async function handle(type,p){
     case 'dgIndex':return await dgIndex(!!p.force);
     case 'svFetch':return await svFetch(String(p.no||''),String(p.m||''));
     case 'svOffice':return await svOffice(p.id,p.start,p.n);
+    case 'nvFetch':return await nvFetch(String(p.no||''));
+    case 'nvOffice':return await nvOffice(p.id);
     case 'getLockState':return {locked:!!(await loadLock()),empty:companyEmpty(await loadCompany())};
     case 'getBatch':return (await getLocal('batch'))||null;
     case 'saveBatch':{const b=await getLocal('batch');if(!b)return false;const res=(p.results&&typeof p.results==='object')?p.results:{};b.results=res;await setLocal({batch:b});return true;}

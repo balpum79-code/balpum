@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.5';
+const APP_VERSION='2.6.6';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null};
@@ -65,6 +65,11 @@ async function svOfficeExt(id,start,n){if(!svReady())throw new Error('OLDEXT');r
 const NEED_EXT_CP='2.3.7';
 const cpReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_CP);
 async function cpFetch(url){if(!cpReady())throw new Error('OLDEXT');return await ext('fetchPage',{url},45000);}
+/* 네이버부동산 매물 화면 (확장 프로그램 2.3.9 이상) */
+const NEED_EXT_NV='2.3.9';
+const nvReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_NV);
+async function nvFetchExt(no){if(!nvReady())throw new Error('OLDEXT');return await ext('nvFetch',{no},120000);}
+async function nvOfficeExt(id){if(!nvReady())throw new Error('OLDEXT');return await ext('nvOffice',{id},280000);}
 function openOptions(){if(EXT.ready)ext('openOptions').catch(()=>{});}
 /* 두 번 눌러야 실행되는 버튼 */
 function armButton(btn,label,armedLabel,fn){let t=null;btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(btn.dataset.armed){clearTimeout(t);delete btn.dataset.armed;btn.textContent=label;fn();return;}btn.dataset.armed='1';btn.textContent=armedLabel;t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=label;},3000);});}
