@@ -23,11 +23,12 @@ label{white-space:nowrap}
 <body>
 <main class="band"><div class="wrap">
   <h1 style="font-size:32px">검수기 설정</h1>
+  <p class="sm mut" style="margin:4px 0 0">처음이면 <a href="https://balpum79-code.github.io/balpum/install.html" target="_blank" rel="noopener">설치·설정 안내</a>를 함께 보세요.</p>
 
   <h2>내 정보</h2>
   <div class="form"><div><label for="me">검수자 이름</label><input id="me" placeholder="예: 홍길동"><p class="sm mut">검수 결과와 복사 내용에 함께 남습니다. 이 PC에만 저장됩니다.</p></div></div>
 
-  <p id="emptyWarn" hidden style="margin-top:18px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값이 비어 있습니다.</b> 대표에게 받은 설정 코드를 아래 "설정 가져오기"에 붙여넣으세요.</p>
+  <p id="emptyWarn" hidden style="margin-top:18px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값이 비어 있습니다.</b> 대표는 아래 "회사 기준값"을 채우고 저장하세요(네이버 매물로 채우기를 쓰면 쉽습니다). 직원은 대표에게 받은 설정 코드를 맨 아래 "설정 가져오기"에 붙여넣으세요.</p>
 
   <h2>대표 비밀번호</h2>
   <div id="lockBox" class="form"></div>
@@ -42,6 +43,7 @@ label{white-space:nowrap}
     <p class="sm" id="nvFillMsg" style="margin:4px 0 0"></p>
   </div>
   <form class="form" id="coForm">
+    <div class="full"><label for="coLic">사용 코드</label><input id="coLic" placeholder="예: BP-ABCD-EFGH-JKLM" autocomplete="off" style="max-width:22em;text-transform:uppercase"><p class="sm mut hint">검수기 이용 계약 때 받은 코드입니다. 설정 코드에 함께 들어가 직원 PC에도 적용됩니다.</p></div>
     <div><label for="coName">중개사무소 명칭 (등록증)</label><input id="coName"></div>
     <div><label for="coCeo">대표자 성명</label><input id="coCeo"></div>
     <div><label for="coReg">등록번호</label><input id="coReg"></div>

@@ -391,6 +391,8 @@ async function handle(type,p){
     case 'getPage':{const pg=await getLocal('page');if(!pg||String(pg.at)!==String(p.at||pg.at)||Date.now()-pg.at>60*60*1000)return null;return pg;}
     case 'fetchPage':return await fetchPage(p.url);
     case 'hostAllowed':{try{const o=new URL(String(p.url||'')).origin;return await chrome.permissions.contains({origins:[o+'/*']});}catch(e){return false;}}
+    case 'setFlags':{if(typeof p.licBatch==='boolean')await setLocal({licBatch:p.licBatch});return true;}
+    case 'setLicense':{const code=String(p.code||'').trim().toUpperCase().replace(/\s+/g,'');if(!/^BP(-[A-Z0-9]{4}){3}$/.test(code))throw new Error('BADCODE');const co=await loadCompany();if(co.license===code)return true;co.license=code;await new Promise(r=>chrome.storage.sync.set({company:co},r));return true;}
     case 'startBatchList':{await needPin(p.pin);const items=cleanItems(p.items);if(!items.length)throw new Error('EMPTY');await setLocal({batch:{items,at:Date.now(),results:{}}});return items.length;}
   }
   throw new Error('UNKNOWN');

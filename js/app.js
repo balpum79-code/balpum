@@ -84,6 +84,8 @@ function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('
 /* 매물번호·링크 → 어느 업체인지. 링크·"포스 123" 같은 앞말이 있으면 그대로, 숫자만 있으면 자릿수 + 설정의 광고업체로 고름.
    부동산뱅크(1로 시작 9자리) · 이실장/매경(9자리, 뱅크와 겹침) · 부동산써브(3으로 시작 9자리) · 부동산포스(8자리 안팎) · 당근(6~8자리) · 네이버(10자리) */
 const CPN={nv:'네이버부동산',bank:'부동산뱅크',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',naver:'네이버'};
+/* 광고업체 칸이 비어 있고 회사 정보가 있으면 예전 설정 — 부동산뱅크로 봄. '-'는 고른 업체 없음 */
+function cpsLegacyBank(){return !String((CO&&CO.cps)||'').trim()&&!!String((CO&&CO.name)||'').trim();}
 function cpsHas(n){return String((CO&&CO.cps)||'').split(/[,，]/).map(x=>x.trim()).includes(n);}
 function noKind(v){v=String(v||'').trim();if(!v)return null;
   let m=v.match(/daangn\.com\/(?:[^\s?#]*\/)?articles\/(\d{4,10})/);if(m)return {k:'dg',no:m[1]};
@@ -94,7 +96,7 @@ function noKind(v){v=String(v||'').trim();if(!v)return null;
   {const mk=typeof mkNoOf==='function'?mkNoOf(v):'';if(mk)return {k:'mk',no:mk};}
   if(/^(?:부동산)?뱅크\s*[:#]?\s*\d{6,12}$/.test(v))return {k:'bank',no:v.replace(/\D/g,'')};
   const d=v.replace(/\D/g,'');
-  const bankU=!String((CO&&CO.cps)||'').trim()||cpsHas('부동산뱅크'),mkU=/이실장|매경/.test(String((CO&&CO.cps)||'')),fosU=cpsHas('부동산포스'),dgU=!!String((CO&&CO.daangn)||'').trim();
+  const bankU=cpsLegacyBank()||cpsHas('부동산뱅크'),mkU=/이실장|매경/.test(String((CO&&CO.cps)||'')),fosU=cpsHas('부동산포스'),dgU=!!String((CO&&CO.daangn)||'').trim();
   if(/^1\d{8}$/.test(d)){if(mkU&&!bankU)return {k:'mk',no:d};if(mkU&&bankU)return {k:'ask',no:d,c:['bank','mk']};return {k:'bank',no:d};}
   if(/^3\d{8}$/.test(d))return {k:'sv',no:d};
   if(/^\d{10}$/.test(d))return {k:'naver',no:d};
@@ -332,14 +334,14 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   LICBLOCK=await licGate(CO,()=>{LICBLOCK=false;$('#go').disabled=!hasExt;$('#pasteGo').disabled=false;});
   if(LICBLOCK){$('#go').disabled=true;$('#pasteGo').disabled=true;}
   /* 일괄 점검은 일괄 점검이 켜진 사용 코드에서만 보임 */
-  licCheck(CO).then(r=>{const b=document.getElementById('startBatch');if(b)b.hidden=!(r&&r.ok&&r.batch);}).catch(()=>{});
+  licCheck(CO).then(r=>{licFlag(r);const b=document.getElementById('startBatch');if(b)b.hidden=!(r&&r.ok&&r.batch);}).catch(()=>{});
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   drawHist();
   if(typeof reportUI==='function')REPFILL=reportUI(()=>String((CO&&CO.name)||''));
-  const bankUser=!String((CO&&CO.cps)||'').trim()||/부동산뱅크/.test(CO.cps);
+  const bankUser=cpsLegacyBank()||/부동산뱅크/.test(String(CO.cps||''));
   if(!hasExt||verLt(EXT.version,NEED_EXT_PAGE)){const t=$('#pageTip');if(t)t.hidden=true;if(!bankUser)$('#empty').insertAdjacentHTML('beforeend','<p class="sm" style="margin:8px 0 0;color:var(--red)">이 PC의 확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"가 보입니다(크롬 웹 스토어판은 자동 업데이트).</p>');}
   const sp=new URLSearchParams(location.search);const q=sp.get('no'),pq=sp.get('page'),dq=sp.get('dg'),sq=sp.get('sv'),fq=sp.get('fos'),mq=sp.get('mk'),nq=sp.get('nv');
   if(pq&&!LICBLOCK)runPage(pq);else if(dq&&/^\d{4,10}$/.test(dq)&&!LICBLOCK)runDg(dq);else if(sq&&/^\d{6,12}$/.test(sq)&&!LICBLOCK)runSv(sq);else if(fq&&/^\d{5,10}$/.test(fq)&&!LICBLOCK)runCp('fos',fq);else if(mq&&/^\d{6,12}$/.test(mq)&&!LICBLOCK)runCp('mk',mq);else if(nq&&/^\d{8,12}$/.test(nq)&&!LICBLOCK)runNv(nq);else if(q&&!LICBLOCK){const k=noKind(q);if(k&&/^(naver|sv|fos|dg|mk)$/.test(k.k))runKind(k);else run(k&&k.no?k.no:q);}else $('#no').focus();

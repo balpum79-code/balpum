@@ -8,7 +8,10 @@ const licToday=()=>new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);
 const licNorm=c=>String(c||'').trim().toUpperCase().replace(/\s+/g,'');
 async function licHash(code){const d=new TextEncoder().encode(LIC_SALT+licNorm(code));const h=await crypto.subtle.digest('SHA-256',d);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
 function licCode(co){let s='';try{s=localStorage.getItem(LIC_LS)||'';}catch(e){}return licNorm((co&&co.license)||s);}
-function licSave(code){try{localStorage.setItem(LIC_LS,licNorm(code));}catch(e){}}
+/* 검수 화면에서 넣은 코드는 이 브라우저와 확장 프로그램 설정(사용 코드 칸)에 함께 저장 — 설정의 예전 코드가 앞서지 않게 */
+function licSave(code,co){const c=licNorm(code);try{localStorage.setItem(LIC_LS,c);}catch(e){}if(co)co.license=c;try{if(typeof ext==='function'&&typeof EXT!=='undefined'&&EXT.ready)ext('setLicense',{code:c},5000).catch(()=>{});}catch(e){}}
+/* 확장 프로그램에 "이 코드로 일괄 점검 가능" 여부를 알림 — 아이콘 팝업·부동산뱅크 화면의 일괄 점검 버튼을 켜고 끔(2.4.0부터) */
+function licFlag(r){try{if(typeof ext==='function'&&typeof EXT!=='undefined'&&EXT.ready)ext('setFlags',{licBatch:!!(r&&r.ok&&r.batch)},5000).catch(()=>{});}catch(e){}}
 async function licLoad(){try{const r=await fetch('licenses.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 /* → {ok, state:'ok'|'grace'|'offline'|'nocode'|'unknown'|'off'|'expired'|'offline-block', exp, until, batch}
    batch: 이 코드로 일괄 점검을 쓸 수 있는지(관리 화면의 "일괄 점검" 켜기). 예전에 만든 코드(b 칸 없음)는 켜진 것으로 봄. 코드 없이 쓰는 기간에는 일괄 점검 안 됨 */
@@ -42,12 +45,12 @@ const LIC_TXT={
 /* 일괄 점검 화면: 일괄 점검이 켜진 사용 코드가 있어야 함. 막아야 하면 true(안내 상자 #lic에 코드 넣는 칸) */
 async function licBatchGate(co){
   const box=document.getElementById('lic');if(!box)return false;
-  const r=await licCheck(co);if(r.ok&&r.batch){box.hidden=true;return false;}
+  const r=await licCheck(co);licFlag(r);if(r.ok&&r.batch){box.hidden=true;return false;}
   const why=!r.ok?(LIC_TXT[r.state]||LIC_TXT.unknown)(r).join(' '):r.state==='grace'?'코드 없이 쓰는 기간에도 일괄 점검은 일괄 점검이 켜진 사용 코드가 있어야 합니다.':'이 사무소의 사용 코드는 매물번호 검수용입니다. 일괄 점검은 쓸 수 없습니다.';
   box.hidden=false;box.style.background='#fde2e2';
   box.innerHTML='<b>일괄 점검을 쓸 수 없습니다.</b> '+why+' 매물 검수는 <a href="./">검수 화면</a>에서 매물번호로 하세요.<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><input id="licIn" placeholder="일괄 점검이 켜진 사용 코드" style="max-width:20em" autocomplete="off"><button type="button" id="licGo" class="pri">확인</button><span id="licMsg" class="sm"></span></div>';
   const go=async()=>{const v=document.getElementById('licIn').value;if(!licNorm(v))return;const r2=await licCheck(co,v);
-    if(r2.ok&&r2.state==='ok'&&r2.batch){licSave(v);location.reload();}
+    if(r2.ok&&r2.state==='ok'&&r2.batch){licSave(v,co);licFlag(r2);location.reload();}
     else document.getElementById('licMsg').textContent=r2.ok?'이 코드는 일괄 점검이 꺼져 있습니다.':(LIC_TXT[r2.state]||LIC_TXT.unknown)(r2)[0];};
   document.getElementById('licGo').addEventListener('click',go);document.getElementById('licIn').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
   return true;}
@@ -61,7 +64,7 @@ async function licGate(co,onChange){
     box.hidden=false;box.style.background=r.ok?'var(--pan)':'#fde2e2';
     box.innerHTML='<b>'+t+'</b> '+d+'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><input id="licIn" placeholder="사용 코드 (예: BP-ABCD-EFGH-JKLM)" style="max-width:20em" autocomplete="off"><button type="button" id="licGo" class="pri">확인</button><span id="licMsg" class="sm"></span></div>';
     const go=async()=>{const v=document.getElementById('licIn').value;if(!licNorm(v))return;const r2=await licCheck(co,v);
-      if(r2.ok&&r2.state==='ok'){licSave(v);box.hidden=true;onChange&&onChange(r2);}
+      if(r2.ok&&r2.state==='ok'){licSave(v,co);licFlag(r2);box.hidden=true;onChange&&onChange(r2);}
       else document.getElementById('licMsg').textContent=(LIC_TXT[r2.state]||LIC_TXT.unknown)(r2)[0];};
     document.getElementById('licGo').addEventListener('click',go);
     document.getElementById('licIn').addEventListener('keydown',e=>{if(e.key==='Enter')go();});

@@ -131,7 +131,7 @@ async function checkSv(it){
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 /* 일괄 점검 첫 화면: 설정에서 고른 광고업체 상자만 보이고, 나머지는 "다른 광고업체 점검 상자도 보기"로 */
-function boxVis(){const cps=String((CO&&CO.cps)||'');const none=!cps.trim();
+function boxVis(){const cps=String((CO&&CO.cps)||'');const none=!cps.trim()&&!!String((CO&&CO.name)||'').trim(); /* 비어 있으면 예전 설정(부동산뱅크), '-'는 고른 업체 없음 */
   const use={bxBank:none||/부동산뱅크/.test(cps),bxSv:/부동산써브/.test(cps),bxFos:/부동산포스/.test(cps),bxMk:/이실장|매경/.test(cps),bxDg:!!String((CO&&CO.daangn)||'').trim()};
   let hid=0;for(const [id,u] of Object.entries(use)){const el=document.getElementById(id);if(el&&!u){el.hidden=true;hid++;}}
   const more=document.getElementById('bxMore');if(more){more.hidden=!hid;const a=document.getElementById('bxShow');if(a)a.onclick=e=>{e.preventDefault();for(const id of Object.keys(use)){const el=document.getElementById(id);if(el)el.hidden=false;}more.hidden=true;};}
