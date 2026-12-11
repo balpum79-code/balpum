@@ -153,6 +153,11 @@ function dgPost(r,dx){
   else if(dx&&dx.hidden)r.out.unshift({id:'DG5',lv:'r',cat:'플랫폼',t:'당근에서 "숨김" 상태인 매물입니다',d:'다른 사람에게는 보이지 않습니다',b:'당근 매물 상태',fix:'다시 광고하려면 내용을 고친 뒤 숨김을 푸세요.'});
   if(dx&&dx.status==='RESERVED')r.out.unshift({id:'DG4',lv:'w',cat:'계약 매물',t:'당근에서 "예약중"으로 표시된 매물입니다 — 계약됐는지 확인하세요',d:'예약중은 계약이 진행 중이라는 뜻일 수 있습니다',b:'부당광고 고시 제5조②2호 (계약된 줄 알고도 광고 — 영 제17조의2④1호, 별표2 400만원)',fine:400,fix:'계약이 됐다면 당근은 "거래완료"로 바꾸고, 부동산뱅크·네이버 등 다른 곳의 같은 광고도 모두 내리세요. 아직 계약 전이면 그대로 두어도 됩니다.'});
   else if(dx&&dx.status==='TRADED')r.out.unshift({id:'DG4',lv:'w',cat:'계약 매물',t:'당근에서 "거래완료"로 표시된 매물입니다 — 다른 곳 광고를 내리세요',d:'당근에는 거래완료로 보입니다',b:'부당광고 고시 제5조②2호 (계약된 줄 알고도 광고 — 영 제17조의2④1호, 별표2 400만원)',fine:400,fix:'부동산뱅크·네이버 등 다른 곳에 같은 매물 광고가 남아 있으면 지금 지우세요.'});
+  /* 당근은 층 정보에서 "건물 전체"를 고르면 전체·해당 층 칸이 막혀 총 층수를 넣을 수 없음 → 매물 설명에 쓰게 안내 */
+  {const fl=String(((dx&&dx.fields)||{})['해당층/총층']||'');const o=r.out.find(o=>o.id==='B6');
+    if(o&&/건물\s*전체/.test(fl)){o.t='총 층수가 없습니다 — 당근은 "건물 전체"를 고르면 층수 칸이 막히니 매물 설명에 쓰세요';o.d='당근 층: 건물 전체';o.dgWhole=1;
+      o.b='명시사항 고시 제6조6호 · 국토부 문답 명시사항 5(총 층수는 필수, 단독주택은 해당 층만 생략) · 문답 명시사항 18(플랫폼 양식으로 못 쓰면 상세설명란에 쓰면 충분)';
+      o.fix='당근 매물 수정 → 매물 설명 맨 위에 "총 [확인 필요]층(지상 [확인 필요]층·지하 없음), 건물 전체"처럼 건축물대장의 층수를 쓰세요. "1층·2층"처럼 층별 설명만 있으면 총 층수로 보기 어렵습니다.';}}
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
   return r;}
 /* 당근 중개사 화면의 매물 수정 주소 (매물번호 = 공개 매물 화면 번호) */
@@ -298,10 +303,12 @@ function dgReview(x,dx,S){
   const r=dgPost(check(dx.text,S,dx.type),dx);
   const rows=compare([{text:x.text},{text:dx.text}],S)||[];
   const pa=parse(x.text),pb=parse(dx.text);
+  /* 당근 "건물 전체"로 총 층수를 못 넣은 경우: 같은 매물의 다른 광고(뱅크·네이버)에 있는 층수로 예시 문구를 채움 */
+  {const o=r.out.find(o=>o.id==='B6'&&o.dgWhole);if(o&&pa.floor&&pa.floor.total){const tot=pa.floor.total,un=pa.floor.under;o.fix=o.fix.replace('"총 [확인 필요]층(지상 [확인 필요]층·지하 없음), 건물 전체"','"총 '+tot+'층(지상 '+tot+'층'+(un?'·지하 '+un+'층':'·지하 없음')+'), 건물 전체"')+' ('+(x&&x.plat==='nv'?'네이버':'부동산뱅크')+' 광고의 층수 기준 — 건축물대장과 같은지 확인하세요)';}}
   const keep=rows.filter(rw=>rw.vals[0]!=null||rw.vals[1]!=null);
   for(const rw of keep)rw.j=crossJudge(rw,pa,pb);
   const diff=keep.filter(rw=>rw.j);
-  r.out=diff.map(rw=>({id:rw.j.lv==='v'?'DG2':'DG3',lv:rw.j.lv,cat:'두 광고 불일치',t:rw.j.t,d:'부동산뱅크 '+rw.vals[0]+' / 당근 '+rw.vals[1],b:rw.j.b,fine:rw.j.fine,fix:rw.j.fix,k:rw.k})).concat(r.out);
+  r.out=diff.map(rw=>({id:rw.j.lv==='v'?'DG2':'DG3',lv:rw.j.lv,cat:'두 광고 불일치',t:rw.j.t,d:(x&&x.plat==='nv'?'네이버':'부동산뱅크')+' '+rw.vals[0]+' / 당근 '+rw.vals[1],b:rw.j.b,fine:rw.j.fine,fix:rw.j.fix,k:rw.k})).concat(r.out);
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,i:r.out.filter(o=>o.lv==='i').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
   return {r,cm:{keep,diff}};
 }

@@ -151,7 +151,9 @@ function parse(text,forceType,S){
   if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
   if(P.floor.cur&&/^-\d+$/.test(P.floor.cur))P.floor.cur='지하'+P.floor.cur.slice(1);
   if(!P.floor.total&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
-  if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*건물/);if(m)P.floor.total=+(m[1]||m[2]);}
+  if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
+  /* 건물 전체 광고의 "지상 2층" — 플랫폼에 총 층수 칸이 없어(당근 "건물 전체") 설명에 쓴 경우 */
+  if(!P.floor.total&&/건물\s*전체|전체\s*(?:매매|임대)|통\s*(?:매매|임대)|단독\s*주택\s*전부/.test(t)){const m=t.match(/지상\s*(\d+)\s*층/);if(m)P.floor.total=+m[1];}
   // 방/욕실
   P.rooms={};
   if(f.rooms){const v=f.rooms.v;let mm=v.match(/방\s*(\d+)/);const bm=v.match(/(?:욕실|화장실|화)\s*(\d+)/);if(!mm&&bm&&/^\s*\d/.test(v)&&/^방/.test(f.rooms.label))mm=v.match(/^\s*(\d+)/);if(mm||bm){if(mm)P.rooms.r=+mm[1];if(bm)P.rooms.b=+bm[1];}else if(/\//.test(v)){const [a,b]=v.split('/');const na=(a.match(/\d+/)||[])[0],nb=(b.match(/\d+/)||[])[0];if(na!=null)P.rooms.r=+na;if(nb!=null)P.rooms.b=+nb;}else{const ns=(v.match(/\d+/g)||[]).map(Number);if(ns.length>=2){P.rooms.r=ns[0];P.rooms.b=ns[1];}else if(ns.length)P.rooms.r=ns[0];}}
