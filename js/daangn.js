@@ -200,11 +200,11 @@ function dgMatch(x,dx,k){
   /* 4. 아파트 동(102동 등) */
   const da=dongNo(fa['해당동'])||((dgAddrOf(fa['주소']||'')||{}).bd||'')||dongNo((String(x.title||'').match(/\s(\d{1,4})\s*동\s/)||[])[1]),db=dongNo(fb['해당동'])||aptDongOf(fb['소재지']);
   if(da&&db&&da!==db)return no('동이 다름('+da+'동 / '+db+'동)');
-  if(!!da!==!!db)miss.push('한쪽에만 동('+(da||db)+'동)이 있어 같은 동인지 모름');
+  const oneDong=!!da!==!!db,oneDongTxt='한쪽에만 동('+(da||db)+'동)이 있어 같은 동인지 모름';let floorEq=false;
   /* 5. 해당층: 건물 전체 매물이 아니면 꼭 같아야 */
   if(!(a.whole&&b.whole)){const ca=a.floor.cur,cb=b.floor.cur;
     if(ca&&cb){const na=/^\d+$/.test(ca),nb=/^\d+$/.test(cb);
-      if(na&&nb){if(+ca!==+cb)return no('해당층이 다름('+ca+'층 / '+cb+'층)');}
+      if(na&&nb){if(+ca!==+cb)return no('해당층이 다름('+ca+'층 / '+cb+'층)');floorEq=true;}
       else if(na!==nb)miss.push('층 표기가 달라(숫자/저·중·고) 같은 층인지 모름');
       else if(ca.replace(/층/g,'')!==cb.replace(/층/g,''))return no('해당층이 다름('+ca+' / '+cb+')');}
     else miss.push('한쪽에 해당층이 없어 같은 호실인지 모름');}
@@ -214,11 +214,17 @@ function dgMatch(x,dx,k){
     if(ja&&jbb&&ja.d===jbb.d&&ja.n!==jbb.n)miss.push('지번이 다름('+ja.n+' / '+jbb.n+')');}
   /* 6. 같은 호실이라도 다르면 확인할 것: 가격·방향·방/욕실 */
   const D=dgDeal((fb['매매가']?'매매 '+fb['매매가']:fb['보증금/월세']?(fb['거래유형']||'월세')+' '+fb['보증금/월세']:fb['전세가']?'전세 '+fb['전세가']:''))||{};
-  if(D.deal&&!dgPriceEq(k,D))miss.push('가격이 다름');
+  const priceEq=!!(D.deal&&dgPriceEq(k,D));if(D.deal&&!priceEq)miss.push('가격이 다름');
   const ra=a.rooms||{},rb=b.rooms||{};if((ra.r!=null&&rb.r!=null&&ra.r!==rb.r)||(ra.b!=null&&rb.b!=null&&ra.b!==rb.b))miss.push('방·욕실 수가 다름');
   const fd=s=>{const m=String(s||'').match(/(북동|북서|남동|남서|동|서|남|북)향/);return m?({'북동':45,'북서':315,'남동':135,'남서':225,'동':90,'서':270,'남':180,'북':0})[m[1]]:null;};
   const xa=fd(fa['방향']),xb=fd(fb['방향']);if(xa!=null&&xb!=null){const d=Math.abs(xa-xb)%360;if(Math.min(d,360-d)>=90)miss.push('방향이 다름');}
-  return {level:miss.length?'maybe':'sure',miss,why:[],ident:dgIdent(fb,b),bident:dgIdent(fa,a)};
+  /* 동이 한쪽에만 있을 때: 아파트가 아니고 면적·건물(사용승인·총층)·해당층·가격·방향 등이 모두 같으면 같은 매물로 봄(빌라 "1동" 표기 차이가 흔함).
+     같은 조건의 당근 매물이 둘 이상이면 dgFindMatch가 "어느 것인지 모름"으로 돌림 */
+  const note=[];
+  if(oneDong){const aptLike=/아파트|주상복합/.test([x.kind,dx.kind,fa['매물종류'],fb['매물종류']].join(' '));
+    if(!aptLike&&!miss.length&&pairs.length&&bld&&floorEq&&priceEq)note.push('동('+(da||db)+'동)이 한쪽 광고에만 있음 — 면적·건물·층·가격이 모두 같아 같은 매물로 봄');
+    else miss.unshift(oneDongTxt);}
+  return {level:miss.length?'maybe':'sure',miss,note,why:[],ident:dgIdent(fb,b),bident:dgIdent(fa,a)};
 }
 /* 예전 이름 유지(테스트·다른 화면 호환) */
 function dgIdOk(x,dx){return dgMatch(x,dx).level!=='no';}
