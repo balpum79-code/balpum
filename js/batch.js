@@ -28,7 +28,7 @@ const bankX=b=>({fields:b.f||{},title:b.t||'',plat:b.nv?'nv':'',text:Object.entr
 const DGKEYS=()=>Object.keys(RES).filter(k=>/^dg:/.test(k));
 async function dgPhase(){
   const items=(DGIDX&&DGIDX.items)||[];if(!items.length)return;
-  const banks=B.items.map(it=>({no:it.no,r:RES[it.no],det:it.detail||''})).filter(b=>b.r&&b.r.st==='ok'&&b.r.bk).map(b=>{const x=bankX(b.r.bk);return {no:b.no,dg:b.r.dg||{},x,a:dgAddrBank(x,b.det)};});
+  const banks=B.items.map(it=>({no:it.no,r:RES[it.no],det:it.detail||'',addr:it.addr||'',name:it.name||''})).filter(b=>b.r&&b.r.st==='ok'&&b.r.bk).map(b=>{const x=bankX(b.r.bk);return {no:b.no,dg:b.r.dg||{},x,a:dgAddrBank(x,b.det,b.addr,b.name)};});
   let n=0;
   for(const it of items){
     if(STOP)break;const key='dg:'+it.id;n++;
@@ -44,7 +44,8 @@ async function dgPhase(){
       if(pd===id||(b.dg.id===id&&b.dg.level==='sure')){sure.push(b.no);continue;}
       const ac=da?dgAddrCmp(b.a,da):null; /* 당근 중개소 목록 주소로 먼저: 호수까지 같으면 짝, 다르면 아님 */
       if(ac==='ho'){sure.push(b.no);continue;}if(ac==='no')continue;
-      const m=dgMatch(b.x,dx);if(m.level==='sure'&&(ac==='same'||!da))sure.push(b.no);else if(m.level==='maybe'||m.level==='sure'||b.dg.id===id)maybe.push(b.no);}
+      const m=dgMatch(b.x,dx);const weak=m.level==='maybe'&&(m.miss||[]).includes('가격이 다름')&&(m.miss||[]).includes('면적을 비교할 수 없음'); /* 가격도 다르고 면적도 못 비교하면 후보로 보지 않음 */
+      if(m.level==='sure'&&(ac==='same'||!da))sure.push(b.no);else if((m.level==='maybe'&&!weak)||m.level==='sure'||b.dg.id===id)maybe.push(b.no);}
     const rank={v:0,w:1};const own=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
     const solo=!!(B&&B.dgOnly);const one=sure.length===1;const lone=!solo&&!sure.length&&!maybe.length; /* solo: 당근만 점검(뱅크 짝 맞추기 없음) */
     RES[key]={st:'ok',id,title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
@@ -193,8 +194,8 @@ const DGC=new Map();
 async function dgFetchC(id){id=String(id);if(DGC.has(id))return DGC.get(id);const g=await dgFetch(id);DGC.set(id,g);if(DGC.size>400)DGC.delete(DGC.keys().next().value);return g;}
 async function dgOne(x,br,no){
   const pair=(LS.get('dgPair',{})||{})[no],not=(LS.get('dgNot',{})||{})[no]||[];
-  const det=((B.items||[]).find(i=>i.no===no)||{}).detail||'';
-  const res=await dgFindMatch(x,DGIDX.items||[],dgFetchC,{pair,not,detail:det,pause:()=>sleep(400)});
+  const it0=(B.items||[]).find(i=>i.no===no)||{};const det=it0.detail||'';
+  const res=await dgFindMatch(x,DGIDX.items||[],dgFetchC,{pair,not,detail:det,addr:it0.addr||'',name:it0.name||'',pause:()=>sleep(400)});
   if(!res||res.level==='none')return {none:1};
   if(res.level!=='sure')return {id:res.id,level:'maybe',ident:res.m.ident||'',miss:(res.m.miss||[]).slice(0,3),n:(res.cands||[]).length};
   const dx=res.dx;const {r,cm}=dgReview(x,dx,CO);

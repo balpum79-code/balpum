@@ -198,7 +198,7 @@ function dgMatch(x,dx,k){
   const ld=(String(fb['소재지']||'').match(/\(([가-힣0-9]+(?:동|리|가))[,)]/)||[])[1];
   if(k.dong&&ld&&ld!==k.dong)return no('동네가 다름('+k.dong+' / '+ld+')');
   /* 4. 아파트 동(102동 등) */
-  const da=dongNo(fa['해당동'])||dongNo((String(x.title||'').match(/\s(\d{1,4})\s*동\s/)||[])[1]),db=dongNo(fb['해당동'])||aptDongOf(fb['소재지']);
+  const da=dongNo(fa['해당동'])||((dgAddrOf(fa['주소']||'')||{}).bd||'')||dongNo((String(x.title||'').match(/\s(\d{1,4})\s*동\s/)||[])[1]),db=dongNo(fb['해당동'])||aptDongOf(fb['소재지']);
   if(da&&db&&da!==db)return no('동이 다름('+da+'동 / '+db+'동)');
   if(!!da!==!!db)miss.push('한쪽에만 동('+(da||db)+'동)이 있어 같은 동인지 모름');
   /* 5. 해당층: 건물 전체 매물이 아니면 꼭 같아야 */
@@ -210,7 +210,7 @@ function dgMatch(x,dx,k){
     else miss.push('한쪽에 해당층이 없어 같은 호실인지 모름');}
   /* 5-2. 지번: 당근 "지번" 버튼 뒤 주소와 뱅크 소재지 지번이 같은 동인데 번지가 다르면 확인 필요(대표지번 표기 차이가 있을 수 있어 "다른 매물"로 단정하지 않음) */
   {const jb=s=>{const m=[...String(s||'').matchAll(/([가-힣0-9]+(?:동|리|가))\s*(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?(?![\d가-힣])/g)].pop();return m?{d:m[1],n:(m[2]?'산':'')+m[3]+(m[4]?'-'+m[4]:'')}:null;};
-    const ja=jb(fa['소재지']),jbb=jb(fb['지번']);
+    let ja=jb(fa['소재지']);if(!ja){const um=(String(fa['소재지']||'').match(/([가-힣]+\d*(?:동|리|가))\s*$/)||[])[1];const pj=dgJbParen(fa['단지명']);if(um&&pj)ja={d:um,n:pj};}const jbb=jb(fb['지번']);
     if(ja&&jbb&&ja.d===jbb.d&&ja.n!==jbb.n)miss.push('지번이 다름('+ja.n+' / '+jbb.n+')');}
   /* 6. 같은 호실이라도 다르면 확인할 것: 가격·방향·방/욕실 */
   const D=dgDeal((fb['매매가']?'매매 '+fb['매매가']:fb['보증금/월세']?(fb['거래유형']||'월세')+' '+fb['보증금/월세']:fb['전세가']?'전세 '+fb['전세가']:''))||{};
@@ -246,11 +246,19 @@ function dgAddrOf(s){
   const dm=rest.match(/(?:^|\s)([A-Za-z가-힣0-9]{1,6})\s*동(?=\s*(?:지하\s*)?\d+\s*층|\s*\d+\s*호|\s*$)/);if(dm&&!r.bd)r.bd=dgBd(dm[1]);
   return r;}
 /* 부동산뱅크 쪽 주소: 소재지 지번 + 해당동 + 해당층 + 매물상세(관리자 목록의 동·층·호) */
-function dgAddrBank(x,detail){const f=(x&&x.fields)||{};const a=dgAddrOf(f['소재지']||'')||{umd:'',jb:'',bd:'',fl:'',ho:''};
+/* 단지명 끝 괄호의 지번 — 부동산뱅크는 빌라 등의 지번을 소재지가 아니라 단지명에 붙임("하이트뷰(55-20)") */
+function dgJbParen(s){const m=String(s||'').match(/\((?:[가-힣]+\d*(?:동|리|가)\s*)?(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?\)\s*$/);return m?(m[1]?'산':'')+(+m[2])+(m[3]&&+m[3]?'-'+(+m[3]):''):'';}
+function dgAddrBank(x,detail,addr2,name2){const f=(x&&x.fields)||{};const a=dgAddrOf(f['소재지']||'')||{umd:'',jb:'',bd:'',fl:'',ho:''};
+  /* 소재지에 지번이 없으면: 단지명 괄호 지번 → 관리자 목록 소재지 → 매물상세 앞 숫자 */
+  if(!a.jb){const um=(String(f['소재지']||'').match(/([가-힣]+\d*(?:동|리|가))\s*$/)||[])[1]||'';const pj=dgJbParen(f['단지명'])||dgJbParen(name2);
+    if(um&&pj){a.umd=um;a.jb=pj;}
+    else if(addr2){const b2=dgAddrOf(addr2);if(b2&&b2.jb){a.umd=b2.umd;a.jb=b2.jb;}}}
   /* 상가 등은 소재지에 지번이 없고 매물상세 앞에 있음("60-8 1층 일부") */
   if(!a.jb){const jm=String(detail||'').trim().match(/^(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?(?=\s|$)/);const um=String(f['소재지']||'').match(/([가-힣]+\d*(?:동|리|가))\s*$/);
     if(jm&&um){a.umd=um[1];a.jb=(jm[1]?'산':'')+(+jm[2])+(jm[3]&&+jm[3]?'-'+(+jm[3]):'');}}
   const d=dgAddrOf(detail||'')||{};if(d.ho)a.ho=d.ho;if(d.bd&&!a.bd)a.bd=d.bd;if(d.fl&&!a.fl)a.fl=d.fl;
+  /* 부동산뱅크 매물 화면의 "주소" 칸(동·호: "1동 202호") */
+  const z=dgAddrOf(f['주소']||'')||{};if(z.ho&&!a.ho)a.ho=z.ho;if(z.bd&&!a.bd)a.bd=z.bd;if(z.fl&&!a.fl)a.fl=z.fl;
   if(!a.bd&&f['해당동'])a.bd=dgBd(String(f['해당동']).replace(/\s/g,''));
   if(!a.fl){const k=dgBankKey(x);if(/^(지하)?\d+$/.test(k.floor||''))a.fl=k.floor;}
   return a;}
@@ -258,9 +266,9 @@ function dgAddrBank(x,detail){const f=(x&&x.fields)||{};const a=dgAddrOf(f['소�
 function dgAddrCmp(a,b){if(!a||!b||!a.jb||!b.jb)return null;if(a.umd!==b.umd||a.jb!==b.jb)return 'no';
   if(a.bd&&b.bd&&a.bd!==b.bd)return 'no';if(!dgFlOk(a.fl,b.fl))return 'no';
   const hn=h=>String(h||'').replace(/^([A-Z]?)0+(?=\d)/,'$1');if(a.ho&&b.ho)return hn(a.ho)===hn(b.ho)?'ho':'no';return 'same';}
-function dgAddrFind(x,items,detail){
+function dgAddrFind(x,items,detail,addr2,name2){
   const rows=(items||[]).filter(it=>it&&it.addr);if(!rows.length)return null;
-  const a=dgAddrBank(x,detail);if(!a.jb)return null;const k=dgBankKey(x);
+  const a=dgAddrBank(x,detail,addr2,name2);if(!a.jb)return null;const k=dgBankKey(x);
   const hits=[];for(const it of rows){const b=dgAddrOf(it.addr);const c=dgAddrCmp(a,b);if(!c||c==='no')continue;const cd=dgCard(it);if(cd.D.deal&&k.deal&&cd.D.deal!==k.deal)continue;hits.push({it,b,c,cd});}
   /* 같은 호실이 숨김·거래완료로도 남아 있으면 지금 광고 중(판매중·예약중)인 것을 고름 */
   const pub=h=>!h.it.st||/^(판매중|예약중|광고중)/.test(h.it.st);
@@ -279,7 +287,7 @@ async function dgFindMatch(x,items,fetchFn,opt){
   const look=async id=>{let g;try{g=await fetchFn(id);}catch(e){return null;}const dx=daangnExtract(g.html);if(!dx.ok)return null;return {id:String(dx.no||id),g,dx,m:dgMatch(x,dx,k)};};
   if(opt.pair){const r=await look(opt.pair);if(r&&r.m.level!=='no')return Object.assign(r,{level:'sure',confirmed:true});}
   /* 1. 주소로(당근 중개소 홈 목록이 있을 때) */
-  const A=dgAddrFind(x,items,opt.detail);let capMaybe=false;
+  const A=dgAddrFind(x,items,opt.detail,opt.addr,opt.name);let capMaybe=false;
   if(A&&A.sure&&!seen.has(String(A.sure.id))){const r=await look(A.sure.id);
     if(r){const ho=/호수/.test(A.how);if(ho||r.m.level!=='no'){r.m=Object.assign({},r.m,{level:'sure',byAddr:A.how,miss:[]});return Object.assign(r,{level:'sure',byAddr:A.how});}
       return Object.assign(r,{level:'maybe',cands:[r],byAddr:A.how,m:Object.assign({},r.m,{level:'maybe',miss:['주소('+A.how+')는 같지만 '+(r.m.why||[]).slice(0,1).join('')]})});}}
@@ -288,7 +296,7 @@ async function dgFindMatch(x,items,fetchFn,opt){
   /* 당근 목록 주소에 이 매물이 없을 때: 뱅크 쪽 호수까지 알면 당근에 없는 매물로 봄(다른 호수를 엉뚱하게 잇지 않음).
      호수를 모르면 예전 방식(가격·면적)으로 찾되, 같은 법정동 매물만, "확실"로는 정하지 않음 */
   let sameDong=null;
-  if(A&&A.none){const ba=dgAddrBank(x,opt.detail);if(ba.ho)return {level:'none',near:[],byAddr:'당근 중개소 목록에 이 주소(지번·호수) 매물 없음'};
+  if(A&&A.none){const ba=dgAddrBank(x,opt.detail,opt.addr,opt.name);if(ba.ho)return {level:'none',near:[],byAddr:'당근 중개소 목록에 이 주소(지번·호수) 매물 없음'};
     sameDong=new Set(items.filter(it=>{const b=dgAddrOf(it.addr);return b&&b.umd===ba.umd;}).map(it=>String(it.id)));}
   if(A&&(A.none||A.maybe))capMaybe=true;
   for(const same of [true,false]){
@@ -321,4 +329,4 @@ function dgReview(x,dx,S){
   return {r,cm:{keep,diff}};
 }
 
-if(typeof module!=='undefined')module.exports={dgAddrOf,dgAddrBank,dgAddrCmp,dgAddrFind,dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
+if(typeof module!=='undefined')module.exports={dgJbParen,dgAddrOf,dgAddrBank,dgAddrCmp,dgAddrFind,dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
