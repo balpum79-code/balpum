@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "부동산 매물광고 검수기",
-  "version": "2.3.9",
+  "version": "2.4.0",
   "description": "부동산 매물 광고를 공인중개사법과 국토교통부 고시 기준으로 검수합니다. 검수 기준은 웹에서 자동으로 최신화됩니다.",
   "action": {
     "default_popup": "popup.html",

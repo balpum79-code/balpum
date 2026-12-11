@@ -374,7 +374,7 @@ async function handle(type,p){
     case 'getStash':{if(!/^\d{6,12}$/.test(String(p.no)))return null;const k='stash_'+p.no;const st=await getLocal(k);if(st){await delLocal(k);if(Date.now()-st.at<10*60*1000)return {url:st.url,html:st.html};}return null;}
     case 'getConfig':return {company:await loadCompany(),me:await loadMe()};
     case 'getHistory':return await loadHistory();
-    case 'saveHistory':{const it=p.item||{};if(!/^\d{6,12}$/.test(String(it.no)))throw new Error('BADNO');await saveHistory({no:String(it.no),title:String(it.title||'').slice(0,80),at:String(it.at||''),v:+it.v||0,w:+it.w||0,r:+it.r||0,by:String(it.by||'').slice(0,20)});return true;}
+    case 'saveHistory':{const it=p.item||{};if(!/^\d{6,12}$/.test(String(it.no)))throw new Error('BADNO');await saveHistory({no:String(it.no),k:/^(bank|nv|sv|fos|mk|dg|page)$/.test(String(it.k||''))?String(it.k):'',title:String(it.title||'').slice(0,80),at:String(it.at||''),v:+it.v||0,w:+it.w||0,r:+it.r||0,by:String(it.by||'').slice(0,20)});return true;}
     case 'deleteHistory':await deleteHistory(String(p.no));await delLocal('stash_'+p.no);return true;
     case 'clearHistory':await clearHistory();return true;
     case 'openOptions':chrome.runtime.openOptionsPage();return true;
@@ -402,6 +402,8 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
       await setLocal({batch:{items,at:Date.now(),results:{}}});chrome.tabs.create({url:APP+'batch.html'});return items.length;})()
       .then(n=>send({ok:true,n})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
     return true;}
+  /* 설정 화면: 네이버 매물 1건을 읽어 중개사무소 정보로 회사 기준값 채우기(확장 프로그램 안의 화면에서만) */
+  if(m&&m.nvOfficeFill&&sender.id===chrome.runtime.id&&(sender.url||'').startsWith(chrome.runtime.getURL(''))){Promise.resolve().then(()=>nvFetch(String(m.nvOfficeFill))).then(r=>send({ok:true,lines:(r.lines||[]).slice(-400),realtor:r.realtor||''})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));return true;}
   if(m&&m.grabActive&&!sender.tab){chrome.tabs.query({active:true,currentWindow:true},ts=>{grabTab(ts&&ts[0]).then(()=>send({ok:true})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));});return true;}
   if(!m||!m.bridge)return;
   if(!(sender.url||'').startsWith(APP)){send({ok:false,error:'ORIGIN'});return;}

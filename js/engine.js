@@ -1,5 +1,5 @@
 /* ===== 검수 엔진 (DOM 없음) ===== */
-const RULES_DATE='2026.12.09'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
+const RULES_DATE='2026.12.11'; /* 검수 기준일: 법령·고시·가이드 반영 기준 */
 const LVN={v:'위반',i:'중요',w:'위반 소지',r:'권고'};
 const LVO={v:0,w:1,r:2};
 const BASIS={
@@ -71,7 +71,7 @@ function krw(s){
 }
 function won(s){
   s=String(s||'').replace(/,/g,'');
-  let m=s.match(/(\d+(?:\.\d+)?)\s*만\s*원?/);if(m)return Math.round(parseFloat(m[1])*10000);
+  let m=s.match(/(\d+(?:\.\d+)?)\s*만\s*(?:(\d{1,4})\s*원|(\d)\s*천)?/);if(m)return Math.round(parseFloat(m[1])*10000)+(/\./.test(m[1])?0:m[2]?+m[2]:m[3]?+m[3]*1000:0); /* "31만 8,362원" = 318,362 */
   m=s.match(/(\d{3,})\s*원/);if(m)return +m[1];
   if(/없음|없다|무료|0원/.test(s))return 0;
   return null;

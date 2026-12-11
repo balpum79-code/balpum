@@ -72,11 +72,53 @@ function nvExtract(pg){
   const use=B['건축물용도']||G['건축물용도']||'';
   const addr=G['위치']||'';
   const Bd=typeof cpBuild==='function'?cpBuild({kind,addr:addr||title,use,D,rows,desc,office}):{fields:{},text:'',type:'auto'};
+  /* 아파트 동(제목 끝 "103동") — 당근 같은 매물을 주소로 찾을 때 씀 */
+  {const m=title.match(/\s(\d{1,4}|[A-Za-z가-하])동$/);if(m&&Bd.fields&&!Bd.fields['해당동'])Bd.fields['해당동']=m[1]+'동';}
   return {ok:!!(no&&D.deal),no,title,text:Bd.text,fields:Bd.fields,kind,seller:office.name,office,type:Bd.type,D,prov,admin:nvAdminFor(prov),first,
-    noJibun:!!addr&&typeof cpJibun==='function'&&!cpJibun(addr),plat:'nv'};
+    noJibun:!!addr&&typeof cpJibun==='function'&&!cpJibun(addr),plat:'nv',kapt:nvKapt(L,iB)};
 }
+/* 화면 아래 "관리비 … 국토교통부 기준" = K-apt(공동주택관리정보시스템) 단지 공개 관리비. 아파트(공개 대상 단지)에만 나옴.
+   예) 관리비 / 2026. 07. / 36만 2,471원 / 월 평균 / 31만 8,362원 / 여름 (6월~8월) 평균 33만 6,477원 / 겨울 … / 국토교통부 기준
+   광고 관리비(그 세대의 직전 월·3개월·1년 평균)와 같은 값이 아니므로 차이가 클 때 "확인"에만 씀. */
+function nvWon(s){s=String(s||'').replace(/\s/g,'');const m=s.match(/^(?:(\d+)억)?(?:([\d,]+)만)?([\d,]+)?원$/);if(!m||!(m[1]||m[2]||m[3]))return null;const n=x=>+(String(x||'0').replace(/,/g,''));return n(m[1])*1e8+n(m[2])*1e4+n(m[3]);}
+function nvKapt(L,iB){
+  let iK=-1;for(let i=L.length-1;i>Math.max(iB,0);i--)if(/^국토(?:교통)?부\s*기준$/.test(L[i])){iK=i;break;}if(iK<0)return null;
+  let iF=-1;for(let i=iK-1;i>=Math.max(iB+1,iK-30);i--)if(L[i]==='관리비'){iF=i;break;}if(iF<0)return null;
+  const K={ym:'',last:null,avg:null,summer:null,winter:null};let want='last';
+  for(let i=iF+1;i<iK;i++){const l=L[i];
+    if(/^\d{4}\.\s*\d{1,2}\.?$/.test(l)){K.ym=l.replace(/\s/g,'').replace(/\.$/,'');want='last';continue;}
+    if(/^월\s*평균$/.test(l)){want='avg';continue;}if(/^여름/.test(l)){want='summer';continue;}if(/^겨울/.test(l)){want='winter';continue;}
+    const w=nvWon(l);if(w!=null&&w>0&&K[want]==null){K[want]=w;}}
+  return K.last||K.avg?K:null;}
+const nvWonTxt=n=>{n=Math.round(n);const m=Math.floor(n/1e4),r=n%1e4;return (m?m.toLocaleString()+'만'+(r?' ':''):'')+(r?r.toLocaleString():'')+'원';};
+const nvWonAbout=n=>{const m=Math.round(n/1e4);return '약 '+m.toLocaleString()+'만원';};
 /* 네이버 화면 배치에서 생기는 지적 정리 */
 function nvPost(r,x){
+  const K=x&&x.kapt;
+  if(K&&r&&r.out&&!r.out.some(o=>/^KA/.test(o.id))){
+    const ref=K.avg||K.last;const F=r.P&&r.P.fee;const add=o=>r.out.push(Object.assign({cat:'명시사항'},o));
+    const kv=[K.avg?'월평균 '+nvWonTxt(K.avg):'',K.last?(K.ym?K.ym+'. ':'직전 달 ')+nvWonTxt(K.last):'',K.summer?'여름 '+nvWonTxt(K.summer):'',K.winter?'겨울 '+nvWonTxt(K.winter):''].filter(Boolean).join(' · ');
+    if(Array.isArray(r.list)&&!r.list.some(z=>z.k==='국토부 기준 관리비'))r.list.push({g:'참고',k:'국토부 기준 관리비',ok:'ref',v:kv+' (단지 평균, 세대별 금액 아님)'});
+    const B='부당광고 고시 제6조②2호(관리비 총액이 최근 3개월·1년 평균 또는 직전 월 관리비와 현저하게 차이) · 네이버 "국토교통부 기준" 관리비 = K-apt 단지 공개 관리비(세대별 부과액 아님, 공동주택관리법 제23조④)';
+    const sug='"관리비 월평균 '+nvWonAbout(ref)+'(국토부 단지 관리비 기준 추정, 관리규약에 따라 부과) — 포함 비목: 일반(공용)관리비·전기·수도·난방 등 [확인 필요]"';
+    const ctx=String((F&&F.raw)||'')+' '+String((r.P&&r.P.feeCtx)||'');
+    if(F&&F.won>0&&ref>0){const q=F.won/ref;
+      const sep=(F.excluded||[]).length>=2||/별도|실비|사용량에\s*따라/.test(ctx);
+      if(q<0.5)add({id:'KA1',lv:sep?'r':'w',t:'광고 관리비('+nvWonTxt(F.won)+')가 국토부 기준 단지 관리비('+nvWonTxt(ref)+')의 절반도 안 됩니다',d:kv,b:B,fine:sep?null:300,
+        fix:(sep?'사용료를 따로 내는 구조라 차이가 날 수 있습니다. 그래도 ':'')+'임대인·매도인에게 최근 고지서를 받아 직전 월·최근 3개월·1년 평균 중 하나로 고치고 기준을 쓰세요. 고지서를 받을 수 없으면 '+sug+'처럼 추정임을 밝히세요.'});
+      else if(q>1.5)add({id:'KA1',lv:'r',t:'광고 관리비('+nvWonTxt(F.won)+')가 국토부 기준 단지 관리비('+nvWonTxt(ref)+')보다 훨씬 많습니다',d:kv,b:B,
+        fix:'금액을 잘못 넣지 않았는지(보증금·월세 칸 혼동, 단위) 확인하세요. 실제 부과액이 맞으면 기준(직전 월·최근 3개월·1년 평균)을 함께 쓰세요.'});
+      const same=[K.avg,K.last,K.summer,K.winter].filter(Boolean).some(v=>Math.abs(F.won-v)<=Math.max(1000,v*0.02));
+      if(same&&!F.estimated&&!/K-?\s*apt|케이\s*아파트|단지\s*평균|국토(?:교통)?부/i.test(ctx))add({id:'KA4',lv:'r',t:'관리비가 국토부(K-apt) 단지 관리비와 같습니다 — 단지 평균을 그대로 썼다면 추정임을 밝히세요',d:'광고 '+nvWonTxt(F.won)+' / 국토부 '+kv,b:'명시사항 고시 제6조11호(그 세대의 관리비 월 평균액) · 국토부 관리비 가이드라인("추정 관리비"는 추정임을 안내) · K-apt는 단지 평균(세대별 부과액 아님)',
+        fix:'그 세대의 실제 고지서 금액이면 그대로 두고 기준(직전 월·최근 3개월·1년 평균)을 쓰세요. 광고업체의 "K-apt 관리비 적용"처럼 단지 평균을 넣었다면 '+sug+'처럼 쓰세요.'});}
+    else if(F&&(F.won===0||/없음|無/.test(F.raw||'')))add({id:'KA2',lv:'w',t:'관리비를 0원·없음으로 적었지만 이 단지는 국토부(K-apt)에 관리비가 공개되는 단지입니다',d:'광고 '+(F.raw||'0원')+' / 국토부 '+kv,b:B,fine:300,
+      fix:'공개 대상 아파트는 관리규약에 따라 매달 관리비가 부과됩니다. 고지서 기준 금액과 포함 비목으로 고치세요. 고지서를 받을 수 없으면 '+sug+'처럼 쓰세요.'});
+    else if(!F)add({id:'KA2',lv:'r',t:'관리비 참고값: 국토부(K-apt) 단지 관리비',d:kv,b:B,fix:'관리비를 쓸 때 고지서 금액을 우선 쓰고, 받을 수 없으면 '+sug+'처럼 추정임을 밝히세요.'});
+    if(F&&F.flat&&!F.nonflat){const k=r.out.find(o=>o.id==='B11k');const why=' — 이 단지는 국토부(K-apt)에 관리비가 공개되는 공동주택이라 관리규약에 따라 매달 부과됩니다';
+      if(k){if(k.t.indexOf('K-apt')<0)k.t+=why;}
+      else add({id:'KA3',lv:'w',t:'관리비를 "정액"으로 적었습니다'+why,d:F.raw,b:'명시사항 고시 제6조11호 나목 · 국토부 관리비 가이드라인(관리규약에 따라 부과되면 월평균액 + 포함 비목)',fine:50,
+        fix:'부과 방식을 "관리규약에 따라 부과"로 바꾸고 '+sug+'처럼 기준과 포함 비목을 쓰세요.'});}
+  }
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
   return r;}
-if(typeof module!=='undefined')module.exports={nvExtract,nvPost,nvNoOf,nvRealtorOf,nvViewUrl,nvRealtorUrl,nvAdminFor};
+if(typeof module!=='undefined')module.exports={nvExtract,nvPost,nvKapt,nvWon,nvNoOf,nvRealtorOf,nvViewUrl,nvRealtorUrl,nvAdminFor};

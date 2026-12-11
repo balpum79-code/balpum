@@ -35,6 +35,12 @@ label{white-space:nowrap}
 
   <h2>회사 기준값</h2>
   <p class="mut">검수기가 광고를 이 값과 대조합니다. 직원은 대표에게 받은 설정 코드를 아래 "설정 가져오기"에 붙여넣으세요.</p>
+  <div id="nvFillBox" style="margin:10px 0 14px;padding:12px 16px;border-radius:12px;background:var(--pan)">
+    <label for="nvFillNo" style="white-space:nowrap">네이버 매물로 회사 정보 채우기</label>
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><input id="nvFillNo" placeholder="우리 사무소 네이버 매물번호 또는 링크" style="flex:1;min-width:14em"><button type="button" id="nvFill" style="white-space:nowrap">채우기</button></div>
+    <p class="sm mut hint" style="margin:6px 0 0">네이버 매물 화면 아래 중개소 칸(명칭·대표·전화·소재지·등록번호)으로 아래 칸을 채웁니다. 네이버 창이 잠깐 열렸다 닫힙니다. 등록증과 같은지 확인한 뒤 <b>저장</b>을 누르세요. 소속공인중개사·중개보조원 명단은 직접 넣습니다.</p>
+    <p class="sm" id="nvFillMsg" style="margin:4px 0 0"></p>
+  </div>
   <form class="form" id="coForm">
     <div><label for="coName">중개사무소 명칭 (등록증)</label><input id="coName"></div>
     <div><label for="coCeo">대표자 성명</label><input id="coCeo"></div>
@@ -46,10 +52,10 @@ label{white-space:nowrap}
     <div class="full"><span class="lab">네이버 광고업체</span><input type="hidden" id="coCps">
       <div id="cpsBox" class="cps"></div>
       <div class="row" style="margin-top:6px"><label for="cpsEtc" class="sm" style="font-weight:600">그 밖의 업체</label><input id="cpsEtc" placeholder="예: ○○부동산 (쉼표로 구분)" style="flex:1;min-width:12em"></div>
-      <p class="sm mut hint">네이버부동산에 매물을 올릴 때 쓰는 업체를 모두 고르세요. 부동산뱅크는 매물번호 검수·수정 바로가기·일괄 점검이 됩니다. 다른 업체는 그 업체나 네이버부동산의 매물 화면에서 확장 프로그램 아이콘의 <b>이 화면 검수</b>로 검수합니다.</p>
+      <p class="sm mut hint">네이버부동산에 매물을 올릴 때 쓰는 업체를 모두 고르세요. 검수는 어느 업체로 올렸든 <b>네이버 매물번호</b>로 됩니다. 여기서 고른 업체는 숫자만 넣은 번호가 어느 업체 것인지 정하고, 일괄 점검 화면에 그 업체 상자를 보여 주는 데 씁니다. 부동산뱅크·부동산써브·부동산포스·이실장(매경)은 업체 매물번호 검수와 수정 바로가기도 됩니다. 그 밖의 업체는 매물 화면에서 <b>이 화면 검수</b>로도 검수할 수 있습니다.</p>
       <div id="linkBox" hidden style="margin-top:10px"></div></div>
     <div class="full"><label for="coDg">당근부동산 중개소 번호</label><input id="coDg" placeholder="예: 1234567"><p class="sm mut hint">당근 중개소 프로필 주소(realty.daangn.com/biz-profiles/숫자)의 숫자 또는 주소 전체</p></div>
-    <div class="full"><label for="coNv" style="white-space:nowrap">네이버부동산 중개사무소 매물 목록 주소</label><input id="coNv" placeholder="예: https://fin.land.naver.com/realtors/abcd1234"><p class="sm mut hint">네이버 매물 화면 중개사 칸의 사무소 이름을 누르면 나오는 주소 — 네이버 매물 일괄 점검에 씁니다</p></div>
+    <div class="full"><label for="coNv" style="white-space:nowrap">네이버부동산 중개사무소 매물 목록 주소</label><input id="coNv" placeholder="예: https://fin.land.naver.com/realtors/abcd1234"><p class="sm mut hint">네이버 매물 화면 아래 중개소 칸의 "공인중개사 상세보기"를 누르면 나오는 주소 — 네이버 매물 일괄 점검에 씁니다. 위 "네이버 매물로 회사 정보 채우기"를 하면 함께 채워집니다.</p></div>
     <div class="full"><label for="coSv" style="white-space:nowrap">부동산써브 중개사무소 홈 주소</label><input id="coSv" placeholder="예: https://01012345678.serve.co.kr"><p class="sm mut hint">써브 매물 상세 아래 "광고주"에 보이는 주소(…serve.co.kr) — 써브 매물 일괄 점검에 씁니다</p></div>
     <div class="full"><label for="coFos" style="white-space:nowrap">부동산포스 중개사무소 홈 주소</label><input id="coFos" placeholder="예: https://www.rfine.kr/html/sale_list_agency.php?PK_ID=12345"><p class="sm mut hint">포스 매물 상세의 "업체매물" 주소(또는 끝의 숫자) — 포스 매물 일괄 점검에 씁니다</p></div>
     <div class="full"><label for="coBld" style="white-space:nowrap">건축물대장 인증키 (공공데이터포털)</label><input id="coBld" type="password" autocomplete="off" placeholder="일반 인증키를 붙여넣으세요"><p class="sm mut hint">넣으면 검수할 때 건축물대장(용도·사용승인일·층수·주차·면적)과 자동 대조합니다. 설정 코드에 함께 들어가 직원 PC에도 적용됩니다. <a href="https://balpum79-code.github.io/balpum/install.html#bld" target="_blank" rel="noopener">받는 법</a></p></div>

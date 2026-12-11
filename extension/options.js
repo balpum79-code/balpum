@@ -47,6 +47,26 @@ $('#imp').addEventListener('click',async()=>{const t=$('#code').value.trim();
     if(o.lock&&o.lock.salt&&o.lock.hash){LOCK={salt:String(o.lock.salt),hash:String(o.lock.hash)};await saveLock(LOCK);await saveBoss(false);UNLOCKED=false;}
     fill();applyLock();$('#impMsg').textContent='설정을 가져와 저장했습니다.'+(o.lock?' 대표 비밀번호 잠금도 적용됐습니다.':'');}
   catch(e){$('#impMsg').textContent='코드가 올바르지 않습니다.';}});
+/* 네이버 매물 1건 → 중개사무소 정보(명칭·대표·전화·소재지·등록번호)로 회사 기준값 채우기. 저장은 사람이 확인 후 */
+function nvOfficeParse(lines){const L=(lines||[]).map(x=>String(x).replace(/\s+/g,' ').trim()).filter(Boolean);
+  const NO=/^(인쇄하기|상세보기|더보기|도움말|공유하기|응답률.*|평균 응답.*|전화|위치|문자|채팅)$/;
+  let iO=-1;for(let i=L.length-1;i>=0;i--)if(L[i]==='중개소'){iO=i;break;}if(iO<0)return null;
+  let iE=L.length;for(let i=iO+1;i<L.length;i++)if(/^(중개 보수|중개사 매물|전화\/문자 상담|채팅 상담|세금|관리비)$/.test(L[i])){iE=i;break;}
+  const B=L.slice(iO+1,iE);const val=k=>{const i=B.indexOf(k);if(i<0)return '';const v=[];for(let j=i+1;j<B.length&&!/^(전화|위치|등록번호|대표)$/.test(B[j]);j++)if(!NO.test(B[j]))v.push(B[j]);return v.join(' ');};
+  const head=B.slice(0,4).filter(l=>!NO.test(l));const name=head.find(l=>/공인중개사|중개사무소|부동산|중개법인|중개인|컨설팅/.test(l))||'';
+  const ceo=val('대표')||head.find(l=>l!==name&&/^[가-힣]{2,5}$/.test(l))||'';
+  const tel=(val('전화').match(/0\d{1,2}-?\d{3,4}-?\d{4}/g)||[]).join(', ');const addr=val('위치');const reg=(val('등록번호').match(/[\d-]{8,}/)||[''])[0];
+  return {name,ceo,tel,addr,reg};}
+function addrWords(a){a=String(a||'');const w=[];const r=a.match(/([가-힣\d]+(?:로|길)\s*\d+(?:-\d+)?)/);if(r)w.push(r[1].replace(/\s+/g,' '));const j=a.match(/([가-힣]+\d*동)\s+(\d+(?:-\d+)?)/);if(j)w.push(j[1]+' '+j[2]);return w.join(', ');}
+$('#nvFill').addEventListener('click',()=>{const v=$('#nvFillNo').value.trim();const no=(v.match(/(?:articles?\/|articleNo=|article\/info\/)(\d{8,12})/)||v.match(/^(\d{8,12})$/)||[])[1];const m=$('#nvFillMsg');
+  if(!no){m.textContent='네이버 매물번호(10자리)나 매물 링크를 넣어 주세요.';return;}
+  if(!canEdit()){m.textContent='대표 비밀번호로 잠금을 해제한 뒤 채울 수 있습니다.';return;}
+  const b=$('#nvFill');b.disabled=true;m.textContent='네이버 매물 화면을 읽는 중… (네이버 창이 잠깐 열립니다)';
+  chrome.runtime.sendMessage({nvOfficeFill:no},r=>{b.disabled=false;
+    if(chrome.runtime.lastError||!r||!r.ok){const e=(r&&r.error)||'';m.textContent=e==='BLOCKED'?'네이버가 잠시 자동 접근을 막았습니다. 네이버 창에서 직접 풀고 몇 분 뒤 다시 누르세요.':e==='GONE'?'삭제됐거나 노출이 끝난 매물입니다. 다른 매물번호로 해 보세요.':'네이버 매물 화면을 읽지 못했습니다. 번호를 확인하고 다시 눌러 주세요.';return;}
+    const o=nvOfficeParse(r.lines);if(!o||!o.name){m.textContent='매물 화면에서 중개사무소 정보를 찾지 못했습니다. 직접 넣어 주세요.';return;}
+    const set=(id,val)=>{if(val)$('#'+id).value=val;};set('coName',o.name);set('coCeo',o.ceo);set('coReg',o.reg);set('coPh',o.tel);set('coAddr',addrWords(o.addr));if(r.realtor)set('coNv','https://fin.land.naver.com/realtors/'+r.realtor);
+    m.textContent='채웠습니다: '+[o.name,o.ceo,o.reg].filter(Boolean).join(' · ')+'. 등록증과 같은지 확인하고 아래 저장을 누르세요.';});});
 const hc=()=>loadHistory().then(h=>{$('#hN').textContent=h.length;});hc();
 armButton($('#hClear'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(()=>{hc();$('#hMsg').textContent='검수 기록을 모두 지웠습니다.';}));
 }

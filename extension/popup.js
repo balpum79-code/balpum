@@ -3,10 +3,8 @@ const APP='https://balpum79-code.github.io/balpum/';
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const open=(path)=>{chrome.tabs.create({url:APP+(path||'')});window.close();};
-$('#f').addEventListener('submit',e=>{e.preventDefault();const no=$('#no').value.replace(/\D/g,'');if(no.length<6){$('#page').addEventListener('click',()=>{const b=$('#page');b.disabled=true;b.textContent='화면 읽는 중…';
-  try{chrome.runtime.sendMessage({grabActive:true},r=>{if(chrome.runtime.lastError||!r||!r.ok){b.disabled=false;b.textContent='이 화면 검수';$('#pageMsg').hidden=false;$('#pageMsg').textContent='이 화면을 읽지 못했습니다. 화면을 새로고침한 뒤 다시 눌러 주세요.';return;}window.close();});}
-  catch(e){b.disabled=false;b.textContent='이 화면 검수';}});
-loadCompany().then(co=>{if(!usesBank(co)){$('#f').hidden=true;}});return;}open('?no='+no);});
+/* 번호 칸: 네이버 매물번호(10자리)·업체 매물번호·매물 링크 — 업체 판별은 검수 화면이 함 */
+$('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#no').value.trim();const d=v.replace(/\D/g,'');if(!/https?:\/\//.test(v)&&d.length<6){$('#no').focus();return;}open('?no='+encodeURIComponent(/https?:\/\//.test(v)?v:d));});
 $('#newtab').addEventListener('click',e=>{e.preventDefault();open('');});
 $('#kb').addEventListener('click',e=>{e.preventDefault();open('kb.html');});
 $('#batch').addEventListener('click',e=>{e.preventDefault();open('batch.html');});
@@ -15,7 +13,6 @@ $('#opt').addEventListener('click',e=>{e.preventDefault();chrome.runtime.openOpt
 $('#page').addEventListener('click',()=>{const b=$('#page');b.disabled=true;b.textContent='화면 읽는 중…';
   try{chrome.runtime.sendMessage({grabActive:true},r=>{if(chrome.runtime.lastError||!r||!r.ok){b.disabled=false;b.textContent='이 화면 검수';$('#pageMsg').hidden=false;$('#pageMsg').textContent='이 화면을 읽지 못했습니다. 화면을 새로고침한 뒤 다시 눌러 주세요.';return;}window.close();});}
   catch(e){b.disabled=false;b.textContent='이 화면 검수';}});
-loadCompany().then(co=>{if(!usesBank(co)){$('#f').hidden=true;}});
 Promise.all([loadMe(),loadCompany()]).then(([me,co])=>{
   let h=me?'검수자: '+H(me):'처음이면 <a href="#" class="setme">설정</a>에서 이름을 넣어 주세요.';
   if(companyEmpty(co))h='<b>회사 기준값이 비어 있습니다.</b> 대표에게 받은 설정 코드를 <a href="#" class="setme">설정</a>에 붙여넣으세요.<br>'+h;
