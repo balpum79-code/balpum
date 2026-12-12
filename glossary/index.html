@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 용어장</title>
+<meta name="theme-color" content="#6d28d9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="내 용어장">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gentium+Plus&display=swap">
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--line:#e9e6f4;--ink:#1d1c2b;--mute:#6b6a80;--vi:#6d28d9;--vi-ink:#5b21b6;--vi-soft:#ede9fe;--box1:#f6f3ff;--box1-line:#e3dbfd;--box2:#f5f5f8;--box2-line:#e9e9ef;--warn:#b42318;--shadow:0 1px 2px rgba(40,20,90,.05),0 4px 14px rgba(40,20,90,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#121119;--card:#1b1a25;--line:#2d2a3c;--ink:#ecebf5;--mute:#a4a2b8;--vi:#b79cff;--vi-ink:#cdb9ff;--vi-soft:#2c2547;--box1:#211c35;--box1-line:#3a3159;--box2:#1f1e28;--box2-line:#302f3d;--warn:#ff8b7f;--shadow:none}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:hidden}
+body.lock{overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--vi);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding-inline:14px}
+.ipa{font-family:"Gentium Plus","Charis SIL","Doulos SIL","Noto Sans","Segoe UI","Arial Unicode MS",sans-serif}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);white-space:nowrap;font-weight:600}
+.btn.pri{background:var(--vi);border-color:var(--vi);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri{color:#160b33}}
+.btn:disabled{opacity:.55}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.hdr{display:flex;align-items:center;gap:10px;padding-block:18px 6px}
+.hdr h1{margin:0;font-size:28px;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
+.hdr .cnt{color:var(--mute);font-size:14px;white-space:nowrap}
+.hdr .gear{margin-left:auto;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--mute)}
+
+
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:10px}
+.srow{display:flex;gap:8px}
+.sbox{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:0 12px}
+.sbox:focus-within{border-color:var(--vi)}
+.sbox svg{flex:none;color:var(--mute)}
+.sbox input{flex:1;width:100%;height:48px;border:0;background:none;outline:0;font-size:17px}
+.srow .btn{min-height:52px;display:flex;align-items:center;gap:4px}
+.sbox input::-webkit-search-cancel-button{display:none}
+.qx{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--box2);color:var(--mute);display:grid;place-items:center}
+.card{transition:border-color .3s,box-shadow .3s}
+.card.flash{border-color:var(--vi);box-shadow:0 0 0 3px var(--vi-soft)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:10px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:14px;display:flex;align-items:center;gap:5px}
+.chip span{color:var(--mute);font-size:12px}
+.chip[aria-pressed=true]{background:var(--vi);border-color:var(--vi);color:#fff}
+@media (prefers-color-scheme:dark){.chip[aria-pressed=true]{color:#160b33}}
+.chip[aria-pressed=true] span{color:inherit;opacity:.8}
+
+
+#list{display:grid;gap:12px;padding:6px 0 100px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 16px 6px;box-shadow:var(--shadow)}
+.top{display:flex;gap:10px;align-items:flex-start}
+.tl{flex:1}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.b{font-size:12px;font-weight:700;padding:3px 9px;border-radius:7px;white-space:nowrap;background:var(--vi-soft);color:var(--vi-ink)}
+.b.cat{background:var(--box2);color:var(--mute);border:1px solid var(--box2-line)}
+.term{margin:0;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.01em}
+.orig{margin:6px 0 0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;font-size:16px}
+.orig .lab{font-size:12px;font-weight:700;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.orig b{font-weight:700}
+.pr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px}
+.kchip{font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;background:var(--vi-soft);color:var(--vi-ink);white-space:nowrap}
+.pr .ipa{font-size:16px;color:var(--mute)}
+.tr{flex:none;display:grid;gap:6px;justify-items:end}
+.say{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:14px;border:1.5px solid var(--box1-line);background:var(--box1);color:var(--vi-ink);font-weight:700;white-space:nowrap}
+.slow{display:flex;align-items:center;gap:4px;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--box2-line);background:var(--box2);color:var(--mute);font-size:12px;font-weight:600;white-space:nowrap}
+.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.mean{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:16.5px;font-weight:600;line-height:1.6}
+.mean.none{color:var(--mute);font-weight:400;font-size:15px}
+.box{margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--box2-line);background:var(--box2)}
+.box.p{background:var(--box1);border-color:var(--box1-line)}
+.box h3{margin:0 0 6px;font-size:14px;font-weight:800;color:var(--mute);white-space:nowrap}
+.box.p h3{color:var(--vi-ink)}
+.box p{margin:0;font-size:15px}
+.pt{padding:8px 0}
+.pt+.pt{border-top:1px dashed var(--box1-line)}
+.pw{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px}
+.pw b{font-size:17px}
+.pw .ipa{color:var(--mute);font-size:15px}
+.pw .pk{font-size:13px;font-weight:700;color:var(--vi-ink);white-space:nowrap}
+.pm{font-size:15px;margin-top:2px}
+.mini{flex:none;width:36px;height:36px;margin:-4px 0;border-radius:50%;border:0;background:transparent;color:var(--vi);display:inline-grid;place-items:center}
+.exl{display:flex;gap:6px;align-items:flex-start}
+.ex{font-size:15.5px}
+.exk{color:var(--mute);margin-top:2px!important}
+.acts{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.acts .d{font-size:13px;color:var(--mute);white-space:nowrap}
+.acts .btn{min-height:40px;font-size:14px}
+.tog{display:block;width:100%;min-height:44px;margin-top:4px;border:0;background:none;color:var(--vi);font-weight:700;font-size:14px;white-space:nowrap}
+.empty{padding:40px 8px;text-align:center;color:var(--mute)}
+.empty p{margin:0}
+.empty .btn{margin-top:14px}
+
+
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.back{position:absolute;inset:0;background:rgba(15,10,35,.45)}
+.pane{position:relative;width:100%;max-width:600px;max-height:100%;max-height:100dvh;display:flex;flex-direction:column;background:var(--card);border-radius:20px 20px 0 0}
+@media (min-width:700px){.sheet{align-items:center}.pane{border-radius:20px;max-height:92dvh}}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:12px 8px 4px 18px}
+.ph h2{margin:0;font-size:20px;white-space:nowrap}
+.x{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;color:var(--mute)}
+.fb{overflow-y:auto;padding:6px 18px 16px;display:grid;gap:14px}
+.f{display:grid;gap:6px}
+.f>label,.f>.lb{font-size:14px;font-weight:700;color:var(--mute);white-space:nowrap}
+.f input,.f textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px;line-height:1.5}
+.f input{height:48px}
+.f textarea{resize:vertical}
+.f input:focus,.f textarea:focus{border-color:var(--vi);outline:0}
+.f small{font-size:13px;color:var(--mute)}
+#f-term{font-size:18px;font-weight:700}
+.trow{display:flex;gap:8px}
+.trow input{flex:1}
+.trow .btn{min-height:48px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.hint{margin:-6px 0 0;font-size:14px;color:var(--mute)}
+.hint button{border:0;background:none;color:var(--vi);font-weight:700;padding:0 4px;min-height:32px}
+.pf{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+.pf .sp{flex:1}
+.warn{color:var(--warn);border-color:currentColor}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true]{border-color:var(--vi);background:var(--box1);color:var(--vi-ink)}
+.ok{color:#15803d;font-weight:700}
+@media (prefers-color-scheme:dark){.ok{color:#6ee7a0}}
+.lnk{color:var(--vi);font-weight:700}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 28px);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:6px}
+.toast button{flex:none;background:none;border:0;min-height:40px;padding:0 10px;font-weight:800;color:#c4b5fd;white-space:nowrap}
+@media (prefers-color-scheme:dark){.toast button{color:#6d28d9}}
+.pinlock{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.lockbox{width:100%;max-width:340px;display:grid;gap:12px;text-align:center}
+.lockbox h2{margin:0;font-size:26px;white-space:nowrap}
+.lt{margin:0;font-weight:700;color:var(--vi-ink);white-space:nowrap}
+.ld{margin:0;font-size:14px;color:var(--mute)}
+.lockbox input{width:100%;height:52px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);text-align:center;font-size:20px}
+.lockbox input:focus{border-color:var(--vi);outline:0}
+.lm{margin:0;min-height:20px;font-size:14px;color:var(--warn)}
+.lockbox .btn{min-height:52px;font-size:17px}
+.hdr .sug{margin-left:auto;min-height:40px;padding:0 10px 0 12px;border-radius:12px;border:1px solid var(--box1-line);background:var(--box1);color:var(--vi-ink);font-weight:700;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.hdr .sug b{min-width:20px;height:20px;border-radius:10px;background:var(--vi);color:#fff;font-size:12px;display:grid;place-items:center;padding:0 6px}
+.hdr .sug:not([hidden])+.gear{margin-left:0}
+.si{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
+.si .st{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.si .st b{font-size:18px}
+.si p{margin:0;font-size:14.5px;color:var(--mute)}
+.si .sa{display:flex;gap:8px}
+.si .sa .btn{min-height:40px;font-size:14px;padding:0 14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr"><h1>내 용어장</h1><span class="cnt" id="count"></span>
+    <button class="sug" id="sugbtn" type="button" hidden>✨ 추천<b id="sugn"></b></button>
+    <button class="gear" id="gear" type="button" aria-label="설정"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+  </header>
+</div>
+<div class="bar"><div class="wrap">
+  <div class="srow">
+    <label class="sbox"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="용어나 뜻 일부로 찾기" autocomplete="off" enterkeyhint="search" aria-label="용어 검색"><button type="button" class="qx" id="qx" aria-label="검색어 지우기" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></label>
+    <button class="btn pri" id="add" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>추가</button>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="분류" hidden></div>
+</div></div>
+<main class="wrap"><p class="empty" id="status" role="status">불러오는 중…</p><div id="list"></div></main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="back" data-close></div>
+  <form class="pane" id="form" autocomplete="off" novalidate>
+    <div class="ph"><h2 id="sh-t">새 용어</h2><button type="button" class="x" data-close aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div class="fb">
+      <div class="f"><label for="f-term">용어</label><div class="trow"><input id="f-term" name="term" placeholder="예: Seller Financing, 갓생" enterkeyhint="done"><button type="button" class="btn pri" id="auto">자동 채우기</button></div></div>
+      <p class="hint" id="hint" role="status"></p>
+      <div class="f"><label for="f-full">원어</label><input id="f-full" name="full" placeholder="한글 용어의 원래 말 (예: Monetary Pivot)"></div>
+      <div class="two"><div class="f"><label for="f-pron">한글 발음</label><input id="f-pron" name="pron" placeholder="셀러 파이낸싱"></div><div class="f"><label for="f-ipa">발음기호</label><input id="f-ipa" name="ipa" class="ipa" placeholder="/ˈselər ˈfaɪnænsɪŋ/"></div></div>
+      <div class="f"><label for="f-meaning">뜻</label><textarea id="f-meaning" name="meaning" rows="2"></textarea></div>
+      <div class="f"><label for="f-parts">풀이</label><textarea id="f-parts" name="parts" rows="3" class="ipa-mix" placeholder="Seller | ˈselər | 셀러 | 매도자&#10;Financing | ˈfaɪnænsɪŋ | 파이낸싱 | 자금 조달"></textarea><small>한 줄에 한 단어씩: 단어 | 발음기호 | 한글 발음 | 뜻</small></div>
+      <div class="f"><label for="f-usage">활용</label><textarea id="f-usage" name="usage" rows="2"></textarea></div>
+      <div class="f"><label for="f-origin">유래</label><textarea id="f-origin" name="origin" rows="3"></textarea></div>
+      <div class="f"><label for="f-example">예문</label><textarea id="f-example" name="example" rows="2"></textarea></div>
+      <div class="f"><label for="f-exampleKo">예문 해석</label><textarea id="f-exampleKo" name="exampleKo" rows="2"></textarea></div>
+      <div class="two"><div class="f"><label for="f-category">분류</label><input id="f-category" name="category" list="cats" placeholder="부동산"></div><div class="f"><label for="f-memo">메모</label><input id="f-memo" name="memo" placeholder="어디서 들었는지"></div></div>
+      <datalist id="cats"><option value="부동산"><option value="경제·금융"><option value="신조어"><option value="IT·기술"><option value="생활·문화"><option value="기타"></datalist>
+    </div>
+    <div class="pf"><button type="button" class="btn warn" id="del" hidden>삭제</button><span class="sp"></span><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn pri" id="save">저장</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="set" hidden>
+  <div class="back" data-close></div>
+  <div class="pane">
+    <div class="ph"><h2>설정</h2><button type="button" class="x" data-close aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div class="fb">
+      <div class="f"><span class="lb">자동 채우기 키</span>
+        <p class="hint" style="margin:0" id="keyst"></p>
+        <div class="trow"><input id="key" type="password" placeholder="Gemini API 키 붙여 넣기" autocomplete="off" aria-label="Gemini API 키"><button type="button" class="btn pri" id="keysave">저장</button></div>
+        <small>키는 <a class="lnk" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>에서 무료로 받을 수 있어요. 키는 내 구글 계정의 이 앱 안에만 저장돼요.</small>
+      </div>
+      <div class="f"><span class="lb">발음 억양</span><div class="seg" id="acc"><button type="button" data-a="en-US">미국식</button><button type="button" data-a="en-GB">영국식</button></div></div>
+      <div class="f"><span class="lb">앱 비밀번호</span><div class="trow"><input id="newpin" type="password" inputmode="numeric" maxlength="8" placeholder="새 비밀번호 (숫자 4~8자리)" autocomplete="off" aria-label="새 비밀번호"><button type="button" class="btn pri" id="pinsave">바꾸기</button></div><small>바꾸면 다른 기기에서는 새 비밀번호로 다시 열어야 해요.</small></div>
+      <div class="f"><span class="lb">데이터</span><small>모든 용어는 내 구글 시트에 저장돼요. 시트에서 직접 고치거나 줄을 추가해도 앱에 반영돼요.</small><a class="lnk" id="sheetlink" href="#" target="_blank" rel="noopener" hidden>구글 시트 열기</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sug" hidden>
+  <div class="back" data-close></div>
+  <div class="pane">
+    <div class="ph"><h2>요즘 새로 나온 용어</h2><button type="button" class="x" data-close aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div class="fb"><p class="hint" style="margin:0" id="sugdate"></p><div id="suglist"></div></div>
+    <div class="pf"><button type="button" class="btn" id="sugmore">다시 찾아보기</button><span class="sp"></span><button type="button" class="btn pri" data-close>닫기</button></div>
+  </div>
+</div>
+
+<div class="pinlock" id="lock" hidden><form class="lockbox" id="lockform" autocomplete="off" novalidate>
+  <h2>내 용어장</h2><p class="lt" id="lock-t">비밀번호 입력</p><p class="ld" id="lock-d"></p>
+  <input id="pin1" type="password" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리" aria-label="비밀번호">
+  <div id="pin2wrap" hidden><input id="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="한 번 더 입력" aria-label="비밀번호 확인"></div>
+  <p class="lm" id="lockmsg" role="status"></p>
+  <button class="btn pri" id="lockgo" type="submit">열기</button>
+</form></div>
+
+<div class="toast" id="toast" role="status" hidden><span></span><button type="button" hidden></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const CATS=['부동산','경제·금융','신조어','IT·기술','생활·문화','기타'];
+const FIELDS=['term','full','pron','ipa','meaning','parts','usage','origin','example','exampleKo','category','memo'];
+const SPK='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18.5v-13L7.6 9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const list=$('#list'),q=$('#q'),chips=$('#chips'),count=$('#count'),stat=$('#status'),sheet=$('#sheet'),form=$('#form'),hintEl=$('#hint'),autoBtn=$('#auto'),delBtn=$('#del'),saveBtn=$('#save'),setSheet=$('#set'),toastEl=$('#toast');
+const open=new Set();
+let items=[],loaded=false,cat='전체',editing=null,delArm=false,filling=0,settings={hasKey:false,sheetUrl:''},accent='en-US',toastT=0,speakingBtn=null,lastLoad=0,token='';
+try{accent=localStorage.getItem('gl-accent')||'en-US';token=localStorage.getItem('gl-token')||''}catch(e){}
+
+const API='https://script.google.com/macros/s/AKfycbzaskNgM2Rd4jcsEJOYtkdgviUIrxKgeVOpFDNJfOO1_WE9Un1mVbimRyAhqd1GCD4geg/exec';
+const run=(fn,...a)=>{
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a}),signal:ac.signal})
+    .then(r=>{if(!r.ok)throw new Error('HTTP_'+r.status);return r.json()})
+    .then(r=>{if(!r.ok)throw new Error(r.error||'FAILED');return r.data})
+    .catch(e=>{throw new Error(e&&e.name==='AbortError'?'TIMEOUT':(e&&e.message)||'NETWORK')})
+    .finally(()=>clearTimeout(tm));
+};
+const errCode=e=>String(e&&e.message||e||'').replace(/^(?:Error|Exception):\s?/,'').trim();
+function setToken(t){token=t||'';try{localStorage.setItem('gl-token',token);if(!token)localStorage.removeItem('gl-cache')}catch(e){}}
+function saveCache(){try{localStorage.setItem('gl-cache',JSON.stringify(items))}catch(e){}}
+const api=(fn,...a)=>run(fn,token,...a).catch(e=>{if(/AUTH/.test(errCode(e))){setToken('');showLock('login')}throw e});
+
+const norm=s=>String(s||'').toLowerCase().replace(/[\s\-_.·,'"’‘()\/|]/g,'');
+const latin=s=>/[a-z]/i.test(s||'');
+const langOf=it=>it.lang||(latin(it.term)?'en':'ko');
+const foreign=it=>langOf(it)!=='ko';
+const canSay=it=>foreign(it)||latin(it.say)||latin(it.full);
+const parseParts=s=>String(s||'').split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a.join('')).map(a=>({w:a[0]||'',ipa:(a[1]||'').replace(/^\/|\/$/g,''),pron:a[2]||'',mean:a.slice(3).join(' | ')}));
+const fmtDate=t=>t?new Date(t).toLocaleDateString('ko-KR'):'';
+
+
+const S=window.speechSynthesis;
+let voices=[];
+const loadVoices=()=>{try{voices=S?S.getVoices():[]}catch(e){voices=[]}};
+if(S){loadVoices();try{S.addEventListener('voiceschanged',loadVoices)}catch(e){S.onvoiceschanged=loadVoices}}
+const LMAP={ja:'ja-JP',zh:'zh-CN',fr:'fr-FR',de:'de-DE',es:'es-ES',it:'it-IT',ru:'ru-RU',vi:'vi-VN',ko:'ko-KR'};
+function mark(b){if(speakingBtn)speakingBtn.classList.remove('on');speakingBtn=b||null;if(b)b.classList.add('on')}
+function speak(text,lang,rate,btn){
+  text=String(text||'').trim();if(!text)return;
+  if(!S||typeof SpeechSynthesisUtterance==='undefined'){toast('이 기기에서는 발음 재생이 안 돼요');return}
+  try{
+    S.cancel();
+    const L=(!lang||lang==='en')?accent:(LMAP[lang]||lang);
+    const u=new SpeechSynthesisUtterance(text);u.lang=L;u.rate=rate;
+    if(!voices.length)loadVoices();
+    const nl=v=>String(v.lang||'').replace('_','-');
+    const good=/google|samantha|daniel|natural|enhanced|premium|neural|siri/i;
+    const v=voices.find(v=>nl(v)===L&&good.test(v.name))||voices.find(v=>nl(v)===L)||voices.find(v=>nl(v).toLowerCase().startsWith(L.slice(0,2).toLowerCase()));
+    if(v)u.voice=v;
+    mark(btn);
+    u.onend=u.onerror=()=>{if(speakingBtn===btn)mark(null)};
+    S.speak(u);
+  }catch(e){mark(null);toast('발음을 재생하지 못했어요')}
+}
+
+
+function filtered(){
+  const k=norm(q.value);
+  const a=items.filter(it=>cat==='전체'||it.category===cat);
+  const byNew=(x,y)=>(y.created||0)-(x.created||0);
+  if(!k)return a.sort(byNew);
+  return a.map(it=>{
+    const s=norm(it.term).startsWith(k)?0:[it.term,it.full,it.pron,it.say].some(x=>norm(x).includes(k))?1:[it.meaning,it.parts,it.usage,it.memo,it.category,it.origin].some(x=>norm(x).includes(k))?2:-1;
+    return [s,it];
+  }).filter(x=>x[0]>=0).sort((x,y)=>x[0]-y[0]||byNew(x[1],y[1])).map(x=>x[1]);
+}
+function detail(it,fr){
+  const L=esc(langOf(it)),ps=parseParts(it.parts);
+  let h='';
+  if(ps.length)h+=`<section class="box p"><h3>🧩 풀이</h3>${ps.map((p,i)=>`<div class="pt"><div class="pw"><b lang="${L}">${esc(p.w)}</b>${fr&&p.w&&latin(p.w)?`<button type="button" class="mini" data-say="part" data-i="${i}" aria-label="${esc(p.w)} 발음 듣기">${SPK}</button>`:''}${p.ipa?`<span class="ipa">/${esc(p.ipa)}/</span>`:''}${p.pron?`<span class="pk">${esc(p.pron)}</span>`:''}</div>${p.mean?`<div class="pm">${esc(p.mean)}</div>`:''}</div>`).join('')}</section>`;
+  if(it.usage)h+=`<section class="box"><h3>💬 활용</h3><p>${esc(it.usage)}</p></section>`;
+  if(it.origin)h+=`<section class="box"><h3>📜 유래</h3><p>${esc(it.origin)}</p></section>`;
+  if(it.example)h+=`<section class="box"><h3>✏️ 예문</h3><div class="exl"><p class="ex" lang="${L}">${esc(it.example)}</p>${fr&&latin(it.example)?`<button type="button" class="mini" data-say="example" aria-label="예문 듣기">${SPK}</button>`:''}</div>${it.exampleKo?`<p class="exk">${esc(it.exampleKo)}</p>`:''}</section>`;
+  if(it.memo)h+=`<section class="box"><h3>📝 메모</h3><p>${esc(it.memo)}</p></section>`;
+  return h+`<div class="acts"><span class="d">${esc(fmtDate(it.created))} 추가</span><button type="button" class="btn edit">수정</button></div>`;
+}
+function card(it,forceOpen){
+  const fr=foreign(it),sp=canSay(it),o=forceOpen||open.has(it.id),L=esc(langOf(it));
+  return `<article class="card" data-id="${esc(it.id)}">`+
+  `<div class="top"><div class="tl"><div class="badges"><span class="b">${fr?'외국어':(latin(it.full)?'외래어':'우리말')}</span>${it.category?`<span class="b cat">${esc(it.category)}</span>`:''}</div>`+
+  `<h2 class="term" lang="${L}">${esc(it.term)}</h2>`+
+  (it.full?`<p class="orig"><span class="lab">${fr?'풀어 쓰면':'영어'}</span><b lang="en">${esc(it.full)}</b></p>`:'')+
+  (it.pron||it.ipa?`<div class="pr">${it.pron?`<span class="kchip">${esc(it.pron)}</span>`:''}${it.ipa?`<span class="ipa">${esc(it.ipa)}</span>`:''}</div>`:'')+
+  `</div>`+
+  (sp?`<div class="tr"><button type="button" class="say" data-say="term">${SPK}${fr?'발음':'영어 발음'}</button><button type="button" class="slow" data-say="term" data-slow="1">🐢 0.7x 천천히</button></div>`:'')+
+  `</div>`+
+  `<p class="mean${it.meaning?'':' none'}">${esc(it.meaning||'뜻이 아직 비어 있어요. 자세히 보기에서 수정을 눌러 채워 보세요.')}</p>`+
+  (o?detail(it,sp):'')+
+  `<button type="button" class="tog" aria-expanded="${o}">${o?'접기 ▴':'풀이·활용 자세히 보기 ▾'}</button></article>`;
+}
+function render(){
+  count.textContent=loaded?`${items.length}개`:'';
+  const cs={};items.forEach(it=>{if(it.category)cs[it.category]=(cs[it.category]||0)+1});
+  const rank=n=>{const i=CATS.indexOf(n);return i<0?99:i};
+  const names=Object.keys(cs).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'ko'));
+  if(cat!=='전체'&&!cs[cat])cat='전체';
+  chips.innerHTML=[['전체',items.length],...names.map(n=>[n,cs[n]])].map(([n,c])=>`<button type="button" class="chip" data-c="${esc(n)}" aria-pressed="${n===cat}">${esc(n)}<span>${c}</span></button>`).join('');
+  chips.hidden=!loaded||!items.length;
+  if(!loaded)return;
+  stat.hidden=true;
+  const a=filtered(),t=q.value.trim();
+  if(a.length){list.innerHTML=a.map(it=>card(it,a.length===1&&!!t)).join('');return}
+  list.innerHTML=t
+    ?`<div class="empty"><p>‘${esc(t)}’ — 아직 용어장에 없어요.</p><button type="button" class="btn pri" id="addq">이 용어 추가하고 자동으로 채우기</button></div>`
+    :`<div class="empty"><p>${items.length?'이 분류에는 아직 용어가 없어요.':'아직 저장된 용어가 없어요. 위의 ‘추가’를 눌러 첫 용어를 넣어 보세요.'}</p></div>`;
+}
+function load(){
+  lastLoad=Date.now();
+  api('getTerms').then(j=>{items=JSON.parse(j||'[]');loaded=true;saveCache();render()})
+   .catch(e=>{if(!loaded&&!/AUTH/.test(errCode(e))){stat.hidden=false;stat.textContent=errCode(e)==='NO_GAS'?'인터넷 연결을 확인해 주세요.':'용어를 불러오지 못했어요. 새로고침해 주세요.'}});
+}
+function loadSettings(){return api('getSettings').then(j=>{settings=JSON.parse(j);paintSettings()}).catch(()=>{})}
+let sugg={at:0,items:[]};
+function paintSug(){$('#sugbtn').hidden=!sugg.items.length;$('#sugn').textContent=sugg.items.length||''}
+function renderSug(){
+  $('#sugdate').textContent=sugg.at?new Date(sugg.at).toLocaleDateString('ko-KR')+' 기준 · 관심 있는 용어만 추가하세요.':'';
+  $('#suglist').innerHTML=sugg.items.length?sugg.items.map((s,i)=>`<div class="si" data-i="${i}"><div class="st"><b>${esc(s.term)}</b>${s.category?`<span class="b cat">${esc(s.category)}</span>`:''}</div>${s.why?`<p>${esc(s.why)}</p>`:''}<div class="sa"><button type="button" class="btn pri" data-act="add">추가</button><button type="button" class="btn" data-act="no">관심 없음</button></div></div>`).join(''):'<p class="empty">지금은 새 추천이 없어요. ‘다시 찾아보기’를 눌러 보세요.</p>';
+}
+function openSug(){renderSug();$('#sug').hidden=false;lockBody()}
+function closeSug(){$('#sug').hidden=true;lockBody()}
+function loadSug(force){
+  return api('getSuggestions',!!force).then(j=>{
+    const s=JSON.parse(j);sugg={at:s.at||0,items:s.items||[]};paintSug();
+    let seen=0;try{seen=+localStorage.getItem('gl-sug-seen')||0}catch(e){}
+    if(force)renderSug();
+    else if(sugg.items.length&&sugg.at>seen&&sheet.hidden&&setSheet.hidden&&lockEl.hidden){try{localStorage.setItem('gl-sug-seen',String(sugg.at))}catch(e){}openSug()}
+    return s;
+  });
+}
+
+
+function toast(msg,act,fn){
+  clearTimeout(toastT);
+  toastEl.querySelector('span').textContent=msg;
+  const b=toastEl.querySelector('button');b.hidden=!act;b.textContent=act||'';b.onclick=fn?()=>{toastEl.hidden=true;fn()}:null;
+  toastEl.hidden=false;toastT=setTimeout(()=>{toastEl.hidden=true},act?6000:2400);
+}
+
+
+function hint(t,withSet){
+  hintEl.textContent=t||'';hintEl.hidden=!t;
+  if(withSet){const b=document.createElement('button');b.type='button';b.textContent='설정 열기';b.onclick=openSet;hintEl.append(' ',b)}
+}
+const HINT0='용어만 적고 자동 채우기를 누르면 발음기호·뜻·풀이·활용·유래를 채워 줘요.';
+function resetAuto(){autoBtn.disabled=false;autoBtn.textContent='자동 채우기'}
+function lockBody(){document.body.classList.toggle('lock',!sheet.hidden||!setSheet.hidden||!$('#sug').hidden)}
+function openSheet(it,auto){
+  editing=it&&it.id?it:null;
+  $('#sh-t').textContent=editing?'용어 수정':'새 용어';
+  for(const f of FIELDS)form.elements[f].value=(it&&it[f])||'';
+  form.dataset.lang=editing&&editing.lang||'';form.dataset.say=editing&&editing.say||'';form.dataset.for=editing&&editing.term||'';
+  delBtn.hidden=!editing;delBtn.textContent='삭제';delArm=false;
+  filling++;resetAuto();hint(HINT0);
+  sheet.hidden=false;lockBody();$('#sheet .fb').scrollTop=0;
+  if(auto&&form.elements.term.value.trim())fill();
+  else if(!editing)setTimeout(()=>form.elements.term.focus(),60);
+}
+function closeSheet(){filling++;resetAuto();sheet.hidden=true;lockBody()}
+function fill(){
+  const term=form.elements.term.value.trim();
+  if(!term){hint('먼저 용어를 적어 주세요.');form.elements.term.focus();return}
+  if(!settings.hasKey){hint('자동 채우기를 쓰려면 설정에서 Gemini 키를 먼저 넣어 주세요.',true);return}
+  const my=++filling;
+  autoBtn.disabled=true;autoBtn.textContent='채우는 중…';hint('발음기호·뜻·풀이·유래를 정리하고 있어요. 몇 초 걸려요.');
+  api('autoFill',term,form.elements.memo.value.trim()).then(j=>{
+    if(my!==filling)return;
+    const v=JSON.parse(j);
+    form.elements.term.value=v.term||term;
+    for(const f of ['full','pron','ipa','meaning','parts','usage','origin','example','exampleKo'])form.elements[f].value=v[f]||'';
+    if(!form.elements.category.value.trim())form.elements.category.value=v.category||'';
+    form.dataset.lang=v.lang||'';form.dataset.say=v.say||'';form.dataset.for=form.elements.term.value.trim();
+    hint('채웠어요. 내용을 확인하고 저장을 눌러 주세요.');
+  }).catch(e=>{
+    if(my!==filling)return;
+    const c=errCode(e);
+    if(/NO_KEY/.test(c)){settings.hasKey=false;hint('설정에서 Gemini 키를 먼저 넣어 주세요.',true)}
+    else if(/BAD_KEY/.test(c))hint('Gemini 키가 맞지 않아요. 설정에서 다시 넣어 주세요.',true);
+    else if(/QUOTA/.test(c))hint('오늘 무료 사용량을 다 쓴 것 같아요. 잠시 뒤나 내일 다시 눌러 주세요.');
+    else hint('채우지 못했어요. 다시 눌러 보거나 직접 적어 주세요.');
+  }).finally(()=>{if(my===filling)resetAuto()});
+}
+
+
+function paintSettings(){
+  const ks=$('#keyst');
+  ks.innerHTML=settings.hasKey?'<span class="ok">✓ 연결됨</span> 새 키로 바꾸려면 아래에 붙여 넣으세요.':'아직 키가 없어요. 키를 넣으면 자동 채우기가 켜져요.';
+  for(const b of document.querySelectorAll('#acc button'))b.setAttribute('aria-pressed',String(b.dataset.a===accent));
+  const a=$('#sheetlink');if(/^https:\/\//.test(settings.sheetUrl||'')){a.href=settings.sheetUrl;a.hidden=false}
+}
+function openSet(){paintSettings();setSheet.hidden=false;lockBody()}
+function closeSet(){setSheet.hidden=true;$('#key').value='';lockBody()}
+
+
+const qx=$('#qx');
+q.addEventListener('input',()=>{qx.hidden=!q.value;render()});
+qx.addEventListener('click',()=>{q.value='';qx.hidden=true;render();q.focus()});
+q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q.blur()}});
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cat=b.dataset.c;render()});
+$('#add').addEventListener('click',()=>openSheet({term:loaded&&!filtered().length?q.value.trim():''},false));
+$('#gear').addEventListener('click',openSet);
+list.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='addq'){openSheet({term:q.value.trim()},true);return}
+  const c=b.closest('.card');if(!c)return;
+  const it=items.find(x=>x.id===c.dataset.id);if(!it)return;
+  const say=b.dataset.say;
+  if(say){
+    const fr=foreign(it),txt=say==='example'?it.example:say==='part'?(parseParts(it.parts)[+b.dataset.i]||{}).w:(fr?(it.say||it.term):(it.say||it.full));
+    speak(txt,fr?langOf(it):'en',b.dataset.slow?0.7:1,b);return;
+  }
+  if(b.classList.contains('tog')){
+    const wasOpen=b.getAttribute('aria-expanded')==='true';
+    if(wasOpen)open.delete(it.id);else open.add(it.id);
+    c.outerHTML=card(it,!wasOpen);
+    const n=list.querySelector(`.card[data-id="${CSS.escape(it.id)}"] .tog`);if(n)n.focus({preventScroll:true});
+    return;
+  }
+  if(b.classList.contains('edit'))openSheet(it,false);
+});
+sheet.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet()});
+setSheet.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!sheet.hidden)closeSheet();else if(!setSheet.hidden)closeSet();else if(!$('#sug').hidden)closeSug()}});
+autoBtn.addEventListener('click',fill);
+form.elements.term.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!editing&&!form.elements.meaning.value.trim())fill();else form.elements.term.blur()}});
+$('#acc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;accent=b.dataset.a;try{localStorage.setItem('gl-accent',accent)}catch(x){}paintSettings();speak('pronunciation','en',1,null)});
+$('#keysave').addEventListener('click',()=>{
+  const k=$('#key').value.trim();if(!k){$('#key').focus();return}
+  const b=$('#keysave');b.disabled=true;
+  api('setApiKey',k).then(()=>{settings.hasKey=true;$('#key').value='';paintSettings();toast('키를 저장했어요')}).catch(()=>toast('키를 저장하지 못했어요')).finally(()=>{b.disabled=false});
+});
+
+form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const d={};for(const f of FIELDS)d[f]=form.elements[f].value.trim();
+  if(!d.term){hint('용어를 적어 주세요.');form.elements.term.focus();return}
+  const same=form.dataset.for===d.term;
+  d.lang=(same&&form.dataset.lang)||(latin(d.term)?'en':'ko');
+  d.say=same?(form.dataset.say||''):'';
+  const old=editing;
+  if(old){d.id=old.id;d.created=old.created}
+  saveBtn.disabled=true;saveBtn.textContent='저장 중…';
+  api('saveTerm',JSON.stringify(d)).then(j=>{
+    const t=JSON.parse(j);
+    const i=items.findIndex(x=>x.id===t.id);
+    if(i>=0)items[i]=t;else items.push(t);saveCache();
+    open.add(t.id);closeSheet();q.value='';qx.hidden=true;cat='전체';render();toast(old?'수정했어요':'저장했어요');
+    const el=list.querySelector('.card[data-id="'+CSS.escape(t.id)+'"]');
+    if(el){el.scrollIntoView({block:'start',behavior:'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}
+  }).catch(()=>hint('저장하지 못했어요. 다시 눌러 주세요.'))
+   .finally(()=>{saveBtn.disabled=false;saveBtn.textContent='저장'});
+});
+delBtn.addEventListener('click',()=>{
+  if(!editing)return;
+  if(!delArm){delArm=true;delBtn.textContent='한 번 더 누르면 삭제';return}
+  const it=editing;delBtn.disabled=true;
+  api('deleteTerm',it.id).then(()=>{
+    items=items.filter(x=>x.id!==it.id);saveCache();closeSheet();render();
+    toast(`‘${it.term}’ 삭제했어요`,'되돌리기',()=>{
+      api('saveTerm',JSON.stringify(it)).then(j=>{items.push(JSON.parse(j));saveCache();render();toast('되돌렸어요')}).catch(()=>toast('되돌리지 못했어요'));
+    });
+  }).catch(()=>hint('삭제하지 못했어요. 다시 시도해 주세요.')).finally(()=>{delBtn.disabled=false});
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded&&sheet.hidden&&Date.now()-lastLoad>60000)load()});
+
+const lockEl=$('#lock'),lockForm=$('#lockform'),pin1=$('#pin1'),pin2=$('#pin2'),lockMsg=$('#lockmsg');
+let lockMode='login';
+function showLock(mode){
+  if(!lockEl.hidden&&lockMode===mode)return;
+  lockMode=mode;lockEl.hidden=false;stat.hidden=true;
+  $('#lock-t').textContent=mode==='setup'?'비밀번호 만들기':'비밀번호 입력';
+  $('#lock-d').textContent=mode==='setup'?'용어장을 열 때 쓸 숫자 4~8자리를 정해 주세요. 한 번 열면 이 기기에서는 다음부터 바로 열려요.':'용어장 비밀번호(숫자 4~8자리)를 입력해 주세요.';
+  $('#pin2wrap').hidden=mode!=='setup';
+  $('#lockgo').textContent=mode==='setup'?'만들고 열기':'열기';
+  pin1.value='';pin2.value='';lockMsg.textContent='';
+  setTimeout(()=>pin1.focus(),60);
+}
+lockForm.addEventListener('submit',e=>{
+  e.preventDefault();
+  const a=pin1.value.trim(),b=pin2.value.trim();
+  if(!/^\d{4,8}$/.test(a)){lockMsg.textContent='숫자 4~8자리로 입력해 주세요.';return}
+  if(lockMode==='setup'&&a!==b){lockMsg.textContent='두 번 입력한 비밀번호가 달라요.';return}
+  const btn=$('#lockgo');btn.disabled=true;lockMsg.textContent='확인하는 중…';
+  run(lockMode==='setup'?'setupPin':'login',a).then(t=>{setToken(t);lockEl.hidden=true;lockMsg.textContent='';start()})
+   .catch(e=>{const c=errCode(e);lockMsg.textContent=/WRONG_PIN/.test(c)?'비밀번호가 맞지 않아요.':/LOCKED/.test(c)?'여러 번 틀려서 잠시 잠겼어요. 조금 뒤에 다시 해 주세요.':/PIN_EXISTS/.test(c)?'이미 비밀번호가 있어요. 새로고침한 뒤 입력해 주세요.':'확인하지 못했어요. 다시 시도해 주세요.'})
+   .finally(()=>{btn.disabled=false});
+});
+$('#pinsave').addEventListener('click',()=>{
+  const v=$('#newpin').value.trim();
+  if(!/^\d{4,8}$/.test(v)){toast('숫자 4~8자리로 입력해 주세요');return}
+  const b=$('#pinsave');b.disabled=true;
+  api('changePin',v).then(t=>{setToken(t);$('#newpin').value='';toast('비밀번호를 바꿨어요')}).catch(()=>toast('바꾸지 못했어요')).finally(()=>{b.disabled=false});
+});
+$('#sugbtn').addEventListener('click',openSug);
+$('#sug').addEventListener('click',e=>{
+  if(e.target.closest('[data-close]')){closeSug();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const row=b.closest('.si'),s=sugg.items[+row.dataset.i];if(!s)return;
+  if(b.dataset.act==='add'){closeSug();openSheet({term:s.term,category:s.category,memo:'추천으로 추가'},true)}
+  else api('dismissSuggestion',s.term).catch(()=>{});
+  sugg.items=sugg.items.filter(x=>x!==s);paintSug();renderSug();
+});
+$('#sugmore').addEventListener('click',()=>{
+  const b=$('#sugmore');b.disabled=true;b.textContent='찾는 중…';
+  loadSug(true).then(s=>{if(s&&s.error&&!s.items.length)toast('추천을 가져오지 못했어요. 잠시 후 다시 해 주세요')}).catch(()=>toast('추천을 가져오지 못했어요')).finally(()=>{b.disabled=false;b.textContent='다시 찾아보기'});
+});
+function start(){
+  let cached=null;try{cached=JSON.parse(localStorage.getItem('gl-cache')||'null')}catch(e){}
+  if(token&&Array.isArray(cached)&&!loaded){items=cached;loaded=true;render()}
+  lastLoad=Date.now();
+  run('bootstrap',token).then(j=>{
+    const r=JSON.parse(j);
+    if(!r.hasPin||!r.auth){if(r.hasPin)setToken('');items=[];loaded=false;list.innerHTML='';chips.hidden=true;count.textContent='';showLock(r.hasPin?'login':'setup');return}
+    items=r.terms||[];loaded=true;saveCache();render();
+    settings=r.settings||settings;paintSettings();
+    setTimeout(()=>{loadSug(false).catch(()=>{})},800);
+  }).catch(e=>{if(!loaded){stat.hidden=false;stat.textContent=errCode(e)==='NO_GAS'?'인터넷 연결을 확인해 주세요.':'앱을 불러오지 못했어요. 새로고침해 주세요.'}});
+}
+render();start();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}
+</script>
+</body>
+</html>
