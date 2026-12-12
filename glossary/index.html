@@ -96,6 +96,13 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .exl{display:flex;gap:6px;align-items:flex-start}
 .ex{font-size:15.5px}
 .exk{color:var(--mute);margin-top:2px!important}
+.kv{margin:10px 0 0;padding:12px 14px;border-radius:12px;border:1px solid var(--box2-line);background:var(--box2);display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 12px;font-size:15px;line-height:1.55}
+.kv dt{font-size:13px;font-weight:800;color:var(--mute);white-space:nowrap;line-height:1.8;align-self:start}
+.kv dd{margin:0;min-width:0}
+.kv p{margin:0}
+.ul{margin:0;padding-left:1.1em}
+.ul li+li{margin-top:3px}
+.biz{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:6px;background:var(--vi-soft);color:var(--vi-ink);margin-right:5px;white-space:nowrap;vertical-align:1px}
 .acts{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
 .acts .d{font-size:13px;color:var(--mute);white-space:nowrap}
 .acts .btn{min-height:40px;font-size:14px}
@@ -188,11 +195,11 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
       <div class="two"><div class="f"><label for="f-pron">한글 발음</label><input id="f-pron" name="pron" placeholder="셀러 파이낸싱"></div><div class="f"><label for="f-ipa">발음기호</label><input id="f-ipa" name="ipa" class="ipa" placeholder="/ˈselər ˈfaɪnænsɪŋ/"></div></div>
       <div class="f"><label for="f-meaning">뜻</label><textarea id="f-meaning" name="meaning" rows="2"></textarea></div>
       <div class="f"><label for="f-parts">풀이</label><textarea id="f-parts" name="parts" rows="3" class="ipa-mix" placeholder="Seller | ˈselər | 셀러 | 매도자&#10;Financing | ˈfaɪnænsɪŋ | 파이낸싱 | 자금 조달"></textarea><small>한 줄에 한 단어씩: 단어 | 발음기호 | 한글 발음 | 뜻</small></div>
-      <div class="f"><label for="f-usage">활용</label><textarea id="f-usage" name="usage" rows="2"></textarea></div>
+      <div class="f"><label for="f-usage">활용</label><textarea id="f-usage" name="usage" rows="2" placeholder="한 줄에 하나씩"></textarea></div>
       <div class="f"><label for="f-origin">유래</label><textarea id="f-origin" name="origin" rows="3"></textarea></div>
       <div class="f"><label for="f-example">예문</label><textarea id="f-example" name="example" rows="2"></textarea></div>
       <div class="f"><label for="f-exampleKo">예문 해석</label><textarea id="f-exampleKo" name="exampleKo" rows="2"></textarea></div>
-      <div class="two"><div class="f"><label for="f-category">분류</label><input id="f-category" name="category" list="cats" placeholder="부동산"></div><div class="f"><label for="f-memo">메모</label><input id="f-memo" name="memo" placeholder="어디서 들었는지"></div></div>
+      <div class="two"><div class="f"><label for="f-category">분류</label><input id="f-category" name="category" list="cats" placeholder="부동산"></div><div class="f"><label for="f-memo">내 메모</label><input id="f-memo" name="memo" placeholder="어디서 들었는지 (선택)"></div></div>
       <datalist id="cats"><option value="부동산"><option value="경제·금융"><option value="신조어"><option value="IT·기술"><option value="생활·문화"><option value="기타"></datalist>
     </div>
     <div class="pf"><button type="button" class="btn warn" id="del" hidden>삭제</button><span class="sp"></span><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn pri" id="save">저장</button></div>
@@ -305,14 +312,18 @@ function filtered(){
     return [s,it];
   }).filter(x=>x[0]>=0).sort((x,y)=>x[0]-y[0]||byNew(x[1],y[1])).map(x=>x[1]);
 }
+function splitLines(t){return String(t||'').split('\n').map(x=>x.trim()).filter(Boolean)}
 function detail(it,fr){
   const L=esc(langOf(it)),ps=parseParts(it.parts);
   let h='';
   if(ps.length)h+=`<section class="box p"><h3>🧩 풀이</h3>${ps.map((p,i)=>`<div class="pt"><div class="pw"><b lang="${L}">${esc(p.w)}</b>${fr&&p.w&&latin(p.w)?`<button type="button" class="mini" data-say="part" data-i="${i}" aria-label="${esc(p.w)} 발음 듣기">${SPK}</button>`:''}${p.ipa?`<span class="ipa">/${esc(p.ipa)}/</span>`:''}${p.pron?`<span class="pk">${esc(p.pron)}</span>`:''}</div>${p.mean?`<div class="pm">${esc(p.mean)}</div>`:''}</div>`).join('')}</section>`;
-  if(it.usage)h+=`<section class="box"><h3>💬 활용</h3><p>${esc(it.usage)}</p></section>`;
-  if(it.origin)h+=`<section class="box"><h3>📜 유래</h3><p>${esc(it.origin)}</p></section>`;
-  if(it.example)h+=`<section class="box"><h3>✏️ 예문</h3><div class="exl"><p class="ex" lang="${L}">${esc(it.example)}</p>${fr&&latin(it.example)?`<button type="button" class="mini" data-say="example" aria-label="예문 듣기">${SPK}</button>`:''}</div>${it.exampleKo?`<p class="exk">${esc(it.exampleKo)}</p>`:''}</section>`;
-  if(it.memo)h+=`<section class="box"><h3>📝 메모</h3><p>${esc(it.memo)}</p></section>`;
+  const us=splitLines(it.usage).map(x=>{const m=/^실무\s*[:：]\s*/.exec(x);return m?`<b class="biz">실무</b>${esc(x.slice(m[0].length))}`:esc(x)});
+  let kv='';
+  if(us.length)kv+=`<dt>💬 활용</dt><dd>${us.length>1?`<ul class="ul">${us.map(x=>`<li>${x}</li>`).join('')}</ul>`:us[0]}</dd>`;
+  if(it.origin)kv+=`<dt>📜 유래</dt><dd>${esc(it.origin)}</dd>`;
+  if(it.example)kv+=`<dt>✏️ 예문</dt><dd><div class="exl"><p class="ex" lang="${L}">${esc(it.example)}</p>${fr&&latin(it.example)?`<button type="button" class="mini" data-say="example" aria-label="예문 듣기">${SPK}</button>`:''}</div>${it.exampleKo?`<p class="exk">${esc(it.exampleKo)}</p>`:''}</dd>`;
+  if(it.memo)kv+=`<dt>📝 내 메모</dt><dd>${esc(it.memo)}</dd>`;
+  if(kv)h+=`<dl class="kv">${kv}</dl>`;
   return h+`<div class="acts"><span class="d">${esc(fmtDate(it.created))} 추가</span><button type="button" class="btn edit">수정</button></div>`;
 }
 function card(it,forceOpen){
@@ -536,7 +547,7 @@ $('#sug').addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){closeSug();return}
   const b=e.target.closest('[data-act]');if(!b)return;
   const row=b.closest('.si'),s=sugg.items[+row.dataset.i];if(!s)return;
-  if(b.dataset.act==='add'){closeSug();openSheet({term:s.term,category:s.category,memo:'추천으로 추가'},true)}
+  if(b.dataset.act==='add'){closeSug();openSheet({term:s.term,category:s.category},true)}
   else api('dismissSuggestion',s.term).catch(()=>{});
   sugg.items=sugg.items.filter(x=>x!==s);paintSug();renderSug();
 });
