@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.18';
+const APP_VERSION='2.6.19';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null};
@@ -52,7 +52,7 @@ async function checkUpdate(){try{const j=await fetch('version.json',{cache:'no-s
 const NEED_EXT_DG='2.2.0';
 const NEED_EXT_PAGE='2.3.0'; /* 이 화면 검수 */
 const STORE_URL='https://chromewebstore.google.com/detail/jbiipdihilieaelakcihjjgohaincbko'; /* 크롬 웹 스토어 주소 — 넣으면 설치 안내에 스토어 설치가 먼저 보임 */
-const LATEST_EXT='2.3.4'; /* 배포 중인 확장 프로그램 최신 버전 — 이보다 낮으면 다시 설치 안내 */
+const LATEST_EXT='2.3.9'; /* 배포 중인 확장 프로그램 최신 버전 — 이보다 낮으면 다시 설치 안내 */
 const dgReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_DG);
 async function dgIndex(force){if(!dgReady())throw new Error('OLDEXT');return await ext('dgIndex',{force:!!force},150000);}
 async function dgFetch(id){if(!dgReady())throw new Error('OLDEXT');return await ext('dgArticle',{id},30000);}
