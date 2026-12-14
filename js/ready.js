@@ -15,6 +15,7 @@ const hoKey=s=>String(s||'').replace(/제|호|\s/g,'').replace(/^0+(?=\d)/,'');
 const hoDig=s=>String(s||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
 function hoSame(a,b){const x=hoKey(a),y=hoKey(b);if(!x||!y)return false;if(x===y)return true;const plain=v=>/^\d+$/.test(v);return plain(x)&&plain(y)&&hoDig(a)===hoDig(b);}
 const natCmp=(a,b)=>String(a).localeCompare(String(b),'ko',{numeric:true});
+const useTxt=o=>[...new Set([o&&o.mainPurpsCdNm,o&&o.etcPurps].map(v=>String(v||'').trim()).filter(Boolean))].join(' · ');
 const floorTxt=r=>{const n=num(r.flrNo);if(n==null)return r.flrNoNm||'';return (/지하/.test(r.flrGbCdNm||'')?'지하 ':'')+n+'층';};
 
 /* 한 번 부른 자료는 이 화면을 닫을 때까지 재사용 */
@@ -74,7 +75,7 @@ function draw(D){
   const multi=D.title.length>1&&coll;
   const parkRecap=recap&&recap.length?bldPark(recap[0]):null;const parkOne=bldPark(one);
   const park=multi?(parkRecap!=null?parkRecap:null):parkOne;
-  const use=[one.mainPurpsCdNm,one.etcPurps].filter(Boolean).join(' · ');
+  const use=useTxt(one);
   const g=num(one.grndFlrCnt),u=num(one.ugrndFlrCnt);const floors=g!=null?'지상 '+g+'층'+(u?' · 지하 '+u+'층':''):'';
   let unit=null,cand=[];
   if(units&&hoIn){cand=units.filter(e=>hoSame(e.hoNm,hoIn));unit=cand.length===1?cand[0]:null;}
@@ -85,8 +86,8 @@ function draw(D){
   h+=valRow('소재지',loc,'명시사항 고시 제6조1호 — 단독주택은 지번(의뢰인이 원하지 않으면 동·리까지), 그 밖의 주택·오피스텔은 지번·동·층수, 상가·사무실 등은 동·리와 층수');
   if(unit)h+=valRow('해당 층',floorTxt(unit),'주택·오피스텔은 의뢰인이 층수 공개를 원하지 않으면 저/중/고로 대신할 수 있음(상가·사무실은 정확한 층)');
   if(unit)h+=valRow('전용면적',m2(unit.area)+' ('+py(unit.area)+')','명시사항 고시 제6조2호 — 집합건물은 전유부 면적, ㎡로',m2(unit.area));
-  const uUse=unit?[unit.mainPurpsCdNm,unit.etcPurps].filter(Boolean).join(' · '):'';
-  if(uUse&&uUse!==use)h+=valRow('호실 용도',[unit.mainPurpsCdNm,unit.etcPurps].filter(Boolean).join(' · '),'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
+  const uUse=unit?useTxt(unit):'';
+  if(uUse&&uUse!==use)h+=valRow('호실 용도',uUse,'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
   h+=valRow(uUse&&uUse!==use?'건물 용도':'건축물 용도',use,'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
   h+=valRow('총 층수',floors,'명시사항 고시 제6조6호 — 대장의 총 층수',g!=null?g+'층':'');
   h+=valRow('사용승인일',ymd(one.useAprDay),'명시사항 고시 제6조9호 — 연·월·일까지');
@@ -105,7 +106,7 @@ function draw(D){
   }
   /* 일반건축물 층별 */
   if(flr&&flr.length){const rows=flr.slice().sort((x,y)=>(/지하/.test(x.flrGbCdNm||'')?-1:1)*(num(x.flrNo)||0)-(/지하/.test(y.flrGbCdNm||'')?-1:1)*(num(y.flrNo)||0));
-    h+='<h2>층별 용도·면적</h2><p class="sm mut" style="margin:0">상가·사무실·주택 일부를 광고할 때: 그 층의 대장 용도와 면적을 확인하세요. 한 층에 호실이 여럿이면 층 면적을 나눠 쓴 실제 호실 면적을 적습니다.</p><div class="scroll"><table class="vals" style="margin-top:8px"><thead><tr><th>층</th><th>용도</th><th>면적</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+H(floorTxt(r))+'</td><td>'+H([r.mainPurpsCdNm,r.etcPurps].filter(Boolean).join(' · '))+'</td><td>'+H(m2(r.area))+'</td><td><button type="button" class="sm cp" data-copy="'+H(m2(r.area))+'">복사</button></td></tr>').join('')+'</tbody></table></div>';}
+    h+='<h2>층별 용도·면적</h2><p class="sm mut" style="margin:0">상가·사무실·주택 일부를 광고할 때: 그 층의 대장 용도와 면적을 확인하세요. 한 층에 호실이 여럿이면 층 면적을 나눠 쓴 실제 호실 면적을 적습니다.</p><div class="scroll"><table class="vals" style="margin-top:8px"><thead><tr><th>층</th><th>용도</th><th>면적</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+H(floorTxt(r))+'</td><td>'+H(useTxt(r))+'</td><td>'+H(m2(r.area))+'</td><td><button type="button" class="sm cp" data-copy="'+H(m2(r.area))+'">복사</button></td></tr>').join('')+'</tbody></table></div>';}
   h+='<div class="note"><b>대장에 없는 것</b> — 방향(기준 함께)·방 수·욕실 수·입주가능일·관리비는 현장과 의뢰인에게 확인해 적으세요. <b>위반건축물 여부</b>는 이 조회로 나오지 않습니다 — <a href="https://www.eais.go.kr" target="_blank" rel="noopener">세움터</a>나 정부24의 대장 열람본 "위반건축물"란을 보세요.<br><span class="sm mut">출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신). 공공데이터 값은 대장 열람본과 드물게 다를 수 있으니, 열람본과 다르면 열람본을 따르세요. 다 쓴 광고는 <a href="./">검수 화면</a>에서 매물번호나 글 붙여넣기로 검수하세요.</span></div>';
   $('#out').innerHTML=h;
   const s=$('#hoSel');if(s)s.addEventListener('change',()=>{if(!s.value)return;$('#ho').value=hoKey(s.value);draw(Object.assign({},D,{hoIn:s.value}));});
