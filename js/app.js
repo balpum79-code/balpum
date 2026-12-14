@@ -24,14 +24,14 @@ function srcHTML(id){if(typeof kbFor!=='function')return '';const xs=kbFor(id);i
 /* 고치는 법 안의 예시 문구("…") 중 광고에 바로 쓸 만한 가장 긴 것 */
 function exOf(fix){const xs=[];const re=/["“]([^"”]{8,260})["”]/g;let m;while((m=re.exec(String(fix||''))))xs.push(m[1].trim());const ok=xs.filter(x=>/\d/.test(x)||x.length>=12).sort((a,b)=>b.length-a.length);return ok[0]||'';}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('.xcopy');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);const t=b.textContent;b.textContent='복사됨 — 숫자·[확인 필요]는 실제 값으로';setTimeout(()=>b.textContent=t,2200);}catch(x){b.textContent='복사 안 됨';}});
-function skippedHTML(r){const xs=(r&&r.skipped)||[];if(!xs.length)return '';
-  return '<details class="sm" style="margin-top:14px"><summary>"해당 없음"으로 뺀 지적 '+xs.length+'건 (이 매물만, 건수·예상 과태료·보고서에서 빠짐)</summary><ul style="margin:6px 0 0;padding-left:18px">'+xs.map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+' <button type="button" class="x sm unskipBtn" data-sk="'+H(skipKey(o))+'" style="white-space:nowrap">되돌리기</button></li>').join('')+'</ul></details>';}
+function skippedHTML(r){const xs=(r&&r.skipped)||[];if(!xs.length)return '';const nb=xs.filter(o=>o.bo).length;
+  return '<details class="sm" style="margin-top:14px"><summary>'+(nb===xs.length?'열람본과 같다고 확인해 뺀 대장 대조 '+nb+'건 (이 건물, 건수·예상 과태료·보고서에서 빠짐)':'"해당 없음"·열람본 확인으로 뺀 지적 '+xs.length+'건 (건수·예상 과태료·보고서에서 빠짐)')+'</summary><ul style="margin:6px 0 0;padding-left:18px">'+xs.map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+(o.bo?' <span class="mut">— 열람본 확인(이 건물)</span> <button type="button" class="x sm unskipBtn" data-bk="'+H(o.bk)+'" data-sk="'+H(bldOkKey(o))+'" style="white-space:nowrap">되돌리기</button>':' <span class="mut">— 이 매물만</span> <button type="button" class="x sm unskipBtn" data-sk="'+H(skipKey(o))+'" style="white-space:nowrap">되돌리기</button>')+'</li>').join('')+'</ul></details>';}
 function findingsHTML(r,opt){opt=opt||{};
   if(!r.out.length)return '<p>지적 사항이 없습니다. 아래 "자동으로 못 보는 것"만 확인하세요.</p>';
   let h='';
   for(const lv of ['v','i','w','r']){const xs=r.out.filter(o=>o.lv===lv);if(!xs.length)continue;
     h+='<div class="grp"><span class="chip '+lv+'">'+LVN[lv]+'</span>'+GN[lv]+' '+xs.length+'건</div>';
-    for(const o of xs)h+='<div class="item"><div><span class="chip '+lv+'">'+H(o.id)+'</span></div><div><h3>'+H(o.t)+'</h3>'+(o.d?'<div class="q">'+hl(o.d,o.mark)+(o.more?' <span class="mut sm">외 '+o.more+'곳</span>':'')+'</div>':'')+'<dl class="meta"><dt>고치는 법</dt><dd>'+H(o.fix||'')+(exOf(o.fix)?' <button type="button" class="sm xcopy" data-copy="'+H(exOf(o.fix))+'" style="white-space:nowrap;margin-left:4px">예시 문구 복사</button>':'')+'</dd><dt>근거</dt><dd>'+H(o.b||'')+'</dd>'+(o.fine?'<dt>과태료</dt><dd>'+o.fine+'만원 기준</dd>':'')+'</dl>'+srcHTML(o.id)+(opt.skip?'<p style="margin:6px 0 0"><button type="button" class="x sm skipBtn" data-sk="'+H(skipKey(o))+'" style="white-space:nowrap" title="이 매물에서는 맞지 않는 지적이면 누르세요. 이 PC에서 이 매물의 건수·예상 과태료·보고서에서 빠지고, 언제든 되돌릴 수 있습니다.">이 매물엔 해당 없음</button></p>':'')+'</div></div>';}
+    for(const o of xs)h+='<div class="item"><div><span class="chip '+lv+'">'+H(o.id)+'</span></div><div><h3>'+H(o.t)+'</h3>'+(o.d?'<div class="q">'+hl(o.d,o.mark)+(o.more?' <span class="mut sm">외 '+o.more+'곳</span>':'')+'</div>':'')+'<dl class="meta"><dt>고치는 법</dt><dd>'+H(o.fix||'')+(exOf(o.fix)?' <button type="button" class="sm xcopy" data-copy="'+H(exOf(o.fix))+'" style="white-space:nowrap;margin-left:4px">예시 문구 복사</button>':'')+'</dd><dt>근거</dt><dd>'+H(o.b||'')+'</dd>'+(o.fine?'<dt>과태료</dt><dd>'+o.fine+'만원 기준</dd>':'')+'</dl>'+srcHTML(o.id)+((opt.skip||opt.bo)?'<p style="margin:6px 0 0;display:flex;gap:6px;flex-wrap:wrap">'+(opt.bo&&o.bk&&o.av!=null&&o.av!==''?'<button type="button" class="x sm skipBtn" data-bk="'+H(o.bk)+'" data-sk="'+H(bldOkKey(o))+'" style="white-space:nowrap" title="세움터·정부24 대장 열람본을 보고 광고 값이 맞으면 누르세요. 이 PC에서 이 건물의 다른 매물도 같은 값이면 더 지적하지 않습니다. 언제든 되돌릴 수 있습니다.">열람본과 같음 (이 건물)</button>':'')+(opt.skip?'<button type="button" class="x sm skipBtn" data-sk="'+H(skipKey(o))+'" style="white-space:nowrap" title="이 매물에서는 맞지 않는 지적이면 누르세요. 이 PC에서 이 매물의 건수·예상 과태료·보고서에서 빠지고, 언제든 되돌릴 수 있습니다.">이 매물엔 해당 없음</button>':'')+'</p>':'')+'</div></div>';}
   return h;
 }
 function drawDiff(prev,cur){const el=$('#vDiff');if(!el)return;if(!prev){el.hidden=true;el.innerHTML='';return;}
@@ -40,7 +40,7 @@ function drawDiff(prev,cur){const el=$('#vDiff');if(!el)return;if(!prev){el.hidd
     +((d.fixed.length||d.added.length)?'<details style="margin-top:4px"><summary>고친 것 '+d.fixed.length+'건 · 새로 생긴 것 '+d.added.length+'건</summary>'+(d.fixed.length?'<p style="margin:6px 0 2px;font-weight:700">고친 것</p><ul style="margin:0;padding-left:18px">'+li(d.fixed)+'</ul>':'')+(d.added.length?'<p style="margin:6px 0 2px;font-weight:700">새로 생긴 것</p><ul style="margin:0;padding-left:18px">'+li(d.added)+'</ul>':'')+'</details>':'');}
 function render(no,x,r,url){
   const site=x.site||{id:'bank',name:'부동산뱅크'};const r0=r;
-  {const k=typeof platOf==='function'?platOf(site,x):'bank';if(typeof skipApply==='function'&&no)r=skipApply(r,k,String(no));}
+  {const k=typeof platOf==='function'?platOf(site,x):'bank';if(typeof skipApply==='function')r=skipApply(r,k,String(no||''));}
   CUR={no,x,r,url,at:new Date(),site,r0};
   $('#empty').hidden=true;$('#res').hidden=false;
   const f=x.fields;
@@ -69,7 +69,7 @@ function render(no,x,r,url){
    $('#editNote').textContent=gbn?'새 창에서 수정 화면이 열립니다(당근은 당근 중개사 계정으로 로그인된 크롬에서). 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
   if(site.id==='blog')$('#editNote').textContent='블로그 글을 고친 뒤 "고친 뒤 다시 검수"를 누르세요(글을 다시 읽습니다).';
   else if(site.id==='paste')$('#editNote').textContent='광고 글을 고친 뒤 아래 "광고 글 붙여넣어 검수" 칸에 다시 붙여넣고 검수를 누르세요.';
-  $('#findings').innerHTML=findingsHTML(r,{skip:!!no&&typeof skipKey==='function'})+skippedHTML(r);
+  $('#findings').innerHTML=findingsHTML(r,{skip:!!no&&typeof skipKey==='function',bo:typeof bldOkSet==='function'})+skippedHTML(r);
   $('#chk').innerHTML=r.list.map(z=>'<tr><td>'+H(z.g)+' · '+H(z.k)+'</td><td class="'+(z.ok===true?'ok':z.ok===false?'no':z.ok==='na'||z.ok==='ref'?'mut':'wa')+'">'+(z.ok===true?'표시됨':z.ok===false?'문제':z.ok==='na'?'생략 가능':z.ok==='ref'?'참고':'확인')+'</td><td>'+H(z.v)+'</td></tr>').join('');
   {const L=r.list;const c=k=>L.filter(z=>k(z.ok)).length;const nOk=c(o=>o===true),nNo=c(o=>o===false),nW=c(o=>o==='warn');$('#chkSum').innerHTML='<b>'+(nOk+nNo+nW)+'개 중 '+nOk+'개 표시됨</b>'+(nNo?' · <span style="color:var(--red);font-weight:700">문제 '+nNo+'</span>':'')+(nW?' · <span style="color:var(--amb);font-weight:700">확인 '+nW+'</span>':'');}
   $('#raw').textContent=x.text;
@@ -91,9 +91,10 @@ function drawBld(J){
   if(!J||J.off){body.innerHTML='<p style="margin:6px 0 0">건축물대장 자동 조회가 꺼져 있습니다. 공공데이터포털 인증키를 넣으면 <b>용도·사용승인일·총 층수·주차대수·면적</b>을 건축물대장과 자동으로 대조합니다.</p>'+keyBox;bldKeyBind();return;}
   if(J.err){body.innerHTML='<p style="margin:6px 0 0;color:var(--amb)">건축물대장을 불러오지 못했습니다 — '+H(bldErrText(J.err))+'</p>'+(J.addr?'<p class="sm mut" style="margin:4px 0 0">조회한 주소: '+H(J.addr)+'</p>':'')+(/^API(30|31|20)/.test(J.err)&&from==='pc'?keyBox:'');if(/^API(30|31|20)/.test(J.err)&&from==='pc')bldKeyBind();return;}
   if(J.none){body.innerHTML='<p style="margin:6px 0 0">이 지번에 건축물대장(표제부)이 없습니다. 미등기·무허가 건물이면 광고에 "미등기건물"로 표시해야 합니다(명시사항 고시 제6조4호).</p><p class="sm mut">조회한 주소: '+H(J.addr||'')+'</p>';return;}
-  const jc=j=>j==='다름'?'color:var(--red);font-weight:700':j==='같음'?'color:var(--grn)':'color:var(--mut)';
-  body.innerHTML='<div class="scroll"><table style="margin-top:8px"><thead><tr><th>항목</th><th>광고</th><th>건축물대장</th><th>판정</th></tr></thead><tbody>'+J.rows.map(r=>'<tr><td style="white-space:nowrap">'+H(r.k)+'</td><td>'+H(r.ad||'')+'</td><td>'+H(r.reg||'')+'</td><td style="white-space:nowrap;'+jc(r.j)+'">'+H(r.j)+'</td></tr>').join('')+'</tbody></table></div>'
-    +(J.out.length?'<p style="margin:10px 0 0;font-weight:700">대장 데이터와 다른 항목 '+J.out.length+'건을 위 지적 사항에 "확인 필요"로 넣었습니다. 대장 열람본과 광고가 같으면 그대로 두세요.</p>':'<p style="margin:10px 0 0;font-weight:700">대조한 항목은 건축물대장 데이터와 맞습니다.</p>')
+  const jc=j=>j==='다름'?'color:var(--red);font-weight:700':/^같음/.test(j)?'color:var(--grn)':'color:var(--mut)';
+  const jOf=r=>r.j==='다름'&&typeof bldOkHas==='function'&&bldOkHas(r)?'같음(열람본 확인)':r.j;
+  body.innerHTML='<div class="scroll"><table style="margin-top:8px"><thead><tr><th>항목</th><th>광고</th><th>건축물대장</th><th>판정</th></tr></thead><tbody>'+J.rows.map(r=>'<tr><td style="white-space:nowrap">'+H(r.k)+'</td><td>'+H(r.ad||'')+'</td><td>'+H(r.reg||'')+'</td><td style="white-space:nowrap;'+jc(jOf(r))+'">'+H(jOf(r))+'</td></tr>').join('')+'</tbody></table></div>'
+    +(J.out.filter(o=>!(typeof bldOkHas==='function'&&bldOkHas(o))).length?'<p style="margin:10px 0 0;font-weight:700">대장 데이터와 다른 항목을 위 지적 사항에 "확인 필요"로 넣었습니다. 대장 열람본과 광고가 같으면 그 지적의 "열람본과 같음 (이 건물)"을 누르세요 — 이 건물의 다른 매물에도 적용됩니다.</p>':'<p style="margin:10px 0 0;font-weight:700">대조한 항목은 건축물대장 데이터와 맞습니다.</p>')
     +'<p class="sm mut" style="margin:6px 0 0">공공데이터포털의 대장 데이터는 대장 열람본과 드물게 다를 수 있어, 다른 항목은 "위반"이 아니라 "확인 필요"로 표시합니다. 위반건축물 여부는 이 조회로 확인되지 않습니다 — 세움터·정부24에서 대장 위반사항란을 보세요. 출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(J.cached?' · 오늘 조회한 결과 재사용':'')+'</p>';
 }
 function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('click',()=>{const v=bldKeyNorm($('#bldKeyIn').value);if(v.length<20){$('#bldKeyMsg').textContent='인증키를 확인해 주세요(공공데이터포털 마이페이지 → 일반 인증키).';return;}LS.set('bldKey',v);$('#bldKeyMsg').textContent='저장했습니다. "고친 뒤 다시 검수"를 누르면 대장과 대조합니다.';});}
@@ -252,12 +253,12 @@ $('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site|
   status('고친 뒤 '+st.name+' 매물 화면에서 다시 "이 화면 검수"를 눌러 주세요(화면을 새로 읽어야 합니다).');});
 $('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,runPageData_S(),sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);if(CUR.site&&CUR.site.id==='serve'&&!CUR.x.generic)r=svPost(r,CUR.x);if(CUR.site&&(CUR.site.id==='fos'||CUR.site.id==='mk')&&!CUR.x.generic)r=cpPost(r,CUR.x);if(CUR.site&&CUR.site.id==='naver'&&CUR.x.plat==='nv')r=nvPost(r,CUR.x);if(CUR.x.from==='paste')r=mediaPost(r,CUR.x.media);const bj=CUR.bld,S0=CUR.S;r=bldPost(r,bj);RERENDER=true;try{render(CUR.no,CUR.x,r,CUR.url);}finally{RERENDER=false;}CUR.S=S0;CUR.bld=bj;drawBld(bj);}});
 /* 지적 "해당 없음" 빼기·되돌리기 → 결과·지난 결과·점검 기록을 함께 고침 */
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.skipBtn,.unskipBtn');if(!b||!CUR||!CUR.no)return;
-  const C=CUR;const k=platOf(C.site,C.x);skipSet(k,String(C.no),b.dataset.sk,b.classList.contains('skipBtn'));
-  RERENDER=true;try{render(C.no,C.x,C.r0,C.url);}finally{RERENDER=false;}CUR.bld=C.bld;CUR.S=C.S;if(C.S&&C.S.other)otherNote(C.S);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.skipBtn,.unskipBtn');if(!b||!CUR)return;const bk=b.dataset.bk||'';if(!bk&&!CUR.no)return;
+  const C=CUR;const k=platOf(C.site,C.x);const on=b.classList.contains('skipBtn');if(bk)bldOkSet(bk,b.dataset.sk,on);else skipSet(k,String(C.no),b.dataset.sk,on);
+  RERENDER=true;try{render(C.no,C.x,C.r0,C.url);}finally{RERENDER=false;}CUR.bld=C.bld;CUR.S=C.S;if(C.S&&C.S.other)otherNote(C.S);if(C.bld&&bk)drawBld(C.bld);if(!C.no){status(on?'열람본과 같다고 기록했습니다. 이 건물의 다른 매물도 같은 값이면 지적하지 않습니다.':'되돌렸습니다.');return;}
   const r=CUR.r,rk={v:0,w:1,r:2};const top=r.out.filter(o=>o.lv!=='r').sort((a,b)=>rk[a.lv]-rk[b.lv]);
   try{lastPut(k,String(C.no),{v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,it:lastItems(r.out),full:true});logPatch(k,String(C.no),{v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,f:r.maxV||0,fw:r.maxW||0,ids:top.map(o=>o.id).join(','),top:top.slice(0,3).map(o=>('['+o.id+'] '+o.t).slice(0,70))});if(typeof REPFILL==='function')REPFILL();}catch(x){}
-  status(b.classList.contains('skipBtn')?'"해당 없음"으로 뺐습니다. 아래 "해당 없음으로 뺀 지적"에서 되돌릴 수 있습니다.':'되돌렸습니다.');});
+  status(on?(bk?'열람본과 같다고 기록했습니다. 이 건물의 다른 매물도 같은 값이면 지적하지 않습니다. 아래 "뺀 지적"에서 되돌릴 수 있습니다.':'"해당 없음"으로 뺐습니다. 아래 "해당 없음으로 뺀 지적"에서 되돌릴 수 있습니다.'):'되돌렸습니다.');});
 $('#print').addEventListener('click',()=>{if(CUR)window.print();});
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
   const head=['[매물광고 검수] '+((CUR.site&&CUR.site.name)||'부동산뱅크')+' '+CUR.no+' '+$('#pTitle').textContent,...(CUR.site&&CUR.site.id!=='bank'&&CUR.url?['화면: '+CUR.url]:[]),'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];

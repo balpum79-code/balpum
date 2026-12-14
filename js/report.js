@@ -32,8 +32,14 @@ function lastChg(d,cur){if(!d)return '';if(d.kind==='new')return LASTN.new;const
 const skipKey=o=>String(o.id)+'|'+String(o.mark||o.d||'').slice(0,40);
 function skipMap(k,no){const o=LS.get('skip',{})||{};return (no&&o[k+':'+no])||{};}
 function skipSet(k,no,key,on){if(!no)return;try{const o=LS.get('skip',{})||{};const kk=k+':'+no;const m=o[kk]||{};if(on)m[key]=Date.now();else delete m[key];if(Object.keys(m).length)o[kk]=m;else delete o[kk];LS.set('skip',o);}catch(e){}}
-function skipApply(r,k,no){const m=skipMap(k,no);if(!r||!r.out||!Object.keys(m).length)return r;
-  const out=r.out.filter(o=>!m[skipKey(o)]),skipped=r.out.filter(o=>m[skipKey(o)]);if(!skipped.length)return r;
+/* 건축물대장 열람본 확인(2.6.33): 공공데이터 대장 값과 달라 "확인"이 뜬 항목을 대표가 열람본으로 보고 광고 값이 맞다고 누르면
+   건물(지번·동·호) 단위로 기억 → 같은 건물의 다른 매물도 같은 값이면 빠짐. 광고 값이 바뀌면 다시 뜸 */
+const bldOkKey=o=>String(o.id)+'|'+String(o.av==null?'':o.av);
+function bldOkHas(o){if(!o||!o.bk||o.av==null||o.av==='')return false;const m=(LS.get('bldOk',{})||{})[o.bk];return !!(m&&m[bldOkKey(o)]);}
+function bldOkSet(bk,key,on){if(!bk)return;try{const o=LS.get('bldOk',{})||{};const m=o[bk]||{};if(on)m[key]=Date.now();else delete m[key];if(Object.keys(m).length)o[bk]=m;else delete o[bk];LS.set('bldOk',o);}catch(e){}}
+function skipApply(r,k,no){const m=skipMap(k,no);if(!r||!r.out)return r;
+  const sk=o=>!!m[skipKey(o)],bo=o=>bldOkHas(o);
+  const out=r.out.filter(o=>!sk(o)&&!bo(o)),skipped=r.out.filter(o=>sk(o)||bo(o)).map(o=>sk(o)?o:Object.assign({},o,{bo:true}));if(!skipped.length)return r;
   return Object.assign({},r,{out,skipped,cnt:Object.assign({},r.cnt,{v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length}),
     maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});}
 /* 방금 남긴 점검 기록 한 줄을 고침(해당 없음으로 뺐을 때 건수·과태료를 맞춤) */
@@ -82,4 +88,4 @@ function reportUI(getOffice){const sel=document.getElementById('repYm'),go=docum
   sel.addEventListener('change',fill);go.addEventListener('click',()=>{if(sel.value)reportDownload(sel.value,getOffice?getOffice():'');});
   const clr=document.getElementById('repClr');if(clr){let armed=0;clr.addEventListener('click',()=>{if(!armed){armed=1;clr.textContent='한 번 더 누르면 이 PC의 점검 기록을 모두 지웁니다';setTimeout(()=>{armed=0;clr.textContent='점검 기록 지우기';},4000);return;}armed=0;LS.set('log',[]);LS.set('last',{});clr.textContent='점검 기록 지우기';fill();});}
   fill();return fill;}
-if(typeof module!=='undefined')module.exports={skipKey,skipMap,skipSet,skipApply,logPatch,fineSum,topIssues,openItems,lastOf,lastPut,lastDiff,lastItems,lastChg,LASTN,logAdd,logGet,logMonths,reportRows,platOf,ymOf};
+if(typeof module!=='undefined')module.exports={bldOkKey,bldOkHas,bldOkSet,skipKey,skipMap,skipSet,skipApply,logPatch,fineSum,topIssues,openItems,lastOf,lastPut,lastDiff,lastItems,lastChg,LASTN,logAdd,logGet,logMonths,reportRows,platOf,ymOf};

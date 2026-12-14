@@ -217,10 +217,35 @@ const KW=[
  {id:'C8',re:/비공개\s*(?:매물|로)|광고\s*(?:못|안)\s*하는|다른\s*매물|더\s*(?:좋은|많은)\s*매물|공개된\s*매물\s*이외/,lv:'r',t:'다른 매물 유도 문구',b:'부당광고 고시 제5조③(중개요청 불응·다른 매물 권유, 250만원)·②4호(계약된 매물 광고로 다른 매물 권유, 400만원)',fine:null,fix:'문구 자체는 위반이 아닙니다. 광고 매물 문의에는 반드시 그 매물부터 안내하세요.'},
  {id:'C12',re:/연예인|유명인|셀럽|교수\s*댁|의사\s*부부|이혼|사망|경매\s*직전/,lv:'r',t:'매도인·거주자 사생활 노출',b:'개인정보·사생활 보호 (분쟁 소지)',fine:null,fix:'거주자 신상은 광고에서 빼세요.'},
  {id:'C22',re:/테라스|옥탑|다락|복층|확장\s*(?:형|됨|완료)|발코니\s*확장|베란다\s*확장|개조|증축/,lv:'r',t:'위반건축물 여부 확인 필요 표현',b:'명시사항 고시 제6조4호 — 대장에 위반사항이 있으면 "위반건축물" 표시 의무. 이 문구만으로는 위반이 아님',fix:'건축물대장 위반사항란을 확인하세요. 위반이 있으면 종류에 "위반건축물"을 표시하세요.',skipIf:/위반\s*건축물/},
- {id:'C24',re:/숙박|생활\s*숙박|레지던스/,lv:'w',t:'숙박시설 관련 표현',b:'2026 최다 적발: 숙박시설을 주택으로 광고 (부당광고 고시 제6조①)',fine:300,fix:'건축물대장 용도대로 표시하세요. 주거용으로 쓸 수 없는 용도면 주거 표현을 빼세요.',onlyIfUseNot:/숙박/},
+ {id:'C24',re:/숙박|생활\s*숙박|레지던스/,cx:['loc','neg','term'],lv:'w',t:'숙박시설 관련 표현',b:'2026 최다 적발: 숙박시설을 주택으로 광고 (부당광고 고시 제6조①)',fine:300,fix:'건축물대장 용도대로 표시하세요. 주거용으로 쓸 수 없는 용도면 주거 표현을 빼세요.',onlyIfUseNot:/숙박/},
 ];
 
 function feeCtxAll(P){return P.lines.filter(l=>/관리비|관리\s*비용/.test(l)).join(' ');}
+/* 단어 문맥(2.6.33) — 같은 단어라도 '이 매물' 이야기가 아니면 지적하지 않음.
+   loc: 위치·주변 설명(대단지아파트 사거리, 아파트 단지 내 상가, 주택가, 원룸촌, 숙박업소 밀집)
+   name: 건물·단지 이름(삼익아파트, 휴캐슬빌라 — 근생 광고에 나오면 주변·소속 건물 이름)
+   term: 다른 낱말의 일부(주택담보대출, 아파트형 공장)
+   neg: 부정(주택 아님, 전입 불가, 비주거용) · other: 다른 사람 이야기(주인세대 거주) */
+const CX_NEGB=/(?:비|무|非)\s*$/;
+const CX_NEG=/^\s*(?:신고\s*)?(?:으로|로)?\s*(?:사용\s*|쓸\s*수\s*)?(?:이\s*)?(?:아님|아닙니다|아니|아닌|불가|안\s*됨|안\s*됩|안\s*돼|안\s*되|제한|금지|어려|없음|없습|X(?![a-zA-Z])|×)/i;
+const CX_TERM=/^(?:형\s*공장|담보|청약|금융|보증|기금|공사|정책|시장|임대\s*사업|공시|가격|값)/;
+const CX_ATT=/^(?:촌|숲|단지|밀집|타운|지역|지구)/;
+const CX_LOC=/^\s*(?:\d[\d,.]*\s*(?:만|천)?\s*(?:세대|가구)|내\s*(?:상가|상권|점포|사무실)|앞|옆|뒤|맞은\s*편|건너\s*편|인근|근처|주변|부근|사이|사거리|삼거리|오거리|교차로|코너|입구|정문|후문|진입로|방향|쪽|라인|밀집|단지|상가|상권|배후|대로|에서|까지|도보|인접|바로\s*앞|많|둘러|가득|수요|입주민|주민|숲|촌|세대)/;
+const CX_BIZ=/^\s*(?:1층\s*|지하\s*)?(?:사무실|상가|점포|매장|가게|공장|창고|병원|의원|학원|식당|음식점|카페|편의점|사무소|근생|빌딩|오피스|미용실|약국)/;
+const CX_LOCB=/(?:대단지|단지\s*내|\d[\d,.]*\s*(?:만|천)?\s*(?:세대|가구)|배후|주변|인근|근처|옆|앞|건너\s*편|맞은\s*편|뒤)\s*$/;
+const CX_OTHER=/(?:주인\s*세대|주인\s*집|집\s*주인|건물\s*주|임대인|소유주|주인|입주민|주민|배후|세대|임차인|세입자)\s*(?:이|가|께서|분)?\s*$/;
+const CX_GEN=/(?:신축|구축|준신축|근생|근린|룸|소형|중형|대형|복층|수리|옵션|저층|고층|나홀로|도시형|역세권|주상복합|분양|급매|매매|전세|월세|저렴한?|깨끗한?|넓은|예쁜|이쁜|신혼|단독|다가구|다세대|연립|공동|전원|협소)$/;
+function cxOf(line,i,w){const b=line.slice(Math.max(0,i-14),i),a=line.slice(i+w.length,i+w.length+18);
+  if(CX_NEGB.test(b)||CX_NEG.test(a))return 'neg';
+  if(CX_TERM.test(a))return 'term';
+  if(/거주|주거/.test(w)&&CX_OTHER.test(b))return 'other';
+  const a2=a.replace(/^[가-힣]{1,4}(?=\s)/,'');
+  if(CX_ATT.test(a)||(/주택$/.test(w)&&/^(?:가(?![능격])|지(?![하원]))/.test(a))||CX_LOC.test(a)||CX_LOC.test(a2)||CX_BIZ.test(a)||CX_BIZ.test(a2)||CX_LOCB.test(b))return 'loc';
+  if(/^(?:아파트|빌라|맨션)$/.test(w)){const p=(b.match(/([가-힣A-Za-z0-9]{2,})$/)||[])[1];if(p&&!/(?:동|리|가|구|시|읍|면)$/.test(p)&&!CX_GEN.test(p))return 'name';}
+  return '';}
+/* 줄마다 모든 일치를 보고, drop에 든 문맥은 건너뛴 첫 일치 */
+function scanCx(P,re,drop,skipLine){const g=new RegExp(re.source,re.flags.indexOf('g')>=0?re.flags:re.flags+'g');
+  for(let i=0;i<P.lines.length;i++){const L=P.lines[i];if(skipLine&&skipLine(L))continue;for(const m of L.matchAll(g)){const c=cxOf(L,m.index,m[0]);if(c&&drop.indexOf(c)>=0)continue;return {line:i,text:L,hit:m[0],cx:c};}}return null;}
 function findLine(P,re){for(let i=0;i<P.lines.length;i++){const m=P.lines[i].match(re);if(m)return {line:i,text:P.lines[i],hit:m[0]};}return null;}
 function findAllLines(P,re,skip){const out=[];for(let i=0;i<P.lines.length;i++){if(skip&&skip.has(i))continue;const m=P.lines[i].match(re);if(m)out.push({line:i,text:P.lines[i],hit:m[0],m});}return out;}
 
@@ -490,7 +515,7 @@ function check(text,S,forceType){
   for(const k of KW){
     if(k.skipIf&&k.skipIf.test(t))continue;
     if(k.onlyIfUseNot&&k.onlyIfUseNot.test(uv))continue;
-    const hits=findAllLines(P,k.re);
+    const hits=k.cx?(()=>{const h=scanCx(P,k.re,k.cx);return h?[h]:[];})():findAllLines(P,k.re);
     if(!hits.length)continue;
     if(k.id==='C3'){c3(hits);continue;}
     add({id:k.id,lv:k.lv,cat:'부당광고',t:k.t,d:hits[0].text.trim(),mark:hits[0].hit,more:hits.length-1,b:k.b,fine:k.fine,fix:k.fix});
@@ -500,11 +525,16 @@ function check(text,S,forceType){
   if(st&&!/도보\s*(?:약\s*)?\d+\s*분|도보\s*\d+\s*m|\d+\s*m\s*\(?도보/.test(t))add({id:'C2',lv:'r',cat:'부당광고',t:'역세권 표현에 도보 거리·시간이 없습니다',d:st.text.trim(),mark:st.hit,b:'부당광고 고시 제6조②4호는 거리를 직선거리로 적은 경우(C1)와 거리를 거짓으로 적은 경우가 대상 — "역세권"만으로는 위반 아님',fix:'역별로 실측 도보시간을 쓰세요. 예) "춘의역 도보 9분". 멀리 있는 역은 빼세요.'});
   // 용도 불일치
   if(P.mixed&&T==='biz')add({id:'B4m',lv:'r',cat:'명시사항',t:'상가주택 — 층별 용도를 적으면 좋습니다',d:uv,b:'명시사항 고시 제6조4호 (건축물대장 용도) · 감시센터 문답(일부 층 거래 시 그 층의 용도)',fix:'"1층 제1종 근린생활시설, 2~3층 단독주택(다가구)"처럼 대장의 층별 용도를 상세설명에 쓰세요.'});
-  if(!P.mixed&&/근린생활|근생|업무시설|숙박|사무소|공장|창고/.test(uv)&&!/오피스텔/.test(uv)){
-    const skipKL=l=>/^(매물종류|원룸구분|원룸형태|주택구분|건물명|건물구분|상가구분)\t/.test(l);
-    const fl2=(re)=>{for(let i=0;i<P.lines.length;i++){if(skipKL(P.lines[i]))continue;const m=P.lines[i].match(re);if(m)return {line:i,text:P.lines[i],hit:m[0]};}return null;};
-    const strong=fl2(/원룸|투룸|쓰리룸|주거용|가정집|전입|신혼집|살림/);const weak=fl2(/주택(?!가)|거주|빌라|아파트(?!형\s*공장|\s*(?:단지\s*)?(?:내\s*)?상가|\s*단지\s*내)/); /* "아파트 단지내 상가"·"아파트 상가"는 주거 표현 아님 */const roomKind=/원룸|투룸/.test(P.f.kindv?P.f.kindv.v:'');
-    if((strong||weak||roomKind)&&T!=='officetel'){const h=strong||weak||{text:'매물종류: '+P.f.kindv.v,hit:P.f.kindv.v};add({id:'C6',lv:(strong&&/전입|주거용|가정집/.test(strong.hit))?'v':'w',cat:'부당광고',t:'주택 외 용도('+uv+')를 주거용으로 광고',d:h.text.trim(),mark:h.hit,b:'부당광고 고시 제6조①·제7조 — 2026 최다 적발 유형',fine:300,fix:'건축물대장 용도대로 쓰고, 주거로 쓸 수 없는 용도면 주거 표현을 빼거나 "제2종 근린생활시설 — 주택 아님(전입·주택담보대출·보증보험 제한 가능)"처럼 제한을 분명히 알리세요.'});}
+  /* 주택 외 용도를 주거용으로 광고(C6) — 2.6.33 문맥 판단: 위치 설명·건물 이름·부정·다른 사람 이야기·상가주택 설명은 빼고 '이 매물'을 주거용으로 내세운 표현만 */
+  const MIX=scanCx(P,/상가\s*주택|점포\s*주택|상가\s*겸\s*주택|주택\s*겸\s*(?:상가|점포)|주상\s*복합(?!\s*아파트)|주인\s*세대/,['loc','neg','term']);
+  if(!P.mixed&&MIX&&T==='biz'&&/근린생활|근생/.test(uv))add({id:'B4m',lv:'r',cat:'명시사항',t:'상가주택 — 층별 용도를 적으면 좋습니다',d:MIX.text.trim(),mark:MIX.hit,b:'명시사항 고시 제6조4호 (건축물대장 용도) · 감시센터 문답(일부 층 거래 시 그 층의 용도)',fix:'"1층 제1종 근린생활시설, 2~3층 단독주택(다가구)"처럼 대장의 층별 용도를 상세설명에 쓰세요.'});
+  if(!P.mixed&&!MIX&&/근린생활|근생|업무시설|숙박|사무소|공장|창고/.test(uv)&&!/오피스텔/.test(uv)){
+    const skipKL=l=>/^(?:매물종류|원룸구분|원룸형태|주택구분|건물명|건물구분|상가구분|단지명|소재지|주소|도로명\s*주소|지번|위치|상호|등록번호|연락처|중개사무소[^\t]*|사무소[^\t]*|대표[^\t]*)\t/.test(l)
+      ||/(?:주택|주거\s*(?:용)?)\s*(?:이\s*)?(?:아님|아닙니다|아닌|불가)|전입\s*(?:신고\s*)?(?:불가|안\s*됨|안\s*되|제한|어려)/.test(l); /* 주택 아님·전입 불가를 알리는 줄 */
+    const DROP=['loc','name','term','neg','other'];
+    const strong=scanCx(P,/원룸|투룸|쓰리룸|1\.5\s*룸|주거용|주거\s*(?:가능|겸용|공간)|가정집|전입|신혼집|살림\s*집|실\s*거주|거주\s*(?:가능|용|하기|최적|추천|목적|공간)|살기\s*(?:좋|편)/,DROP,skipKL);
+    const weak=strong?null:scanCx(P,/주택|빌라|아파트|맨션/,DROP,skipKL);const roomKind=/원룸|투룸/.test(P.f.kindv?P.f.kindv.v:'');
+    if((strong||weak||roomKind)&&T!=='officetel'){const h=strong||weak||{text:'매물종류: '+P.f.kindv.v,hit:P.f.kindv.v};add({id:'C6',lv:(strong&&/전입|주거용|가정집/.test(strong.hit))?'v':'w',cat:'부당광고',t:'주택 외 용도('+uv+')를 주거용으로 광고',d:h.text.trim(),mark:h.hit,weak:!strong&&!roomKind,b:'부당광고 고시 제6조①·제7조 — 2026 최다 적발 유형',fine:300,fix:'건축물대장 용도대로 쓰고, 주거로 쓸 수 없는 용도면 주거 표현을 빼거나 "제2종 근린생활시설 — 주택 아님(전입·주택담보대출·보증보험 제한 가능)"처럼 제한을 분명히 알리세요. 주변 아파트·건물 이름을 위치 설명으로 쓴 것이면 "○○아파트 앞"처럼 위치임이 드러나게 쓰세요.'});}
   }
   // 생활숙박시설·숙박 + 전입 가능
   if(/생활\s*숙박|레지던스|생숙|숙박\s*시설/.test(t)||/숙박/.test(uv)){const jn=findLine(P,/전입\s*(?:신고\s*)?(?:가능|됨|OK|ok|돼요|되요)/);
