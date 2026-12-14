@@ -252,7 +252,7 @@ function check(text,S,forceType){
   const wrongReg=S.regno?regs.filter(r=>r!==S.regno.trim()):[];
   if(wrongReg.length)add({id:'A4b',lv:'v',cat:'명시사항',t:'등록번호가 회사 기준값과 다릅니다',d:'광고: '+wrongReg[0]+' / 기준값: '+S.regno,b:'명시사항 고시 제3조4호',fine:50,fix:'등록증 번호로 고치세요.',mark:wrongReg[0]});
   const hasCeo=S.ceo?t.includes(S.ceo.trim()):/대표/.test(t);
-  list.push({g:'사무소',k:'개업공인중개사 성명(법인은 대표자)',ok:hasCeo,v:hasCeo?(S.ceo||'표시됨'):''});
+  list.push({g:'사무소',k:'대표자 성명',ok:hasCeo,v:hasCeo?(S.ceo||'표시됨'):''});
   if(!hasCeo)add({id:'A5',lv:'v',cat:'명시사항',t:'대표자(개업공인중개사) 성명이 없습니다',b:'영 제17조의2①2호 · 명시사항 고시 제4조 (법인은 대표자 성명)',fine:50,fix:'예) "대표 '+(S.ceo||'○○○')+'" — 소속공인중개사 이름만 있고 대표자 이름이 없으면 위반입니다.'});
 
   /* ---- A6~A9. 연락처·직함·보조원 ---- */
