@@ -284,7 +284,7 @@ $('#nvGo').addEventListener('click',async()=>{
   const msg=t=>{$('#nvMsg').textContent=t;};
   const pin=$('#pin').value.trim();if(!pin){msg('대표 비밀번호를 넣어 주세요.');return;}
   if(!nvReady()){msg('확장 프로그램을 '+NEED_EXT_NV+' 이상으로 업데이트해야 네이버 매물을 읽을 수 있습니다.');return;}
-  const id=nvRealtorOf($('#nvHome').value)||nvRealtorOf((CO&&CO.naver)||'');if(!id){msg('네이버 중개사무소 매물 목록 주소를 넣어 주세요. 네이버 매물 화면의 중개사 칸 → "중개사 매물"을 누르면 나오는 주소(…/realtors/…)입니다.');return;}
+  const id=nvRealtorOf($('#nvHome').value)||nvRealtorOf((CO&&CO.naver)||'');if(!id){msg('네이버 중개사무소 매물 목록 주소가 아직 없습니다. 검수 화면에서 우리 사무소 네이버 매물을 번호로 한 번 검수한 뒤 다시 누르세요(주소가 저절로 채워집니다). 또는 네이버 매물 화면 아래 중개사 칸의 "매매 ○○" 숫자를 누르면 열리는 화면 주소(…/realtors/…)를 넣으세요.');return;}
   try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){msg(m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.');return;}}
   LS.set('nvRealtor',id);$('#nvGo').disabled=true;msg('네이버 중개사무소 매물 목록을 읽는 중… 네이버 창이 열립니다(창을 닫지 마세요).');
   let r;try{r=await nvOfficeExt(id);}catch(e){const m=e&&e.message;msg(m==='BLOCKED'?'네이버가 잠시 자동 접근을 막았습니다. 네이버 창에서 직접 풀고 몇 분 뒤 다시 누르세요.':m==='EMPTY'?'이 주소에서 매물을 찾지 못했습니다. 주소를 확인해 주세요.':m==='BUSY'?'네이버 화면을 읽는 중입니다. 잠시 뒤 다시 누르세요.':'네이버 매물 목록을 읽지 못했습니다('+(m||'오류')+').');$('#nvGo').disabled=false;return;}
