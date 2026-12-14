@@ -107,7 +107,8 @@ function bldUseCls(s){s=String(s||'');const c=new Set();
 function bldUseOk(ad,reg){if(!ad.size||!reg.size)return null;for(const a of ad){if(reg.has(a))return true;if(a==='근생'&&(reg.has('근생1')||reg.has('근생2')))return true;if((a==='근생1'||a==='근생2')&&reg.has('근생'))return true;}return false;}
 const bldYmd=s=>{s=String(s||'').replace(/\D/g,'');return s.length===8&&+s>19000000?{y:+s.slice(0,4),m:+s.slice(4,6),d:+s.slice(6,8)}:null;};
 const bldYmdTxt=d=>d?d.y+'.'+String(d.m).padStart(2,'0')+'.'+String(d.d).padStart(2,'0'):'';
-const bldPark=t=>{let n=0,any=false;for(const k in t)if(/Utcnt$/i.test(k)){const v=bldNum(t[k]);if(v!=null){n+=v;any=true;}}return any?n:null;};
+/* 주차대수: totPkngCnt(총주차수)가 있으면 그것 — 자주식·기계식(…Utcnt)만 더하면 전기차 전용 주차가 빠짐(두산 151-1: 709+178=887, 대장 총 897 = 전기차 10 포함, 2026.12.14 대표 확인) */
+const bldPark=t=>{let n=0,any=false;for(const k in t)if(/Utcnt$/i.test(k)){const v=bldNum(t[k]);if(v!=null){n+=v;any=true;}}const tp=bldNum(t&&t.totPkngCnt);if(tp!=null&&tp>0&&(!any||tp>=n))return tp;return any?n:null;};
 
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
