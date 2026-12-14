@@ -76,7 +76,8 @@ function draw(D){
   const piR=recap&&recap.length?bldParkInfo(recap[0]):null;const piO=bldParkInfo(one);const pi=multi?piR:piO;
   const park=pi?pi.best:null;
   const use=useTxt(one);
-  const g=num(one.grndFlrCnt),u=num(one.ugrndFlrCnt);const floors=g!=null?'지상 '+g+'층'+(u?' · 지하 '+u+'층':''):'';
+  const g=num(one.grndFlrCnt),u=num(one.ugrndFlrCnt);const under=g===0&&u>0;/* 지상층 없이 지하에만 있는 건물(단지 지하 상가 등) — 건축법상 층수에 지하층은 안 들어가 대장 지상 0층 */
+  const floors=under?'지하 '+u+'층 (지상층 없음)':g!=null?'지상 '+g+'층'+(u?' · 지하 '+u+'층':''):'';
   let unit=null,cand=[];
   if(units&&hoIn){cand=units.filter(e=>hoSame(e.hoNm,hoIn));unit=cand.length===1?cand[0]:null;}
   const loc=jibun(one.platPlc)+(dongNm?' '+dongNm:'')+(unit?' '+floorTxt(unit):'');
@@ -89,7 +90,7 @@ function draw(D){
   const uUse=unit?useTxt(unit):'';
   if(uUse&&uUse!==use)h+=valRow('호실 용도',uUse,'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
   h+=valRow(uUse&&uUse!==use?'건물 용도':'건축물 용도',use,'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
-  h+=valRow('총 층수',floors,'명시사항 고시 제6조6호 — 대장의 총 층수',g!=null?g+'층':'');
+  h+=valRow('총 층수',floors,'명시사항 고시 제6조6호 — 대장의 총 층수. 지하층은 건축법상 층수에 넣지 않아 대장에 지상·지하가 따로 적힙니다(건축법 시행령 제119조①9호)'+(under?'. 지상층이 없는 건물이라 "총 0층"이 아니라 "지하 '+u+'층(지상층 없음)"처럼 쓰세요':''),under?'지하 '+u+'층(지상층 없음)':g!=null?g+'층':'');
   h+=valRow('사용승인일',ymd(one.useAprDay),'명시사항 고시 제6조9호 — 연·월·일까지');
   h+=valRow('주차대수',park!=null?(multi?'단지 전체 ':'')+pi.txt:(multi?'단지 합계는 대장 열람본으로 확인':''),'명시사항 고시 제6조10호 — 대장 주차대수(실제 쓸 수 있는 대수가 다르면 함께). 공공데이터 값이 열람본과 다를 수 있으니 열람본 주차장 칸(옥내·옥외 자주식·기계식, 전기차 포함)과 맞춰 보고 쓰세요',park!=null?'총 '+park+'대':false);
   if(!unit&&!coll){h+=valRow('연면적',m2(one.totArea),'건물 전체 거래의 면적(명시사항 고시 제6조2호)');h+=valRow('대지면적',m2(one.platArea),'토지까지 함께 파는 매매는 대지면적도');}
