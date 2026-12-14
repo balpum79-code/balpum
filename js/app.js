@@ -212,7 +212,8 @@ async function run(no){
    - 회사 기준값이 비어 있을 때: 어느 사무소 광고든 화면의 중개사 정보를 기준으로
    네이버 등은 등록된 중개사무소만 광고를 올릴 수 있고, 중개사 칸은 플랫폼이 보여 주는 사실 → 그 번호는 사무소 번호로 보고, 상세설명에 그와 다른 번호·이름이 있으면 지적(대표 제보 2026.12.14) */
 function officeOf(x){if(x&&x.office&&(x.office.reg||x.office.name))return x.office;const t=String((x&&x.text)||'');const g=re=>((t.match(re)||[])[1]||'').trim();
-  const reg=g(/^등록번호\t(.+)$/m);if(reg)return {name:g(/^중개사무소\t(.+)$/m),ceo:g(/^대표\t(.+)$/m),reg,addr:g(/^중개사무소 소재지\t(.+)$/m),tel:(t.match(/^대표번호\t(.+)$/m)||['',''])[1].match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g)||[]};
+  /* 직방·다방·피터팬·써브 등 "이름표 값" 줄(탭 또는 띄어쓰기 — 다방 실제 화면은 띄어쓰기, 2026.12.14) */
+  const reg=g(/^(?:중개)?등록번호[\t ]+(\d{5}-\d{3,4}-\d{4,5})/m);if(reg)return {name:g(/^중개사무소(?:명)?[\t ]+(?!소재지)(.+)$/m),ceo:g(/^대표(?:자)?[\t ]+([가-힣]{2,5})/m),reg,addr:g(/^중개사무소 소재지[\t ]+(.+)$/m),tel:(t.match(/^(?:대표번호|전화번호|연락처)[\t ]+(.+)$/m)||['',''])[1].match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g)||[]};
   return typeof officeScan==='function'?officeScan(t):null;}
 function refCo(x){const of=officeOf(x);if(!of)return CO;
   const ns=v=>String(v||'').replace(/\s/g,'');const mine=ns(CO&&CO.regno);let reg=ns(of.reg);if(reg&&!/^\d{5}-\d{3,4}-\d{4,5}$/.test(reg))reg='';
