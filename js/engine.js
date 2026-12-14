@@ -248,6 +248,25 @@ function cxOf(line,i,w){const b=line.slice(Math.max(0,i-14),i),a=line.slice(i+w.
 /* 줄마다 모든 일치를 보고, drop에 든 문맥은 건너뛴 첫 일치 */
 function scanCx(P,re,drop,skipLine){const g=new RegExp(re.source,re.flags.indexOf('g')>=0?re.flags:re.flags+'g');
   for(let i=0;i<P.lines.length;i++){const L=P.lines[i];if(skipLine&&skipLine(L))continue;for(const m of L.matchAll(g)){const c=cxOf(L,m.index,m[0]);if(c&&drop.indexOf(c)>=0)continue;return {line:i,text:L,hit:m[0],cx:c};}}return null;}
+/* 매물 화면의 중개사 칸(네이버 등 플랫폼이 표시) — "이 화면 검수"로 읽은 글에서 찾음(2.6.36).
+   플랫폼 표시(톡톡문의·길찾기·집주인확인·중개사 매물·공인중개사 상세보기·등록번호) 가까이 있는 "전화" 줄만 → 상세설명에 직접 쓴 번호는 기준으로 쓰지 않음 */
+function officeScan(t){
+  const L=String(t||'').split('\n').map(s=>s.replace(/\t/g,' ').trim()).filter(Boolean);
+  const PH=/0\d{1,2}[-.\s)]?\d{3,4}[-.\s]?\d{4}/g;
+  for(let i=0;i<L.length;i++){
+    const m=L[i].match(/^(?:대표\s*)?전화(?:번호)?\s*[:：]?\s*(.*)$/);if(!m)continue;
+    let tels=m[1].match(PH)||[];if(!tels.length&&L[i+1])tels=L[i+1].match(PH)||[];if(!tels.length)continue;
+    const a=Math.max(0,i-8),b=Math.min(L.length,i+9);const W=L.slice(a,b);const wj=W.join('\n');
+    if(!/톡톡\s*문의|길\s*찾기|집주인\s*확인|중개사\s*매물|공인중개사\s*상세\s*보기|(?:^|\s)등록번호/m.test(wj))continue;
+    const clean=l=>l.replace(/\s*(톡톡\s*문의|길\s*찾기)\s*/g,' ').trim();
+    const name=(W.map(clean).find(l=>/(공인중개사사무소|공인중개사|중개사무소|중개법인|부동산)$/.test(l)&&l.length<=30&&!/제공$/.test(l))||'');
+    if(!name)continue;
+    let ceo='';for(let k=0;k<W.length;k++){const c=W[k].match(/^대표(?:자)?\s*[:：]?\s*([가-힣]{2,5})?(?![가-힣])/);if(c){ceo=c[1]||((W[k+1]||'').match(/^([가-힣]{2,5})$/)||[])[1]||'';if(ceo&&!/^(전화|번호|등록)/.test(ceo))break;ceo='';}}
+    const reg=(wj.match(/\d{5}-\d{3,4}-\d{4,5}/)||[''])[0];
+    const addr=W.find(l=>/(?:시|군|구)\s+\S+(?:동|로|길)/.test(l)&&!/전화|\d{2,3}-\d{3,4}-\d{4}/.test(l))||'';
+    return {name,ceo,reg,addr,tel:[...new Set(tels.map(x=>x.trim()))],scan:true};
+  }
+  return null;}
 function findLine(P,re){for(let i=0;i<P.lines.length;i++){const m=P.lines[i].match(re);if(m)return {line:i,text:P.lines[i],hit:m[0]};}return null;}
 function findAllLines(P,re,skip){const out=[];for(let i=0;i<P.lines.length;i++){if(skip&&skip.has(i))continue;const m=P.lines[i].match(re);if(m)out.push({line:i,text:P.lines[i],hit:m[0],m});}return out;}
 
@@ -288,6 +307,8 @@ function check(text,S,forceType){
   const agents=parseList(S.agents),assists=parseList(S.assistants);
   const TITLE=/(공인중개사|중개사|실장|팀장|과장|부장|차장|대리|이사|본부장|매니저|상담사|코디|담당)/;
   const seen=new Set();
+  /* 기준 번호가 하나도 없으면(회사 기준값 없음·화면에 중개사 칸도 없음) 어느 번호가 사무소 번호인지 알 수 없어 개인 연락처 지적(A6·A7)을 하지 않음(2.6.36) */
+  const noRefPh=!offPh.length;
   for(const p of P.phones){
     if(offPh.includes(p.d)||seen.has(p.d))continue;seen.add(p.d);
     let ctx=P.lines[p.line];if(ctx.replace(/[^가-힣]/g,'').length<2&&p.line>0)ctx=P.lines[p.line-1]+' '+ctx;
@@ -297,6 +318,7 @@ function check(text,S,forceType){
     const sosok=/소속\s*공인\s*중개사/.test(near);
     const nearNS=near.replace(/\s/g,'');
     const ag=agents.find(a=>(a.name&&nearNS.includes(a.name))||(a.d&&a.d===p.d));
+    if(noRefPh&&!agents.length)continue;
     if(sosok){
       if(!ag)add({id:'A7',lv:'w',cat:'연락처',t:'명단에 없는 소속공인중개사 연락처',d:near.trim(),mark:p.num,b:'명시사항 고시 제3조3호',fine:50,fix:'등록관청에 소속공인중개사로 신고된 사람인지 확인하고, 맞으면 회사 기준값 명단에 추가하세요.'});
       else if(ag.d&&ag.d!==p.d)add({id:'A7b',lv:'w',cat:'연락처',t:'소속공인중개사 번호가 명단과 다릅니다',d:near.trim(),mark:p.num,b:'명시사항 고시 제3조3호',fine:50,fix:'명단의 번호('+ag.raw+')와 맞추세요.'});
@@ -731,4 +753,4 @@ function crossJudge(rw,pa,pb){
   return I(k+' 항목이 두 광고에서 다릅니다','');
 }
 
-if(typeof module!=='undefined')module.exports={mediaPost,isNonListing,crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};
+if(typeof module!=='undefined')module.exports={officeScan,mediaPost,isNonListing,crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};

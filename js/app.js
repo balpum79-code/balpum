@@ -207,20 +207,29 @@ async function run(no){
     status(m==='NOEXT'?'이 PC에 검수기 확장 프로그램이 없어 매물번호로 불러올 수 없습니다. 아래 "광고 글 붙여넣어 검수"를 쓰거나, 설치 안내를 따라 확장 프로그램을 설치하세요.':m==='TIMEOUT'?'확장 프로그램이 응답하지 않습니다. 크롬을 다시 열거나 chrome://extensions에서 검수기를 새로고침하세요.':m==='BLOCKED'?'부동산뱅크가 짧은 시간에 요청이 많다고 이 인터넷(IP)을 잠시 차단했습니다(보통 10분). 잠시 뒤 다시 시도하세요.':m==='NOTFOUND'?'부동산뱅크에 노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).':m==='PARSE'?'매물 화면을 읽지 못했습니다. 부동산뱅크 화면 구조가 바뀌었을 수 있습니다.':'부동산뱅크에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.',true);
   }finally{$('#go').disabled=false;$('#again').disabled=false;}
 }
-/* 다른 중개사무소 광고(공동중개·시세 조사 등): 매물 화면의 중개사 정보(이름·대표·전화·등록번호)가 우리 등록번호와 다르면
-   회사 기준값 대신 그 정보로 사무소 명시사항·연락처를 대조 — 그 사무소 대표번호를 "개인 연락처"로 잘못 지적하지 않게(대표 제보 2026.12.14) */
+/* 매물 화면의 중개사 정보로 사무소 명시사항·연락처를 대조(2.6.31, 2.6.36 넓힘)
+   - 다른 중개사무소 광고(공동중개·시세 조사 등): 등록번호가 우리와 다르거나, 등록번호가 접혀 안 보이면 사무소 이름·대표가 우리와 다를 때
+   - 회사 기준값이 비어 있을 때: 어느 사무소 광고든 화면의 중개사 정보를 기준으로
+   네이버 등은 등록된 중개사무소만 광고를 올릴 수 있고, 중개사 칸은 플랫폼이 보여 주는 사실 → 그 번호는 사무소 번호로 보고, 상세설명에 그와 다른 번호·이름이 있으면 지적(대표 제보 2026.12.14) */
 function officeOf(x){if(x&&x.office&&(x.office.reg||x.office.name))return x.office;const t=String((x&&x.text)||'');const g=re=>((t.match(re)||[])[1]||'').trim();
-  const reg=g(/^등록번호\t(.+)$/m);if(!reg)return null;return {name:g(/^중개사무소\t(.+)$/m),ceo:g(/^대표\t(.+)$/m),reg,addr:g(/^중개사무소 소재지\t(.+)$/m),tel:(t.match(/^대표번호\t(.+)$/m)||['',''])[1].match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g)||[]};}
-function refCo(x){const of=officeOf(x);const mine=String((CO&&CO.regno)||'').replace(/\s/g,'');const reg=String((of&&of.reg)||'').replace(/\s/g,'');
-  if(!of||!/^\d{5}-\d{3,4}-\d{4,5}$/.test(reg)||!mine||reg===mine)return CO;
+  const reg=g(/^등록번호\t(.+)$/m);if(reg)return {name:g(/^중개사무소\t(.+)$/m),ceo:g(/^대표\t(.+)$/m),reg,addr:g(/^중개사무소 소재지\t(.+)$/m),tel:(t.match(/^대표번호\t(.+)$/m)||['',''])[1].match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g)||[]};
+  return typeof officeScan==='function'?officeScan(t):null;}
+function refCo(x){const of=officeOf(x);if(!of)return CO;
+  const ns=v=>String(v||'').replace(/\s/g,'');const mine=ns(CO&&CO.regno);let reg=ns(of.reg);if(reg&&!/^\d{5}-\d{3,4}-\d{4,5}$/.test(reg))reg='';
+  const noCo=!CO||!(CO.name||CO.regno||CO.phones);
+  const nn=v=>ns(v).replace(/(공인중개사)?(사무소|중개법인|부동산)$/,'');
+  let other;if(reg&&mine)other=reg!==mine;else if(noCo)other=true;else other=!!of.name&&nn(of.name)!==nn(CO.name)&&!(of.ceo&&CO.ceo&&ns(of.ceo)===ns(CO.ceo));
+  if(!other||(!reg&&!(of.tel&&of.tel.length)))return CO;
   const aw=String(of.addr||'').split(/[\s,()]+/).filter(w=>/^[가-힣0-9]+(구|동|로|길|읍|면)$/.test(w)).slice(0,4);
-  return Object.assign({},EMPTY_COMPANY,{name:String(of.name||''),ceo:String(of.ceo||''),regno:reg,phones:(of.tel||[]).join(','),addr:aw.join(','),agents:'',assistants:'',other:true,license:CO&&CO.license});}
-function otherNote(S){const w=$('#pageWarn');w.hidden=false;w.insertAdjacentHTML('afterbegin','<b>다른 중개사무소 광고입니다'+(S.name?'('+H(S.name)+')':'')+'.</b> 회사 기준값 대신 매물 화면의 중개사 정보(대표 '+H(S.ceo||'—')+' · 전화 '+H(S.phones||'—')+' · 등록번호 '+H(S.regno)+')로 대조했습니다. 광고 글에 이 정보와 다른 번호·이름이 있으면 지적합니다.<br>');}
+  return Object.assign({},EMPTY_COMPANY,{name:String(of.name||''),ceo:String(of.ceo||''),regno:reg,phones:(of.tel||[]).join(','),addr:aw.join(','),agents:'',assistants:'',other:true,noCo,noReg:!reg,license:CO&&CO.license});}
+function otherNote(S){const w=$('#pageWarn');w.hidden=false;const info='(대표 '+H(S.ceo||'—')+' · 전화 '+H(S.phones||'—')+(S.regno?' · 등록번호 '+H(S.regno):'')+')';
+  w.insertAdjacentHTML('afterbegin',(S.noCo?'<b>회사 기준값이 비어 있어 매물 화면의 중개사 정보'+(S.name?'('+H(S.name)+')':'')+'로 대조했습니다.</b> '+info+' 광고 글에 이 정보와 다른 번호·이름이 있으면 지적합니다. 우리 사무소 광고를 기준값으로 정확히 보려면 설정에서 회사 기준값을 넣으세요.<br>'
+    :'<b>다른 중개사무소 광고입니다'+(S.name?'('+H(S.name)+')':'')+'.</b> 회사 기준값 대신 매물 화면의 중개사 정보'+info+'로 대조했습니다. 광고 글에 이 정보와 다른 번호·이름이 있으면 지적합니다.<br>'));}
 function runPageData_S(){return (CUR&&CUR.S)||CO;}
 async function runPageData(pg){
   const x=pageExtract(pg);const sel=$('#type').value;const S=refCo(x);
   let r=check(x.text,S,sel==='auto'?x.type:sel);
-  if(S.other){const out=r.out.filter(o=>!/^A7b?$/.test(o.id));r=Object.assign({},r,{out,cnt:{v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length},maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});} /* 다른 사무소의 소속공인중개사 명단은 알 수 없음 */
+  if(S.other){const out=r.out.filter(o=>!/^A7b?$/.test(o.id)&&!(S.noReg&&o.id==='A4'));if(S.noReg)r.list=r.list.map(z=>z.g==='사무소'&&z.k==='등록번호'&&z.ok===false?Object.assign({},z,{ok:'ref',v:'화면의 중개사 칸(펼치면 보임) — 자동으로 못 읽음'}):z);r=Object.assign({},r,{out,cnt:{v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length},maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});} /* 다른 사무소의 소속공인중개사 명단은 알 수 없음 */
   if(x.site.id==='daangn'&&!x.generic)r=dgPost(r,x);
   if(x.site.id==='serve'&&!x.generic&&typeof svPost==='function')r=svPost(r,x);
   if((x.site.id==='fos'||x.site.id==='mk')&&!x.generic&&typeof cpPost==='function')r=cpPost(r,x);
