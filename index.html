@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.28">
+<link rel="stylesheet" href="css/style.css?v=2.6.29">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -48,6 +48,8 @@ tr.diff td{background:color-mix(in srgb,var(--red) 12%,transparent)}
 tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
 #empty{margin-top:24px}
 
+@media print{.top form,.top a,#noext,#lic,#oldext,#noco,#status,#empty,.vbtn,#pasteBox,#histBox,#res>details,main>.wrap>details,footer,#editNote,.editbtn,button,#dgRes details{display:none!important}
+  .work{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.card,.verdict{break-inside:avoid}.item{break-inside:avoid}body{font-size:12pt}}
 @media(max-width:860px){.work,.two{grid-template-columns:minmax(0,1fr)}.item{grid-template-columns:minmax(0,1fr)}.meta{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.seal{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
 </style>
@@ -60,6 +62,7 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
     <input id="no" placeholder="네이버 매물번호 또는 매물 링크" maxlength="300" style="min-width:21em">
     <select id="type" aria-label="매물 유형"><option value="auto">유형 자동</option><option value="apt">아파트·공동주택</option><option value="officetel">오피스텔</option><option value="multi">다가구·다중주택</option><option value="house">단독주택</option><option value="biz">상가·사무실 등</option><option value="land">토지</option></select>
     <button class="pri" id="go">검수</button>
+    <a href="ready.html" class="sm" style="white-space:nowrap">광고 올리기 전</a>
     <a href="kb.html" class="sm">근거 자료집</a>
     <a href="#" id="optBtn" class="sm">설정</a>
     <a href="install.html" class="sm">설치 안내</a>
@@ -76,6 +79,7 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
   <div id="empty">
     <div class="start2">
       <div class="sc"><b style="white-space:nowrap">매물 1건 검수</b><p>위 칸에 <b>네이버 매물번호(10자리)</b>나 네이버 매물 링크를 넣고 <b>검수</b>를 누르세요. 어느 광고업체로 올렸든 됩니다.</p></div>
+      <div class="sc"><b style="white-space:nowrap">광고 올리기 전</b><p><a href="ready.html">건축물대장 값 보기</a> — 주소만 넣으면 사용승인일·용도·총 층수·주차대수·전용면적을 대장에서 불러와 복사할 수 있습니다.</p></div>
       <div class="sc" id="startBatch" hidden><b style="white-space:nowrap">우리 사무소 매물 전체 점검</b><p><a href="batch.html">일괄 점검 화면</a>에서 우리 사무소 매물을 한 번에 점검합니다(대표 비밀번호 필요).</p></div>
     </div>
     <details class="sm" style="margin-top:12px"><summary>다른 방법으로 검수하기</summary>
@@ -103,7 +107,8 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
         <p class="sm mut" style="margin:10px 0 0">자동 검수 참고 결과입니다. 법적 적합성을 보증하지 않으며 최종 판단은 등록관청이 합니다. <a href="terms.html">이용약관</a></p>
         <div class="tally"><div><span class="sm">위반</span><b id="nV">0</b></div><div><span class="sm">위반 소지</span><b id="nW">0</b></div><div><span class="sm">권고</span><b id="nR">0</b></div></div>
         <p id="vFine" style="margin:0;font-size:15px"></p>
-        <div class="vbtn"><button id="again" type="button">고친 뒤 다시 검수</button><button id="copy" type="button">결과 복사</button><button id="bug" type="button">오류·개선 의견 복사</button></div>
+        <div id="vDiff" class="sm" hidden style="background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:12px;padding:8px 12px"></div>
+        <div class="vbtn"><button id="again" type="button">고친 뒤 다시 검수</button><button id="copy" type="button">결과 복사</button><button id="bug" type="button">오류·개선 의견 복사</button><button id="print" type="button" style="white-space:nowrap">인쇄·PDF 저장</button></div>
       </div>
     </div>
 
@@ -128,7 +133,7 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
     </section>
 
     <div class="two">
-      <div><h2 style="font-size:22px;margin-bottom:10px">명시사항 점검표</h2><div class="scroll"><table><thead><tr><th>항목</th><th>결과</th><th>광고 값</th></tr></thead><tbody id="chk"></tbody></table></div></div>
+      <div><h2 style="font-size:22px;margin-bottom:10px">명시사항 점검표</h2><p class="sm" id="chkSum" style="margin:0 0 8px"></p><div class="scroll"><table><thead><tr><th>항목</th><th>결과</th><th>광고 값</th></tr></thead><tbody id="chk"></tbody></table></div></div>
       <div><h2 style="font-size:22px;margin-bottom:10px">자동으로 못 보는 것</h2>
         <ul class="manual">
           <li>매물이 실제로 있는지, 의뢰를 받았는지 (부존재 500만원·임의광고 400만원)</li>
@@ -152,8 +157,9 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
     <details><summary>읽어 온 광고 원문</summary><pre id="raw"></pre></details>
   </div>
 
-  <details id="pasteBox"><summary>광고 글 붙여넣어 검수 (네이버·당근·블로그 등)</summary>
-    <p class="sm mut">매물 화면을 전체 선택 → 복사 → 붙여넣기 하세요. 매물 유형은 위의 "유형"에서 고를 수 있습니다.</p>
+  <details id="pasteBox"><summary>광고 글 붙여넣어 검수 (블로그·카페·SNS·문자·현수막·전단 등)</summary>
+    <p class="sm mut">광고 글(또는 매물 화면)을 전체 선택 → 복사 → 붙여넣기 하세요. 결과는 매물번호 검수와 같은 화면으로 맨 위에 나옵니다. 매물 유형은 위의 "유형"에서 고를 수 있습니다.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px"><label for="media" class="sm" style="white-space:nowrap">광고 매체</label><select id="media"><option value="net">인터넷 광고 (플랫폼·블로그·카페·SNS·유튜브 등)</option><option value="off">인터넷 아닌 광고 (현수막·전단·문자·신문 등)</option></select></div>
     <textarea id="paste" rows="10" placeholder="광고 글 전체를 붙여넣으세요"></textarea>
     <div class="row" style="margin-top:8px"><button type="button" id="pasteGo" class="pri">검수</button></div>
     <div id="pasteOut"></div>
@@ -190,19 +196,19 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
   </details>
 </div></main>
 <footer class="band sm mut" style="border-top:1px solid var(--line);padding:18px 0"><div class="wrap">부동산 매물광고 검수기 · 디테일랩(대표 이승빈 · 사업자등록번호 739-16-02903) · <a href="https://pf.kakao.com/_BxlxgxmX" target="_blank" rel="noopener">카카오톡 문의</a> · <a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보처리방침</a> · 자동 검수 결과는 참고용이며 법적 적합성을 보증하지 않습니다.</div></footer>
-<script src="js/bridge.js?v=2.6.28"></script>
-<script src="js/engine.js?v=2.6.28"></script>
-<script src="js/kb.js?v=2.6.28"></script>
-<script src="js/extract.js?v=2.6.28"></script>
-<script src="js/daangn.js?v=2.6.28"></script>
-<script src="js/serve.js?v=2.6.28"></script>
-<script src="js/cps.js?v=2.6.28"></script>
-<script src="js/naver.js?v=2.6.28"></script>
-<script src="js/pages.js?v=2.6.28"></script>
-<script src="js/xlsx.js?v=2.6.28"></script>
-<script src="js/report.js?v=2.6.28"></script>
-<script src="js/license.js?v=2.6.28"></script>
-<script src="js/bld.js?v=2.6.28"></script>
-<script src="js/app.js?v=2.6.28"></script>
+<script src="js/bridge.js?v=2.6.29"></script>
+<script src="js/engine.js?v=2.6.29"></script>
+<script src="js/kb.js?v=2.6.29"></script>
+<script src="js/extract.js?v=2.6.29"></script>
+<script src="js/daangn.js?v=2.6.29"></script>
+<script src="js/serve.js?v=2.6.29"></script>
+<script src="js/cps.js?v=2.6.29"></script>
+<script src="js/naver.js?v=2.6.29"></script>
+<script src="js/pages.js?v=2.6.29"></script>
+<script src="js/xlsx.js?v=2.6.29"></script>
+<script src="js/report.js?v=2.6.29"></script>
+<script src="js/license.js?v=2.6.29"></script>
+<script src="js/bld.js?v=2.6.29"></script>
+<script src="js/app.js?v=2.6.29"></script>
 </body>
 </html>

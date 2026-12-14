@@ -151,6 +151,8 @@ function parse(text,forceType,S){
   if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
   if(P.floor.cur&&/^-\d+$/.test(P.floor.cur))P.floor.cur='지하'+P.floor.cur.slice(1);
   if(!P.floor.total&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
+  /* 블로그·문자 글: 소재지 줄의 "102동 12층"도 해당 층으로 */
+  if(!P.floor.cur&&!f.floor&&f.addr){const m=String(f.addr.v).match(/(?:^|\s)(지하\s*\d+|B\s*\d+|\d{1,3})\s*층(?![\d가-힣/])/);if(m)P.floor.cur=m[1].replace(/\s/g,'');}
   if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
   /* 건물 전체 광고의 "지상 2층" — 플랫폼에 총 층수 칸이 없어(당근 "건물 전체") 설명에 쓴 경우 */
   if(!P.floor.total&&/건물\s*전체|전체\s*(?:매매|임대)|통\s*(?:매매|임대)|단독\s*주택\s*전부/.test(t)){const m=t.match(/지상\s*(\d+)\s*층/);if(m)P.floor.total=+m[1];}
@@ -614,6 +616,23 @@ function check(text,S,forceType){
   return {P,out,list,cnt,maxV,maxW,type:P.type};
 }
 
+/* 광고 매체·글 성격에 따른 조정 (붙여넣기 검수)
+   법 제18조의2: ① 사무소·대표자 사항은 모든 중개대상물 표시·광고, ② 소재지·면적·가격 등 매물 명시사항은 인터넷 표시·광고만.
+   media 'off'(현수막·전단·문자·인쇄물 등 인터넷 아닌 광고) → 매물 명시사항(B·KA) 지적을 뺀다.
+   글에 소재지·면적·가격이 하나도 없으면 특정 매물 광고가 아닌 글(사무소 홍보 등)로 보고 매물 명시사항을 빼고, 사무소 명시사항은 권고로 낮춘다. */
+function isNonListing(P){const f=(P&&P.f)||{};if(f.addr||f.area||f.land||f.gross||f.price)return false;const t=String((P&&P.text)||'');
+  if(/\d+(?:\.\d+)?\s*(?:㎡|m2|m²|평)/i.test(t)||/\d+(?:\.\d+)?\s*억|\d[\d,]{1,}\s*만\s*원?|보증금\s*\d/.test(t))return false;
+  if(/(매매|전세|월세|반전세|임대|분양권?|급매|매물|입주)/.test(t)&&/(아파트|빌라|다세대|연립|오피스텔|상가|사무실|원룸|투룸|쓰리룸|주택|토지|대지|공장|창고|건물|점포)/.test(t))return false;
+  return true;}
+function mediaPost(r,media){
+  if(!r||!r.P)return r;const non=isNonListing(r.P);if(media!=='off'&&!non)return r;
+  let out=r.out.filter(o=>!/^(B|KA)/.test(o.id));
+  if(non)out=out.map(o=>/^A/.test(o.id)&&o.lv!=='r'?Object.assign({},o,{lv:'r',fine:0,t:o.t+' (매물 광고라면 필수)',fix:(o.fix||'')+' 특정 매물을 소개하지 않는 사무소 홍보 글이면 법정 의무는 아니지만, 매물 광고에 쓸 글이면 꼭 넣으세요.'}):o);
+  out.sort((a,b)=>LVO[a.lv]-LVO[b.lv]);
+  const list=r.list.filter(z=>z.g!=='매물');
+  list.push({g:'매물',k:'매물 명시사항',ok:'na',v:non?'특정 매물 광고가 아닌 글로 보여 점검하지 않음':'인터넷 광고가 아니라 의무 아님(법 제18조의2②)'});
+  const cnt={v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length};
+  return Object.assign({},r,{out,list,cnt,media:media==='off'?'off':'net',nonListing:non,maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});}
 function compare(texts,S){
   const ps=texts.map(x=>x.text.trim()?parse(x.text):null);
   const rows=[
@@ -677,4 +696,4 @@ function crossJudge(rw,pa,pb){
   return I(k+' 항목이 두 광고에서 다릅니다','');
 }
 
-if(typeof module!=='undefined')module.exports={crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};
+if(typeof module!=='undefined')module.exports={mediaPost,isNonListing,crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};

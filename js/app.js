@@ -1,7 +1,7 @@
 {
 const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let CO=null,ME='',CUR=null,FORCE=false,FORCE_BLD=false,FROMHIST=false,REPFILL=null;
+let CO=null,ME='',CUR=null,FORCE=false,FORCE_BLD=false,FROMHIST=false,REPFILL=null,RERENDER=false,PREV=null;
 const GN={v:'위반 — 고치세요',i:'중요 — 같은 매물인데 두 광고가 서로 다름',w:'위반 소지·확인 필요',r:'권고'};
 const pad=n=>String(n).padStart(2,'0');
 const stamp=d=>d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
@@ -32,6 +32,10 @@ function findingsHTML(r){
     for(const o of xs)h+='<div class="item"><div><span class="chip '+lv+'">'+H(o.id)+'</span></div><div><h3>'+H(o.t)+'</h3>'+(o.d?'<div class="q">'+hl(o.d,o.mark)+(o.more?' <span class="mut sm">외 '+o.more+'곳</span>':'')+'</div>':'')+'<dl class="meta"><dt>고치는 법</dt><dd>'+H(o.fix||'')+(exOf(o.fix)?' <button type="button" class="sm xcopy" data-copy="'+H(exOf(o.fix))+'" style="white-space:nowrap;margin-left:4px">예시 문구 복사</button>':'')+'</dd><dt>근거</dt><dd>'+H(o.b||'')+'</dd>'+(o.fine?'<dt>과태료</dt><dd>'+o.fine+'만원 기준</dd>':'')+'</dl>'+srcHTML(o.id)+'</div></div>';}
   return h;
 }
+function drawDiff(prev,cur){const el=$('#vDiff');if(!el)return;if(!prev){el.hidden=true;el.innerHTML='';return;}
+  const d=lastDiff(prev,cur);const li=a=>a.map(z=>'<li><span class="chip '+H(z[1])+'">'+H(z[0])+'</span> '+H(z[2])+'</li>').join('');
+  el.hidden=false;el.innerHTML='<b>지난 검수('+stamp(new Date(prev.t))+')와 비교: '+H(LASTN[d.kind])+'</b> — 위반 '+(+prev.v||0)+'→'+cur.v+' · 확인 '+(+prev.w||0)+'→'+cur.w
+    +((d.fixed.length||d.added.length)?'<details style="margin-top:4px"><summary>고친 것 '+d.fixed.length+'건 · 새로 생긴 것 '+d.added.length+'건</summary>'+(d.fixed.length?'<p style="margin:6px 0 2px;font-weight:700">고친 것</p><ul style="margin:0;padding-left:18px">'+li(d.fixed)+'</ul>':'')+(d.added.length?'<p style="margin:6px 0 2px;font-weight:700">새로 생긴 것</p><ul style="margin:0;padding-left:18px">'+li(d.added)+'</ul>':'')+'</details>':'');}
 function render(no,x,r,url){
   const site=x.site||{id:'bank',name:'부동산뱅크'};
   CUR={no,x,r,url,at:new Date(),site};
@@ -47,7 +51,10 @@ function render(no,x,r,url){
   $('#vFine').innerHTML=r.maxV?'이 광고 기준 예상 과태료 최대 <b style="font-size:20px">'+r.maxV+'만원</b><br><span class="sm">한 광고의 여러 위반은 가장 무거운 1개만 부과가 원칙. 고친 뒤 다시 검수하세요.</span>':r.maxW?'확정 위반은 없지만, 확인 항목이 위반으로 판단되면 최대 <b>'+r.maxW+'만원</b>':'자동 점검 범위에서는 과태료 대상이 보이지 않습니다.';
   $('#fromLab').textContent='('+site.name+(x.from==='sel'?' · 고른 글':'')+')';$('#cmpA').textContent=site.name;
   {const w=$('#pageWarn');const pm=site.id!=='bank'||!!x.generic;w.hidden=!pm;
-   if(pm)w.innerHTML=(x.miss&&x.miss.length?'<b>'+H(site.name)+' 화면에서 '+H(x.miss.join(', '))+' 칸을 읽지 못했습니다.</b> 이 칸이 "없다"는 지적은 화면을 못 읽어서일 수 있습니다. 매물 상세 화면이 다 열리고 해당 부분이 보이게 펼친 뒤 다시 누르세요.<br>':'')
+   if(pm&&x.from==='paste')w.innerHTML=r.nonListing?'<b>소재지·면적·가격이 없어 특정 매물 광고가 아닌 글로 보고</b> 사무소 명시사항과 표현만 점검했습니다. 매물을 소개하는 광고 글이면 소재지·면적·가격 등 매물 정보를 넣고 다시 검수하세요.'
+     :x.media==='off'?'<b>인터넷 아닌 광고(현수막·전단·문자·인쇄물 등)로 점검했습니다.</b> 중개사무소 명칭·소재지·연락처·등록번호·대표자 성명(법 제18조의2①)과 거짓·과장 표현을 봅니다. 소재지·면적·가격 등 매물 명시사항은 인터넷 광고에만 의무입니다(같은 조 ②).'
+     :'<b>붙여넣은 글로 검수했습니다.</b> 블로그·카페·SNS·유튜브 설명 등 인터넷 광고도 매물 플랫폼 광고와 같은 명시사항을 모두 적어야 합니다.'+(x.miss&&x.miss.length?' 글에서 <b>'+H(x.miss.join(', '))+'</b>을(를) 찾지 못했습니다 — 광고에 없으면 아래 지적대로 넣으세요.':'');
+   else if(pm)w.innerHTML=(x.miss&&x.miss.length?'<b>'+H(site.name)+' 화면에서 '+H(x.miss.join(', '))+' 칸을 읽지 못했습니다.</b> 이 칸이 "없다"는 지적은 화면을 못 읽어서일 수 있습니다. 매물 상세 화면이 다 열리고 해당 부분이 보이게 펼친 뒤 다시 누르세요.<br>':'')
      +'<span class="sm">'+H(site.name)+' 화면'+(x.from==='sel'?'에서 고른 글':'에 보이는 글')+'로 검수했습니다. 읽어 온 글은 맨 아래 "읽어 온 광고 원문"에서 확인할 수 있습니다. 결과가 이상하면 "오류·개선 의견 복사"로 보내 주세요.</span>';}
   if(site.id!=='bank'){const a=$('#edit');a.hidden=true;const d=$('#dgEdit');d.hidden=!(((site.id==='daangn'||site.id==='serve'||site.id==='fos'||site.id==='mk')&&x.no)||(site.id==='naver'&&x.admin));if(!d.hidden){if(site.id==='naver'){d.href=x.admin.url;d.dataset.win='nv_edit_'+x.admin.name;d.textContent=x.admin.name+'에서 고치기 ↗';d.style.background='#03a94d';armEditLink(d);}else if(site.id==='fos'){d.href=fosEditUrl(x.no);d.dataset.win='fos_edit_'+x.no;d.textContent='부동산포스에서 이 매물 수정 ↗';d.style.background='#2b6a3f';armEditLink(d);}else if(site.id==='mk'){d.href=MK_ADMIN;d.dataset.win='mk_edit';d.textContent='이실장 매물광고 목록 열기 ↗';d.style.background='#e8590c';armEditLink(d);}else if(site.id==='serve'){d.href=svEditUrl(x.no);d.dataset.win='sv_edit_'+x.no;d.textContent='부동산써브에서 이 매물 수정 ↗';d.style.background='#1d4fa8';armEditLink(d);}else{d.href=dgEditUrl(x.no);d.dataset.win='dg_edit_'+x.no;d.textContent='당근에서 이 매물 수정 ↗';d.style.background='#ff6f0f';}}
    $('#dg').hidden=true;$('#editNote').textContent=site.id==='naver'&&x.plat==='nv'?(x.prov?'이 광고는 네이버에 "'+x.prov+' 제공"으로 올라 있습니다. '+(x.admin?x.admin.name+' 매물관리 화면이 새 창으로 열리니 네이버 매물번호 '+(x.no||'')+'인 매물을 찾아 고친 뒤':x.prov+' 매물관리에서 고친 뒤'):'광고를 올린 업체의 매물관리에서 고친 뒤')+' 이 화면의 "고친 뒤 다시 검수"를 누르세요(네이버에 바뀐 내용이 나오기까지 시간이 걸릴 수 있습니다).':site.id==='fos'?'부동산포스 매물관리센터(rfine.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='mk'?'이실장은 매물마다 따로 여는 수정 주소가 없어 매물광고 목록을 엽니다. 목록의 "매물번호" 검색에 매경 매물번호 '+(x.no||'')+'을 넣어 찾은 뒤 "수정"을 누르세요.':site.id==='serve'?'써브 통합매물관리(ma.serve.co.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='daangn'?'당근 중개사 계정으로 로그인된 크롬에서 수정 화면이 열립니다. 고친 뒤 당근 매물 화면에서 다시 "이 화면 검수"를 누르세요.':(site.id==='naver'?'네이버부동산 광고는 매물을 올린 광고업체(부동산뱅크·부동산써브 등)에서 고칩니다.':site.name+'에서 광고를 고칩니다.')+' 고친 뒤 매물 화면에서 다시 "이 화면 검수"를 누르세요.';}
@@ -57,15 +64,20 @@ function render(no,x,r,url){
   if(site.id==='bank'){const gbn=gbnFrom(url),a=$('#edit');a.style.background='var(--ink)';a.style.color='var(--bg)';a.href=agencyEditUrl(no,gbn);a.dataset.win='bp_edit_'+no;armEditLink(a);
    a.textContent=gbn?'부동산뱅크에서 이 매물 수정 ↗':'중개회원 관리자 매물관리 열기 ↗';
    $('#editNote').textContent=gbn?'새 창에서 수정 화면이 열립니다(당근은 당근 중개사 계정으로 로그인된 크롬에서). 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':'매물 종류를 알 수 없어 매물관리 목록을 엽니다. 목록에서 '+no+'의 "수정"을 누르세요.';}
+  if(site.id==='paste')$('#editNote').textContent='광고 글을 고친 뒤 아래 "광고 글 붙여넣어 검수" 칸에 다시 붙여넣고 검수를 누르세요.';
   $('#findings').innerHTML=findingsHTML(r);
   $('#chk').innerHTML=r.list.map(z=>'<tr><td>'+H(z.g)+' · '+H(z.k)+'</td><td class="'+(z.ok===true?'ok':z.ok===false?'no':z.ok==='na'||z.ok==='ref'?'mut':'wa')+'">'+(z.ok===true?'표시됨':z.ok===false?'문제':z.ok==='na'?'생략 가능':z.ok==='ref'?'참고':'확인')+'</td><td>'+H(z.v)+'</td></tr>').join('');
+  {const L=r.list;const c=k=>L.filter(z=>k(z.ok)).length;const nOk=c(o=>o===true),nNo=c(o=>o===false),nW=c(o=>o==='warn');$('#chkSum').innerHTML='<b>'+(nOk+nNo+nW)+'개 중 '+nOk+'개 표시됨</b>'+(nNo?' · <span style="color:var(--red);font-weight:700">문제 '+nNo+'</span>':'')+(nW?' · <span style="color:var(--amb);font-weight:700">확인 '+nW+'</span>':'');}
   $('#raw').textContent=x.text;
   $('#cmpOut').innerHTML='';$('#cmpSum').textContent='';$('#otherRes').innerHTML='';
-  document.title='검수 '+no+' · '+(r.cnt.v?'위반 '+r.cnt.v:r.cnt.w?'확인 '+r.cnt.w:'통과');
+  document.title='검수 '+(no||site.name)+' · '+(r.cnt.v?'위반 '+r.cnt.v:r.cnt.w?'확인 '+r.cnt.w:'통과');
+  /* 지난 검수와 비교 — 같은 매물을 이 PC에서 전에 검수했으면 고친 것·새로 생긴 것 */
+  if(typeof lastOf==='function'){const k=typeof platOf==='function'?platOf(site,x):'bank';const key=/^\d{5,12}$/.test(String(no||''))?String(no):'';const cur={v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,it:lastItems(r.out),full:true};
+    if(!RERENDER){PREV=key?lastOf(k,key):null;if(key)lastPut(k,key,cur);}drawDiff(PREV,cur);}
   /* 검수 기록(최근 30건)·점검 기록(월별 보고서) — 모든 업체 */
   {const k=typeof platOf==='function'?platOf(site,x):'bank';const ti=$('#pTitle').textContent;
     if(/^\d{5,12}$/.test(String(no||''))){try{Promise.resolve(saveHistory({no:String(no),k,title:(k==='bank'?'':'['+(PLATN[k]||site.name)+'] ')+ti,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}}
-    if(typeof logAdd==='function'&&!FROMHIST){const rk={v:0,w:1,r:2};logAdd({no:no||'',k,ti,v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME,s:'one',top:r.out.filter(o=>o.lv!=='r').sort((a,b)=>rk[a.lv]-rk[b.lv]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}}
+    if(typeof logAdd==='function'&&!FROMHIST&&!RERENDER){const rk={v:0,w:1,r:2};logAdd({no:no||'',k,ti,v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME,s:'one',ids:r.out.filter(o=>o.lv==='v'||o.lv==='w').map(o=>o.id),top:r.out.filter(o=>o.lv!=='r').sort((a,b)=>rk[a.lv]-rk[b.lv]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}}
 }
 /* 건축물대장 대조 칸 */
 function drawBld(J){
@@ -217,10 +229,12 @@ $('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site|
   if(st.id==='serve'&&CUR.no&&!CUR.x.generic){runSv(CUR.no);return;}
   if((st.id==='fos'||st.id==='mk')&&CUR.no&&!CUR.x.generic){runCp(st.id,CUR.no);return;}
   if(st.id==='naver'&&CUR.x.plat==='nv'&&CUR.no){runNv(CUR.no);return;}
+  if(st.id==='paste'){runPaste();return;}
   status('고친 뒤 '+st.name+' 매물 화면에서 다시 "이 화면 검수"를 눌러 주세요(화면을 새로 읽어야 합니다).');});
-$('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);if(CUR.site&&CUR.site.id==='serve'&&!CUR.x.generic)r=svPost(r,CUR.x);if(CUR.site&&(CUR.site.id==='fos'||CUR.site.id==='mk')&&!CUR.x.generic)r=cpPost(r,CUR.x);if(CUR.site&&CUR.site.id==='naver'&&CUR.x.plat==='nv')r=nvPost(r,CUR.x);const bj=CUR.bld;r=bldPost(r,bj);render(CUR.no,CUR.x,r,CUR.url);CUR.bld=bj;drawBld(bj);}});
+$('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,CO,sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);if(CUR.site&&CUR.site.id==='serve'&&!CUR.x.generic)r=svPost(r,CUR.x);if(CUR.site&&(CUR.site.id==='fos'||CUR.site.id==='mk')&&!CUR.x.generic)r=cpPost(r,CUR.x);if(CUR.site&&CUR.site.id==='naver'&&CUR.x.plat==='nv')r=nvPost(r,CUR.x);if(CUR.x.from==='paste')r=mediaPost(r,CUR.x.media);const bj=CUR.bld;r=bldPost(r,bj);RERENDER=true;try{render(CUR.no,CUR.x,r,CUR.url);}finally{RERENDER=false;}CUR.bld=bj;drawBld(bj);}});
+$('#print').addEventListener('click',()=>{if(CUR)window.print();});
 $('#copy').addEventListener('click',async()=>{if(!CUR)return;const r=CUR.r;
-  const head=['[매물광고 검수] '+((CUR.site&&CUR.site.name)||'부동산뱅크')+' '+CUR.no+' '+$('#pTitle').textContent,...(CUR.site&&CUR.site.id!=='bank'?['화면: '+CUR.url]:[]),'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
+  const head=['[매물광고 검수] '+((CUR.site&&CUR.site.name)||'부동산뱅크')+' '+CUR.no+' '+$('#pTitle').textContent,...(CUR.site&&CUR.site.id!=='bank'&&CUR.url?['화면: '+CUR.url]:[]),'검수: '+stamp(CUR.at)+(ME?' · '+ME:''),'결과: '+(r.cnt.v?'위반 '+r.cnt.v+'건':r.cnt.w?'확인 '+r.cnt.w+'건':'검수 통과')+' (위반 '+r.cnt.v+' / 소지 '+r.cnt.w+' / 권고 '+r.cnt.r+')'+(r.maxV?' · 예상 최대 '+r.maxV+'만원':''),''];
   head.push('※ 자동 검수 참고 결과이며 법적 적합성을 보증하지 않습니다(최종 판단은 등록관청).');
   const body=r.out.map(o=>'('+LVN[o.lv]+') '+o.t+(o.d?' — "'+o.d.slice(0,60)+'"':'')+'\n  → '+(o.fix||'')+'\n  근거: '+(o.b||'')+(typeof kbFor==='function'&&kbFor(o.id).length?' / 참고: '+kbFor(o.id).slice(0,3).map(e=>e.t).join(', '):''));
   if(DG&&DG.no===CUR.no&&!DG.sure)body.push('','[당근부동산 '+DG.id+'] 같은 매물인지 확인 필요 — 확인 전이라 결과에 넣지 않음');
@@ -241,7 +255,21 @@ function drawHist(){loadHistory().then(h=>{
   document.querySelectorAll('#hist [data-del]').forEach(b=>b.addEventListener('click',()=>{deleteHistory(b.dataset.del).then(drawHist);}));
 });}
 armButton($('#histAll'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(drawHist));
-$('#pasteGo').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim()){$('#pasteOut').innerHTML='<p>광고 글을 붙여넣어 주세요.</p>';return;}const sel=$('#type').value;const r=check(t,CO,sel);$('#pasteOut').innerHTML='<h3 style="font-size:20px;margin:18px 0 0">붙여넣은 광고: 위반 '+r.cnt.v+' · 소지 '+r.cnt.w+' · 권고 '+r.cnt.r+' ('+TYPEN[r.type]+')</h3>'+findingsHTML(r);});
+/* 붙여넣은 광고 글 — 매물번호 검수와 같은 결과 화면(도장·점검표·건축물대장 대조·점검 기록) */
+async function runPaste(){
+  const t=$('#paste').value;if(!t.trim()){$('#pasteOut').innerHTML='<p>광고 글을 붙여넣어 주세요.</p>';return;}
+  if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
+  const media=($('#media')&&$('#media').value)||'net';
+  const x=Object.assign(genericExtract(t,{url:'',title:''},{id:'paste',name:'붙여넣은 광고'}),{from:'paste',media});
+  x.title=(x.fields['소재지']||'').slice(0,40)||'붙여넣은 광고';
+  const sel=$('#type').value;let r=mediaPost(check(x.text,CO,sel==='auto'?x.type:sel),media);
+  let J=null;const bk=bldKeyGet(CO);if(bk&&!r.nonListing&&x.fields['소재지']){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{key:bk});r=bldPost(r,J);}
+  render(x.no||'',x,r,'');CUR.bld=J;if(!r.nonListing)drawBld(J);else{const b=$('#bld');if(b)b.hidden=true;}
+  $('#pasteOut').innerHTML='<p class="sm" style="margin:10px 0 0">결과를 맨 위에 띄웠습니다. 글을 고친 뒤 다시 <b>검수</b>를 누르거나 결과 칸의 "고친 뒤 다시 검수"를 누르세요.</p>';
+  status('검수 완료 · '+stamp(new Date())+' · 붙여넣은 광고('+(media==='off'?'인터넷 아닌 광고':'인터넷 광고')+')');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$('#pasteGo').addEventListener('click',()=>{runPaste().catch(()=>status('붙여넣은 글을 검수하지 못했습니다.',true));});
 $('#noco-opt').addEventListener('click',e=>{e.preventDefault();openOptions();});
 $('#optBtn').addEventListener('click',e=>{e.preventDefault();if(EXT.ready)openOptions();else status('설정은 확장 프로그램에서 합니다. 먼저 확장 프로그램을 설치하세요.',true);});
 $('#bug').addEventListener('click',async()=>{const r=CUR&&CUR.r;const lines=['[검수기 오류·개선 의견]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'매물번호: '+(CUR?CUR.no:'-')+' '+(CUR?$('#pTitle').textContent:''),'판별: '+(r?TYPEN[r.type]+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'-'),'결과: '+(r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'-'),'','무엇이 이상한가요? → (여기에 적어 주세요)'];try{await navigator.clipboard.writeText(lines.join('\n'));$('#bug').textContent='복사됨 — 대표에게 보내 주세요';setTimeout(()=>$('#bug').textContent='오류·개선 의견 복사',2500);}catch(e){$('#bug').textContent='복사 안 됨';}});

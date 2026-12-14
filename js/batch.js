@@ -111,6 +111,7 @@ function draw(){
     const n=nums(r),d=r&&r.dg||{};
     const chip=k==='wait'?(it.no===CURNO?'<span class="sm">점검 중…</span>':'<span class="sm mut">대기</span>'):k==='err'?'<span class="chip w">못 읽음</span>':
       ((n.v?'<span class="chip v">위반 '+n.v+'</span> ':'')+(n.i?'<span class="chip i">중요 '+n.i+'</span> ':'')+(n.w?'<span class="chip w">확인 '+n.w+'</span>':'')||'<span class="chip r">통과</span>')+
+      (r&&r.chg&&r.chg!=='new'&&r.chg!=='same'?'<div class="sm" style="white-space:nowrap;font-weight:700;color:'+(r.chg==='fixed'?'var(--grn)':r.chg==='worse'?'var(--red)':'var(--amb)')+'" title="'+H(r.chgT||'')+'">지난 점검 대비 '+H(LASTN[r.chg])+'</div>':'')+
       (dgSure(d)?'<div class="sm mut">당근 '+H(d.id)+' → 비교 표</div>':dgMaybe(d)?'<div class="sm mut">당근 짝 확인 → 비교 표</div>':'');
     const its=r&&r.st==='ok'?issues(r):[],extra=(r&&r.more||0)+Math.max(0,its.length-6);
     const iss=r&&r.st==='err'?'<span class="sm">'+H(ERRN[r.err]||r.err)+'</span>':its.length?'<ul class="iss">'+its.slice(0,6).map(o=>'<li><span class="chip '+o.lv+'">'+H(o.id)+'</span> '+H(o.t)+'</li>').join('')+(extra?'<li class="sm mut">외 '+extra+'건</li>':'')+'</ul>':'';
@@ -130,7 +131,7 @@ async function checkSv(it){
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=svPost(bldPost(r,J),x);}
   const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',cp:'sv',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||it.name||'').slice(0,60),bk:{f:x.fields,t:String(x.title||'').slice(0,80)},
-    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 /* 일괄 점검 첫 화면: 설정에서 고른 광고업체 상자만 보이고, 나머지는 "다른 광고업체 점검 상자도 보기"로 */
@@ -140,7 +141,7 @@ function boxVis(){const cps=String((CO&&CO.cps)||'');const none=!cps.trim()&&!!S
   const more=document.getElementById('bxMore');if(more){more.hidden=!hid;const a=document.getElementById('bxShow');if(a)a.onclick=e=>{e.preventDefault();for(const id of Object.keys(use)){const el=document.getElementById(id);if(el)el.hidden=false;}more.hidden=true;};}
   const sel=document.getElementById('nosCp');if(sel&&use.bxMk&&!use.bxBank)sel.value='mk';}
 /* 월별 점검 보고서용 기록(이 PC) */
-function batchLog(it,r){if(typeof logAdd!=='function'||!r||r.st!=='ok')return;try{logAdd({no:it.no,k:it.cp||'bank',ti:r.title||it.name||'',v:r.v,w:r.w,r:r.r,by:BYME,s:'batch',top:(r.top||[]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}catch(e){}}
+function batchLog(it,r){if(typeof logAdd!=='function'||!r||r.st!=='ok')return;try{if(typeof lastOf==='function'){const k=it.cp||'bank';const cur={v:r.v,w:r.w,r:r.r,it:(r.top||[]).map(o=>[String(o.id),o.lv,String(o.t||'').slice(0,70)]),full:false};const pv=lastOf(k,it.no);r.chg=lastDiff(pv,cur).kind;r.chgT=lastChg(lastDiff(pv,cur),cur);lastPut(k,it.no,cur);}}catch(e){}try{logAdd({no:it.no,k:it.cp||'bank',ti:r.title||it.name||'',v:r.v,w:r.w,r:r.r,by:BYME,s:'batch',ids:r.ids||(r.top||[]).map(o=>o.id),top:(r.top||[]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}catch(e){}}
 const isSv=it=>!!(it&&it.cp==='sv');
 const isCp=it=>!!(it&&(it.cp==='fos'||it.cp==='mk'));
 const isNv=it=>!!(it&&it.cp==='nv');
@@ -155,7 +156,7 @@ async function checkCp(it){
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=cpPost(bldPost(r,J),Object.assign({},x,{feeMismatch:null}));}
   const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',cp:it.cp,v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||it.name||'').slice(0,60),bk:{f:x.fields,t:String(x.title||'').slice(0,80)},
-    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 /* 네이버부동산: 사용자 크롬에서 네이버 매물 화면을 잠깐 열어 읽음(어느 광고업체로 올렸든) */
@@ -165,7 +166,7 @@ async function checkNv(it){
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=nvPost(bldPost(r,J),x);}
   const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',cp:'nv',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||'').slice(0,60),prov:x.prov||'',adm:x.admin?x.admin.url:'',admn:x.admin?x.admin.name:'',bk:{f:x.fields,t:String(x.title||'').slice(0,80),nv:1},dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined,
-    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 async function checkOne(it){
@@ -179,7 +180,7 @@ async function checkOne(it){
   const rank={v:0,w:1,r:2};
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
-    bk:{f:x.fields,t:String(x.title||'').slice(0,80)},gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),at:Date.now(),
+    bk:{f:x.fields,t:String(x.title||'').slice(0,80)},gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):'',
     dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined};
 }
@@ -327,10 +328,10 @@ const addrFix=a=>String(a||'').replace(/(^|\s)([가-힣]+?[시군구])([가-힣0
 const APPBASE=()=>location.origin+location.pathname.replace(/batch\.html$/,'');
 function table(){
   const LB={v:'위반',w:'확인 필요',ok:'통과',err:'못 읽음',wait:'미점검'};
-  const head=['순번','매물번호','광고업체','거래','종류','매물','결과','위반','확인','권고','주요 지적','결과 보기','고치기'].map(h=>({v:h,s:'head'}));const out=[head];
+  const head=['순번','매물번호','광고업체','거래','종류','매물','결과','지난 점검 대비','위반','확인','권고','주요 지적','결과 보기','고치기'].map(h=>({v:h,s:'head'}));const out=[head];
   B.items.forEach((it,i)=>{const r=RES[it.no];const k=cls(r);const ok=r&&r.st==='ok';const n=nums(r);const e=it.cp?cpEdit(it,r):(r&&r.gbn?{u:agencyEditUrl(it.no,r.gbn)}:null);
     out.push([{v:i+1,s:'num'},{v:+it.no||it.no,s:'num'},{v:PLN(it)+(it.cp==='nv'&&r&&r.admn?'('+r.admn+')':''),s:'num'},{v:it.deal||'',s:'num'},it.kind||'',(r&&r.title)||it.name||'',
-      {v:LB[k],s:k==='wait'?'err':k},ok?{v:n.v,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
+      {v:LB[k],s:k==='wait'?'err':k},ok&&r.chgT?{v:r.chgT,s:'wrap'}:'',ok?{v:n.v,s:'num'}:'',ok?{v:n.w,s:'num'}:'',ok?{v:n.r,s:'num'}:'',
       {v:r?(r.st==='err'?(ERRN[r.err]||r.err):issues(r).map(o=>'['+o.id+'] '+o.t).join('\n')+(r.more?'\n외 '+r.more+'건':'')):'',s:'wrap'},
       {v:'결과 보기',link:APPBASE()+(it.cp?'?'+it.cp+'=':'?no=')+it.no},e?{v:it.cp==='mk'?'이실장 목록':it.cp==='nv'?((r&&r.admn)||'업체')+' 매물관리':'수정하기',link:e.u}:'']);});
   return out;
@@ -359,7 +360,7 @@ $('#copyBtn').addEventListener('click',async()=>{
 
 $('#csvBtn').addEventListener('click',()=>{
   const d=new Date();const day=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
-  const sheets=[{sheet:'광고업체 매물',rows:table(),cols:[7,13,14,8,13,34,11,7,7,7,62,11,14],freeze:1,filter:true}];
+  const sheets=[{sheet:'광고업체 매물',rows:table(),cols:[7,13,14,8,13,34,11,24,7,7,7,62,11,14],freeze:1,filter:true}];
   if(DGKEYS().length)sheets.push({sheet:'당근 매물',rows:tableDg(),cols:[7,11,8,13,40,11,7,7,7,62,11,11],freeze:1,filter:true});
   if(cmpPairs().length)sheets.push({sheet:'두 광고 비교',rows:tableCmp(),cols:[7,11,16,40,40,70,11,11],freeze:1,filter:true});
   const blob=makeXlsx({title:'매물광고 일괄 점검 '+stamp(d),sheets});
