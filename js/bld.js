@@ -151,9 +151,9 @@ function bldJudge(P,D,x){
       rows.push({k:'사용승인일',ad:a?(a.y+(a.m?'.'+String(a.m).padStart(2,'0'):'')+(a.d?'.'+String(a.d).padStart(2,'0'):'')):'—',reg:regTxt+' (공공데이터 원본 값 '+raw+')',j:ok==null?'참고':ok?'같음':'다름',id:'R1',bk:BK});rows[rows.length-1].av=rows[rows.length-1].ad;
       if(ok===false)out.push({id:'R1',lv,cat:'대장 대조',t:'사용승인일이 건축물대장 데이터와 다릅니다'+(dayOnly?' (일자만 다름)':'')+' — 대장으로 확인하세요'+AMBN,d:'광고 '+rows[rows.length-1].ad+' / 대장 데이터 '+regTxt+' (원본 값 '+raw+')',b:'명시사항 고시 제6조9호 (행정기관이 승인한 날짜를 정확하게) · 부당광고 고시 제6조 (사실과 다른 표시)',fine:300,fix:'건축물대장의 사용승인일('+regTxt+')로 고치세요.'+CHK,bk:BK,av:rows[rows.length-1].ad});}}
   // 총 층수
-  {const g=mains.map(t=>({g:bldNum(t.grndFlrCnt),u:bldNum(t.ugrndFlrCnt)}));const tot=P.floor&&P.floor.total;
+  {const g=mains.map(t=>({g:bldNum(t.grndFlrCnt),u:bldNum(t.ugrndFlrCnt)}));const tot=P.floor&&(P.floor.total||P.floor.noAbove)?P.floor.total:null;
     const regTxt=[...new Set(g.filter(v=>v.g!=null).map(v=>v.g===0&&v.u?'지하 '+v.u+'층(지상층 없음)':'지상 '+v.g+'층'+(v.u?' · 지하 '+v.u+'층':'')))].join(' / ');
-    if(regTxt){const ok=tot?g.some(v=>v.g===tot||(v.u&&v.g+v.u===tot)):null;rows.push({k:'총 층수',ad:tot?tot+'층':'—',reg:regTxt,j:ok==null?'참고':ok?'같음':'다름',id:'R2',bk:BK,av:String(tot)});
+    if(regTxt){const ok=tot!=null?g.some(v=>v.g===tot||(v.u&&v.g+v.u===tot)):null;rows.push({k:'총 층수',ad:tot!=null?(tot===0?'0층(지상층 없음)':tot+'층'):'—',reg:regTxt,j:ok==null?'참고':ok?'같음':'다름',id:'R2',bk:BK,av:String(tot)});
       if(ok===false)out.push({id:'R2',lv,cat:'대장 대조',t:'총 층수가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+tot+'층 / 대장 '+regTxt,b:'명시사항 고시 제6조6호 (건축물대장에 기재된 총 층수) · 부당광고 고시 제6조',fine:300,fix:'건축물대장의 층수('+regTxt+')로 고치세요.'+CHK,bk:BK,av:String(tot)});}}
   // 주차대수 — 단지(집합·여러 동)는 총괄표제부 또는 전 동 합계와 비교. 공공데이터의 어느 값과든 같으면 같음
   {const ad=P.park&&P.park.total;const cx=D.title.length>1&&D.title.some(bldColl);

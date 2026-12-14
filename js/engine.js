@@ -156,6 +156,8 @@ function parse(text,forceType,S){
   if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
   /* 건물 전체 광고의 "지상 2층" — 플랫폼에 총 층수 칸이 없어(당근 "건물 전체") 설명에 쓴 경우 */
   if(!P.floor.total&&/건물\s*전체|전체\s*(?:매매|임대)|통\s*(?:매매|임대)|단독\s*주택\s*전부/.test(t)){const m=t.match(/지상\s*(\d+)\s*층/);if(m)P.floor.total=+m[1];}
+  /* 지상층 없는 지하 건물(대장 지상 0층·지하 N층 — 지하층은 건축법 시행령 제119조①9호상 층수에 안 들어감): 해당층 지하 + 총층 0, 또는 글에 "지상층 없음" → 총 층수를 적은 것으로 봄(2.6.35) */
+  if(!P.floor.total&&(P.floor.total===0||/지상\s*층\s*(?:이\s*)?없|지상\s*0\s*층/.test(t))&&/^(?:반?지하|B|-)/i.test(String(P.floor.cur||''))){P.floor.total=0;P.floor.noAbove=true;}
   // 방/욕실
   P.rooms={};
   if(f.rooms){const v=f.rooms.v;let mm=v.match(/방\s*(\d+)/);const bm=v.match(/(?:욕실|화장실|화)\s*(\d+)/);if(!mm&&bm&&/^\s*\d/.test(v)&&/^방/.test(f.rooms.label))mm=v.match(/^\s*(\d+)/);if(mm||bm){if(mm)P.rooms.r=+mm[1];if(bm)P.rooms.b=+bm[1];}else if(/\//.test(v)){const [a,b]=v.split('/');const na=(a.match(/\d+/)||[])[0],nb=(b.match(/\d+/)||[])[0];if(na!=null)P.rooms.r=+na;if(nb!=null)P.rooms.b=+nb;}else{const ns=(v.match(/\d+/g)||[]).map(Number);if(ns.length>=2){P.rooms.r=ns[0];P.rooms.b=ns[1];}else if(ns.length)P.rooms.r=ns[0];}}
@@ -336,7 +338,7 @@ function check(text,S,forceType){
   // 층
   const RENT=P.deal==='전세'||P.deal==='월세'||P.deal==='단기임대'||P.deal==='임대';
   const unitRentOnWhole=P.whole&&RENT&&(T==='apt'||T==='officetel'||T==='multi');
-  if(P.whole&&T!=='land'&&!unitRentOnWhole){list.push({g:'매물',k:'층수(건물 전체)',ok:P.floor.total?true:false,v:P.floor.wholeRaw||(P.floor.total?'총 '+P.floor.total+'층':'')});}
+  if(P.whole&&T!=='land'&&!unitRentOnWhole){list.push({g:'매물',k:'층수(건물 전체)',ok:(P.floor.total||P.floor.noAbove)?true:false,v:P.floor.wholeRaw||(P.floor.noAbove?'지상층 없음(지하 건물)':P.floor.total?'총 '+P.floor.total+'층':'')});}
   else if(T!=='land'&&T!=='house'){
     const c=P.floor.cur;
     if(!c){if(unitRentOnWhole){list.push({g:'매물',k:'해당 층',ok:false,v:''});add({id:'B1e',lv:'v',cat:'명시사항',t:'임대하는 호실의 층수가 없습니다 (건물 전체 항목으로 입력)',d:P.floor.wholeRaw?('지하층/총층 '+P.floor.wholeRaw):'',b:'명시사항 고시 제6조1호나목 (단독주택 외 주택은 지번·동·층수) — 건물 전체 매매가 아니면 해당 층 필수',fine:50,fix:'부동산뱅크에서 건물유형을 "건물 일부"로 바꾸고 해당층/총층을 쓰세요.'});}
@@ -402,7 +404,8 @@ function check(text,S,forceType){
   }
   else{
     // 총 층수
-    if(!P.floor.total)miss('총 층수','B6','총 층수가 없습니다',null,'건축물대장의 총 층수를 쓰세요.');else ok('총 층수',P.floor.total+'층');
+    if(!P.floor.total&&!P.floor.noAbove)miss('총 층수','B6','총 층수가 없습니다',null,'건축물대장의 총 층수를 쓰세요.');else ok('총 층수',P.floor.noAbove?'총 0층 — 지상층 없는 지하 건물':P.floor.total+'층');
+    if(P.floor.noAbove&&!/지상\s*층\s*(?:이\s*)?없|지상\s*0\s*층|지하\s*(?:\d+\s*층\s*)?(?:단층|전용|건물)/.test(t))add({id:'B6u',lv:'r',cat:'명시사항',t:'총층 0 — 지상층이 없다는 것을 상세설명에 함께 쓰면 좋습니다',d:'해당층 '+P.floor.cur+' / 총층 0',b:'명시사항 고시 제6조6호 (건축물대장에 기재된 총 층수) · 건축법 시행령 제119조①9호 (지하층은 층수에 넣지 않음)',fix:'대장이 지상 0층·지하 1층이면 총층 0이 맞습니다. 소비자가 오해하지 않게 상세설명에 "지하 1층(지상층 없음)"처럼 함께 쓰세요.'});
     // 입주가능일
     const mv=P.move||'';
     if(!mv)miss('입주가능일','B7','입주가능일이 없습니다',null,'"즉시입주" 또는 날짜, "1월 중순"처럼 쓰세요.');
@@ -671,7 +674,7 @@ function compare(texts,S){
     ['가격',p=>p.rent!=null?p.dep+'/'+p.rent:(p.price!=null?man(p.price):null)],
     ['면적(전용·건물 전체는 연면적)',p=>p.area&&p.area.val!=null?p.area.val+'㎡':null],
     ['대지면적',p=>p.areas&&p.areas.land&&p.areas.land.val!=null?p.areas.land.val+'㎡':null],
-    ['해당층/총층',p=>p.floor.cur||p.floor.total?(p.floor.cur||'?')+'/'+(p.floor.total||'?'):null],
+    ['해당층/총층',p=>p.floor.cur||p.floor.total?(p.floor.cur||'?')+'/'+(p.floor.total!=null?p.floor.total:'?'):null],
     ['방/욕실',p=>p.rooms.r!=null||p.rooms.b!=null?(p.rooms.r??'?')+'/'+(p.rooms.b??'?'):null],
     ['방향',p=>p.dir?p.dir.name:null],
     ['관리비',p=>p.fee&&p.fee.won!=null?p.fee.won.toLocaleString()+'원':null],
