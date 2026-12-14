@@ -6,7 +6,7 @@ const LOG_MAX=6000;
 const PLATN={bank:'부동산뱅크',nv:'네이버부동산',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',page:'화면 검수',paste:'붙여넣은 글',zb:'직방',db:'다방',pp:'피터팬',blog:'네이버 블로그'};
 function platOf(site,x){const id=(site&&site.id)||'bank';if(id==='paste')return 'paste';if(/^(zb|db|pp|blog)$/.test(id))return id;if(id==='naver')return x&&x.plat==='nv'?'nv':'page';if(id==='serve')return 'sv';if(id==='daangn')return 'dg';if(id==='bank'||id==='fos'||id==='mk')return id;return 'page';}
 function logGet(){const a=LS.get('log',[]);return Array.isArray(a)?a:[];}
-function logAdd(e){try{const a=logGet();const t=Date.now();const it={t,no:String(e.no||''),k:e.k||'bank',ti:String(e.ti||'').slice(0,50),v:+e.v||0,w:+e.w||0,r:+e.r||0,by:String(e.by||'').slice(0,20),s:e.s||'one',top:(e.top||[]).slice(0,3).map(s=>String(s).slice(0,70))};if(Array.isArray(e.ids)&&e.ids.length)it.ids=[...new Set(e.ids.map(String))].slice(0,20).join(',');
+function logAdd(e){try{const a=logGet();const t=Date.now();const it={t,no:String(e.no||''),k:e.k||'bank',ti:String(e.ti||'').slice(0,50),v:+e.v||0,w:+e.w||0,r:+e.r||0,by:String(e.by||'').slice(0,20),s:e.s||'one',top:(e.top||[]).slice(0,3).map(s=>String(s).slice(0,70))};if(+e.f)it.f=+e.f;if(+e.fw)it.fw=+e.fw;if(Array.isArray(e.ids)&&e.ids.length)it.ids=[...new Set(e.ids.map(String))].slice(0,20).join(',');
   /* 같은 매물을 1분 안에 다시 검수하면(새로고침 등) 한 줄로 */
   const last=a[a.length-1];if(last&&last.no===it.no&&last.k===it.k&&t-last.t<60000)a.pop();
   a.push(it);while(a.length>LOG_MAX)a.shift();LS.set('log',a);}catch(x){}}
@@ -27,6 +27,17 @@ function lastDiff(prev,cur){if(!prev)return {kind:'new',fixed:[],added:[]};
 const LASTN={new:'처음 점검',fixed:'고침',worse:'새 지적',mixed:'바뀜',same:'그대로'};
 function lastChg(d,cur){if(!d)return '';if(d.kind==='new')return LASTN.new;const p=d.prev||{};
   return LASTN[d.kind]+' (위반 '+(+p.v||0)+'→'+(+cur.v||0)+' · 확인 '+(+p.w||0)+'→'+(+cur.w||0)+')';}
+/* 지적 "해당 없음"(이 매물만, 이 PC) — 대표가 맞지 않는 지적을 빼면 건수·예상 과태료·보고서에서 빠짐. 되돌리기 가능.
+   같은 규칙이 여러 번 나오면(번호 여러 개 등) 표시된 글로 구분. LS skip: {"k:no": {"규칙|글": 시각}} */
+const skipKey=o=>String(o.id)+'|'+String(o.mark||o.d||'').slice(0,40);
+function skipMap(k,no){const o=LS.get('skip',{})||{};return (no&&o[k+':'+no])||{};}
+function skipSet(k,no,key,on){if(!no)return;try{const o=LS.get('skip',{})||{};const kk=k+':'+no;const m=o[kk]||{};if(on)m[key]=Date.now();else delete m[key];if(Object.keys(m).length)o[kk]=m;else delete o[kk];LS.set('skip',o);}catch(e){}}
+function skipApply(r,k,no){const m=skipMap(k,no);if(!r||!r.out||!Object.keys(m).length)return r;
+  const out=r.out.filter(o=>!m[skipKey(o)]),skipped=r.out.filter(o=>m[skipKey(o)]);if(!skipped.length)return r;
+  return Object.assign({},r,{out,skipped,cnt:Object.assign({},r.cnt,{v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length}),
+    maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});}
+/* 방금 남긴 점검 기록 한 줄을 고침(해당 없음으로 뺐을 때 건수·과태료를 맞춤) */
+function logPatch(k,no,e){try{const a=logGet();for(let i=a.length-1;i>=0;i--){if(a[i].k===k&&a[i].no===String(no)){Object.assign(a[i],e);LS.set('log',a);return;}}}catch(x){}}
 const ymOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
 function logMonths(){const s=new Set(logGet().map(e=>ymOf(e.t)));return [...s].sort().reverse();}
 function reportRows(ym){const p=n=>String(n).padStart(2,'0');const L=logGet().filter(e=>ymOf(e.t)===ym);
@@ -47,9 +58,14 @@ function topIssues(L){const lab={},cnt={},nos={};
 /* 고칠 매물: 이 달에 점검한 매물 중 가장 최근 결과가 위반·확인인 것 */
 function openItems(ym){const all=logGet();const last={};for(const e of all)if(e.no)last[e.k+':'+e.no]=e;
   return Object.values(last).filter(e=>(e.v||e.w)&&all.some(x=>x.k===e.k&&x.no===e.no&&ymOf(x.t)===ym)).sort((a,b)=>(b.v-a.v)||(b.w-a.w)||(b.t-a.t));}
+/* 예상 과태료(추정): 그 달에 점검한 매물마다 가장 최근 결과의 가장 무거운 기준금액 1건만(한 광고의 여러 위반은 가장 무거운 1개가 원칙) */
+function fineSum(ym){const last={};for(const e of logGet())if(e.no&&ymOf(e.t)===ym)last[e.k+':'+e.no]=e;const L=Object.values(last);
+  return {v:L.reduce((a,e)=>a+(+e.f||0),0),nv:L.filter(e=>+e.f).length,w:L.reduce((a,e)=>a+Math.max(+e.f||0,+e.fw||0),0),n:L.length};}
+const manTxt=n=>n>=10000?(Math.floor(n/10000)+'억'+(n%10000?' '+(n%10000).toLocaleString()+'만':'')+'원'):n.toLocaleString()+'만원';
 function reportXlsx(ym,office){const R=reportRows(ym);const [y,m]=ym.split('-');
   const top=[[{v:(office?office+' ':'')+'매물광고 점검 기록 '+y+'년 '+(+m)+'월',s:'head'}],
     ['점검 '+R.n+'회 · 매물 '+R.ns+'건 · 위반 '+R.nv+'회 · 확인 필요 '+R.nw+'회'],
+    (F=>['예상 과태료(추정, 매물별 마지막 점검 기준): 위반 '+manTxt(F.v)+'(매물 '+F.nv+'건) · 확인 항목까지 위반이면 최대 '+manTxt(F.w)+' — 시행령 별표2 기준금액, 실제 부과는 등록관청 판단'])(fineSum(ym)),
     ['부동산 매물광고 검수기로 이 PC에서 점검한 기록입니다. 자동 검수 결과는 참고용이며 법적 적합성을 보증하지 않습니다.'],[]];
   const p=n=>String(n).padStart(2,'0');const dt=t=>{const d=new Date(t);return d.getFullYear()+'.'+p(d.getMonth()+1)+'.'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());};
   const TI=topIssues(logGet().filter(e=>ymOf(e.t)===ym));
@@ -62,8 +78,8 @@ function reportDownload(ym,office){const blob=reportXlsx(ym,office);const a=docu
 /* 보고서 칸 그리기: <select id=repYm> <button id=repGo> <span id=repMsg> */
 function reportUI(getOffice){const sel=document.getElementById('repYm'),go=document.getElementById('repGo'),msg=document.getElementById('repMsg');if(!sel||!go)return;
   const fill=()=>{const ms=logMonths();const cur=sel.value;sel.innerHTML=ms.length?ms.map(m=>'<option value="'+m+'">'+m.replace('-','년 ')+'월</option>').join(''):'<option value="">기록 없음</option>';if(ms.includes(cur))sel.value=cur;go.disabled=!ms.length;
-    if(msg){const R=ms.length?reportRows(sel.value):null;let t=R?'점검 '+R.n+'회 · 매물 '+R.ns+'건':'';if(R){const T=topIssues(logGet().filter(e=>ymOf(e.t)===sel.value));if(T.length)t+=' · 가장 많이 나온 지적: '+T[0].id+(T[0].t?' '+T[0].t.slice(0,30):'')+' ('+T[0].n+'회)';const O=openItems(sel.value).length;if(O)t+=' · 아직 고칠 매물 '+O+'건';}msg.textContent=t;}};
+    if(msg){const R=ms.length?reportRows(sel.value):null;let t=R?'점검 '+R.n+'회 · 매물 '+R.ns+'건':'';if(R){const F=fineSum(sel.value);if(F.v)t+=' · 예상 과태료 '+manTxt(F.v)+'(매물 '+F.nv+'건)';const T=topIssues(logGet().filter(e=>ymOf(e.t)===sel.value));if(T.length)t+=' · 가장 많이 나온 지적: '+T[0].id+(T[0].t?' '+T[0].t.slice(0,30):'')+' ('+T[0].n+'회)';const O=openItems(sel.value).length;if(O)t+=' · 아직 고칠 매물 '+O+'건';}msg.textContent=t;}};
   sel.addEventListener('change',fill);go.addEventListener('click',()=>{if(sel.value)reportDownload(sel.value,getOffice?getOffice():'');});
   const clr=document.getElementById('repClr');if(clr){let armed=0;clr.addEventListener('click',()=>{if(!armed){armed=1;clr.textContent='한 번 더 누르면 이 PC의 점검 기록을 모두 지웁니다';setTimeout(()=>{armed=0;clr.textContent='점검 기록 지우기';},4000);return;}armed=0;LS.set('log',[]);LS.set('last',{});clr.textContent='점검 기록 지우기';fill();});}
   fill();return fill;}
-if(typeof module!=='undefined')module.exports={topIssues,openItems,lastOf,lastPut,lastDiff,lastItems,lastChg,LASTN,logAdd,logGet,logMonths,reportRows,platOf,ymOf};
+if(typeof module!=='undefined')module.exports={skipKey,skipMap,skipSet,skipApply,logPatch,fineSum,topIssues,openItems,lastOf,lastPut,lastDiff,lastItems,lastChg,LASTN,logAdd,logGet,logMonths,reportRows,platOf,ymOf};

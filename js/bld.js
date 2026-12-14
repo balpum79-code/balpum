@@ -110,6 +110,12 @@ const bldYmdTxt=d=>d?d.y+'.'+String(d.m).padStart(2,'0')+'.'+String(d.d).padStar
 /* 주차대수: totPkngCnt(총주차수)가 있으면 그것 — 자주식·기계식(…Utcnt)만 더하면 전기차 전용 주차가 빠짐(두산 151-1: 709+178=887, 대장 총 897 = 전기차 10 포함, 2026.12.14 대표 확인) */
 const bldPark=t=>{let n=0,any=false;for(const k in t)if(/Utcnt$/i.test(k)){const v=bldNum(t[k]);if(v!=null){n+=v;any=true;}}const tp=bldNum(t&&t.totPkngCnt);if(tp!=null&&tp>0&&(!any||tp>=n))return tp;return any?n:null;};
 
+/* 광고한 호수: 부동산뱅크 관리자 목록의 매물상세(동·층·호, 이 PC에 보관) → 소재지 칸 → 제목 순. "제101-704호"는 704, "1층 일부(105호)"는 105 */
+function bldHoOf(x){const det=(x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||'');const f=(x&&x.fields)||{};
+  for(const t of [det,f['소재지']||'',f['해당호']||'',(x&&x.title)||'']){const ms=[...String(t).matchAll(/(?:제\s*)?(?:[A-Za-z가-힣]?\d{0,4}\s*-\s*)?([A-Za-z]?\d{1,4})\s*호(?![가-힣\d])/g)];if(ms.length)return ms[ms.length-1][1].replace(/^0+(?=\d)/,'');}
+  return '';}
+const bldHoKey=s=>String(s||'').replace(/제|호|\s/g,'').replace(/^0+(?=\d)/,'');
+function bldHoSame(a,b){const x=bldHoKey(a),y=bldHoKey(b);if(!x||!y)return false;if(x===y)return true;const d=v=>v.replace(/\D/g,'').replace(/^0+(?=\d)/,'');return /^\d+$/.test(x)&&/^\d+$/.test(y)&&d(x)===d(y);}
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
@@ -145,6 +151,7 @@ function bldJudge(P,D,x){
     if(cands.length){const show=cx?(rc!=null?'단지 전체 '+rc+'대(총괄표제부)':'전 동 합계 '+tot+'대'):[...new Set(cands)].map(v=>v+'대').join(' / ');
       const ok=ad!=null?cands.includes(ad):null;const sure=!cx||rc!=null;
       rows.push({k:'주차대수(대장)',ad:ad!=null?ad+'대':(P.park&&P.park.per!=null?'세대당 '+P.park.per+'대':'—'),reg:show,j:ok==null||(!ok&&!sure)?'참고':ok?'같음':'다름'});
+      if(ad==null&&P.park&&P.park.per>0&&sure&&cands.every(v=>v===0))out.push({id:'R6',lv:'w',cat:'대장 대조',t:'건축물대장 주차대수는 0대인데 광고에 세대당 '+P.park.per+'대가 있습니다',d:'광고 세대당 '+P.park.per+'대 / 대장 0대',b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'주차대수는 건축물대장대로 "총 0대"로 쓰고, 실제로 쓸 수 있는 공간이 있으면 "건축물대장상 주차장 없음, 실제 주차 가능 ○대(협의)"처럼 함께 쓰세요.'});
       if(ok===false&&sure)out.push({id:'R6',lv:'w',cat:'대장 대조',t:'주차대수가 건축물대장 데이터와 다릅니다 ('+show+')',d:'광고 '+ad+'대 / 대장 '+show,b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'건축물대장 주차대수('+show+')를 쓰고, 실제 쓸 수 있는 대수가 다르면 "실제 주차 가능 ○대"를 함께 쓰세요.'});}}
   // 면적
   const tol=b=>Math.max(0.5,b*0.005);
@@ -155,10 +162,17 @@ function bldJudge(P,D,x){
   }else if(D.expos&&P.areas&&P.areas.excl&&P.areas.excl.val!=null){
     const av=P.areas.excl.val;const cur=P.floor&&P.floor.cur;const fl=cur&&/^\d+$/.test(cur)?+cur:null;
     let ex=D.expos.filter(e=>/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1');if(adDong)ex=ex.filter(e=>!e.dongNm||bldDongNo(e.dongNm)===adDong);
+    /* 호수를 알면 그 호실과 바로 대조(제프로 비교 12.14 — 같은 층 다른 호실 면적과 맞아 통과되던 것) */
+    const hoAd=bldHoOf(x);const hu=hoAd?ex.filter(e=>bldHoSame(e.hoNm,hoAd)):[];
+    if(hu.length){const hv=[...new Set(hu.map(e=>bldNum(e.area)).filter(v=>v))];const ok=hv.some(v=>Math.abs(v-av)<=0.1);
+      rows.push({k:'전용면적('+hoAd+'호)',ad:av+'㎡',reg:hv.map(v=>v+'㎡').join(', ')+' (전유부 '+hoAd+'호)',j:ok?'같음':'다름'});
+      if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'전용면적이 건축물대장 '+hoAd+'호 전유면적('+hv.join(', ')+'㎡)과 다릅니다',d:'광고 '+av+'㎡ / 대장 '+hoAd+'호 '+hv.join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적) · 부당광고 고시 제6조',fine:300,fix:'집합건축물대장(전유부) '+hoAd+'호의 전용면적('+hv[0]+'㎡)으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지, 호수가 맞는지도 확인하세요.'+CHK});}
+    else{
     const onFl=fl!=null?ex.filter(e=>bldNum(e.flrNo)===fl&&!/지하/.test(e.flrGbCdNm||'')):ex;const pool=onFl.length?onFl:ex;
     const vals=[...new Set(pool.map(e=>bldNum(e.area)).filter(v=>v))].sort((a,b)=>a-b);
     if(vals.length){const ok=vals.some(v=>Math.abs(v-av)<=0.05);rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':''),j:ok?'같음':'다름'});
       if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'광고한 전용면적과 같은 호실이 대장 데이터에 없습니다'+(onFl.length&&fl!=null?' ('+fl+'층)':''),d:'광고 '+av+'㎡ / 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적)',fine:300,fix:'집합건축물대장(전유부)의 해당 호실 전용면적으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지도 확인하세요.'});}
+    }
   }
   // 해당 층 용도(일반건축물 일부 임대: 상가주택·다가구 등)
   if(D.flr&&P.floor&&P.floor.cur){const cur=P.floor.cur;const under=/^지하/.test(cur);const n=+String(cur).replace(/\D/g,'');
@@ -187,4 +201,4 @@ async function bldFor(x,P,opts){
 }
 function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '소재지에 지번이 없어 대장을 찾을 수 없습니다.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다(잠시 후 다시).';if(e==='FORMAT')return '공공데이터포털 응답을 읽지 못했습니다.';const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
-if(typeof module!=='undefined')module.exports={bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong};
+if(typeof module!=='undefined')module.exports={bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong};

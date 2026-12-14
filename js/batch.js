@@ -129,9 +129,9 @@ async function checkSv(it){
   const x=serveExtract({text:g.text,fee:g.fee||'',kind:it.kind||''});if(!x.ok)throw new Error('PARSE');
   let r=svPost(check(x.text,CO,x.type),x);
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=svPost(bldPost(r,J),x);}
-  const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  if(typeof skipApply==='function')r=skipApply(r,it.cp||'bank',it.no);const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',cp:'sv',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||it.name||'').slice(0,60),bk:{f:x.fields,t:String(x.title||'').slice(0,80)},
-    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),f:r.maxV||0,fw:r.maxW||0,at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 /* 일괄 점검 첫 화면: 설정에서 고른 광고업체 상자만 보이고, 나머지는 "다른 광고업체 점검 상자도 보기"로 */
@@ -141,7 +141,7 @@ function boxVis(){const cps=String((CO&&CO.cps)||'');const none=!cps.trim()&&!!S
   const more=document.getElementById('bxMore');if(more){more.hidden=!hid;const a=document.getElementById('bxShow');if(a)a.onclick=e=>{e.preventDefault();for(const id of Object.keys(use)){const el=document.getElementById(id);if(el)el.hidden=false;}more.hidden=true;};}
   const sel=document.getElementById('nosCp');if(sel&&use.bxMk&&!use.bxBank)sel.value='mk';}
 /* 월별 점검 보고서용 기록(이 PC) */
-function batchLog(it,r){if(typeof logAdd!=='function'||!r||r.st!=='ok')return;try{if(typeof lastOf==='function'){const k=it.cp||'bank';const cur={v:r.v,w:r.w,r:r.r,it:(r.top||[]).map(o=>[String(o.id),o.lv,String(o.t||'').slice(0,70)]),full:false};const pv=lastOf(k,it.no);r.pv=pv?(+pv.v||0):null;r.chg=lastDiff(pv,cur).kind;r.chgT=lastChg(lastDiff(pv,cur),cur);lastPut(k,it.no,cur);}}catch(e){}try{logAdd({no:it.no,k:it.cp||'bank',ti:r.title||it.name||'',v:r.v,w:r.w,r:r.r,by:BYME,s:'batch',ids:r.ids||(r.top||[]).map(o=>o.id),top:(r.top||[]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}catch(e){}}
+function batchLog(it,r){if(typeof logAdd!=='function'||!r||r.st!=='ok')return;try{if(typeof lastOf==='function'){const k=it.cp||'bank';const cur={v:r.v,w:r.w,r:r.r,it:(r.top||[]).map(o=>[String(o.id),o.lv,String(o.t||'').slice(0,70)]),full:false};const pv=lastOf(k,it.no);r.pv=pv?(+pv.v||0):null;r.chg=lastDiff(pv,cur).kind;r.chgT=lastChg(lastDiff(pv,cur),cur);lastPut(k,it.no,cur);}}catch(e){}try{logAdd({no:it.no,k:it.cp||'bank',ti:r.title||it.name||'',v:r.v,w:r.w,r:r.r,f:r.f||0,fw:r.fw||0,by:BYME,s:'batch',ids:r.ids||(r.top||[]).map(o=>o.id),top:(r.top||[]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}catch(e){}}
 const isSv=it=>!!(it&&it.cp==='sv');
 const isCp=it=>!!(it&&(it.cp==='fos'||it.cp==='mk'));
 const isNv=it=>!!(it&&it.cp==='nv');
@@ -154,9 +154,9 @@ async function checkCp(it){
   const x=it.cp==='fos'?fosExtract(g.html,url):mkExtract(g.html,url);if(!x.ok||(x.no&&x.no!==it.no))throw new Error('NOTFOUND');
   let r=cpPost(check(x.text,CO,x.type),x);
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=cpPost(bldPost(r,J),Object.assign({},x,{feeMismatch:null}));}
-  const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  if(typeof skipApply==='function')r=skipApply(r,it.cp||'bank',it.no);const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',cp:it.cp,v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||it.name||'').slice(0,60),bk:{f:x.fields,t:String(x.title||'').slice(0,80)},
-    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),f:r.maxV||0,fw:r.maxW||0,at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 /* 네이버부동산: 사용자 크롬에서 네이버 매물 화면을 잠깐 열어 읽음(어느 광고업체로 올렸든) */
@@ -164,9 +164,9 @@ async function checkNv(it){
   const g=await nvFetchExt(it.no);const x=nvExtract({lines:g.lines,fee:g.fee});if(!x.ok)throw new Error('PARSE');
   let r=nvPost(check(x.text,CO,x.type),x);
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{key:bk});r=nvPost(bldPost(r,J),x);}
-  const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
+  if(typeof skipApply==='function')r=skipApply(r,it.cp||'bank',it.no);const rank={v:0,w:1,r:2};const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',cp:'nv',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:String(x.title||'').slice(0,60),prov:x.prov||'',adm:x.admin?x.admin.url:'',admn:x.admin?x.admin.name:'',bk:{f:x.fields,t:String(x.title||'').slice(0,80),nv:1},dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined,
-    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
+    top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),f:r.maxV||0,fw:r.maxW||0,at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
 async function checkOne(it){
@@ -175,12 +175,13 @@ async function checkOne(it){
   if(isCp(it))return await checkCp(it);
   const g=await bankFetch(it.no);
   const x=bankExtract(g.html);if(!x.ok)throw new Error('PARSE');
+  x.no=x.no||it.no;if(it.detail)x.ho=it.detail; /* 호수로 전유부 대조 */
   let r=check(x.text,CO,x.type);
   let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(g.url),key:bk});r=bldPost(r,J);}
-  const rank={v:0,w:1,r:2};
+  if(typeof skipApply==='function')r=skipApply(r,it.cp||'bank',it.no);const rank={v:0,w:1,r:2};
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),
-    bk:{f:x.fields,t:String(x.title||'').slice(0,80)},gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),at:Date.now(),
+    bk:{f:x.fields,t:String(x.title||'').slice(0,80)},gbn:gbnFrom(g.url),top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),f:r.maxV||0,fw:r.maxW||0,at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):'',
     dg:DGIDX?await dgOne(x,r,it.no).catch(()=>({none:1})):undefined};
 }
