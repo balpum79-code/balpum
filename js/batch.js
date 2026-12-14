@@ -141,7 +141,7 @@ function boxVis(){const cps=String((CO&&CO.cps)||'');const none=!cps.trim()&&!!S
   const more=document.getElementById('bxMore');if(more){more.hidden=!hid;const a=document.getElementById('bxShow');if(a)a.onclick=e=>{e.preventDefault();for(const id of Object.keys(use)){const el=document.getElementById(id);if(el)el.hidden=false;}more.hidden=true;};}
   const sel=document.getElementById('nosCp');if(sel&&use.bxMk&&!use.bxBank)sel.value='mk';}
 /* 월별 점검 보고서용 기록(이 PC) */
-function batchLog(it,r){if(typeof logAdd!=='function'||!r||r.st!=='ok')return;try{if(typeof lastOf==='function'){const k=it.cp||'bank';const cur={v:r.v,w:r.w,r:r.r,it:(r.top||[]).map(o=>[String(o.id),o.lv,String(o.t||'').slice(0,70)]),full:false};const pv=lastOf(k,it.no);r.chg=lastDiff(pv,cur).kind;r.chgT=lastChg(lastDiff(pv,cur),cur);lastPut(k,it.no,cur);}}catch(e){}try{logAdd({no:it.no,k:it.cp||'bank',ti:r.title||it.name||'',v:r.v,w:r.w,r:r.r,by:BYME,s:'batch',ids:r.ids||(r.top||[]).map(o=>o.id),top:(r.top||[]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}catch(e){}}
+function batchLog(it,r){if(typeof logAdd!=='function'||!r||r.st!=='ok')return;try{if(typeof lastOf==='function'){const k=it.cp||'bank';const cur={v:r.v,w:r.w,r:r.r,it:(r.top||[]).map(o=>[String(o.id),o.lv,String(o.t||'').slice(0,70)]),full:false};const pv=lastOf(k,it.no);r.pv=pv?(+pv.v||0):null;r.chg=lastDiff(pv,cur).kind;r.chgT=lastChg(lastDiff(pv,cur),cur);lastPut(k,it.no,cur);}}catch(e){}try{logAdd({no:it.no,k:it.cp||'bank',ti:r.title||it.name||'',v:r.v,w:r.w,r:r.r,by:BYME,s:'batch',ids:r.ids||(r.top||[]).map(o=>o.id),top:(r.top||[]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}catch(e){}}
 const isSv=it=>!!(it&&it.cp==='sv');
 const isCp=it=>!!(it&&(it.cp==='fos'||it.cp==='mk'));
 const isNv=it=>!!(it&&it.cp==='nv');
@@ -189,7 +189,7 @@ async function dgPrep(){
   DGIDX=null;DGNOTE='';
   if(!(CO&&String(CO.daangn||'').trim())){DGNOTE=' (설정에 당근 중개소 번호가 없어 당근은 빼고 점검)';return;}
   if(!dgReady()){DGNOTE=' (확장 프로그램이 옛 버전이라 당근은 빼고 점검)';return;}
-  status('당근부동산 매물 목록을 불러오는 중… 당근 중개소 화면이 잠깐 열렸다 닫힐 수 있습니다.');
+  status('당근부동산 매물 목록을 불러오는 중… "검수 중" 창이 뒤에서 잠깐 열렸다 닫힐 수 있습니다.');
   try{DGIDX=await dgIndex(false);if(DGIDX&&Date.now()-DGIDX.at>30*60*1000)DGIDX=await dgIndex(true);}catch(e){DGNOTE=e&&e.message==='DGLOGIN'?' (당근 중개사 계정으로 로그인돼 있지 않아 당근은 빼고 점검)':' (당근 목록을 불러오지 못해 당근은 빼고 점검)';}
 }
 /* 당근 같은 매물: 확실할 때(sure)만 수정 바로가기. 비슷하기만 하면(maybe) 확인 필요로 — 엉뚱한 매물을 고치지 않게 */
@@ -287,7 +287,7 @@ $('#nvGo').addEventListener('click',async()=>{
   if(!nvReady()){msg('확장 프로그램을 '+NEED_EXT_NV+' 이상으로 업데이트해야 네이버 매물을 읽을 수 있습니다.');return;}
   const id=nvRealtorOf($('#nvHome').value)||nvRealtorOf((CO&&CO.naver)||'');if(!id){msg('네이버 중개사무소 매물 목록 주소가 아직 없습니다. 검수 화면에서 우리 사무소 네이버 매물을 번호로 한 번 검수한 뒤 다시 누르세요(주소가 저절로 채워집니다). 또는 네이버 매물 화면 아래 중개사 칸의 "매매 ○○" 숫자를 누르면 열리는 화면 주소(…/realtors/…)를 넣으세요.');return;}
   try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){msg(m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.');return;}}
-  LS.set('nvRealtor',id);$('#nvGo').disabled=true;msg('네이버 중개사무소 매물 목록을 읽는 중… 네이버 창이 열립니다(창을 닫지 마세요).');
+  LS.set('nvRealtor',id);$('#nvGo').disabled=true;msg('네이버 중개사무소 매물 목록을 읽는 중… "검수 중" 창이 뒤에서 열립니다(창을 닫지 마세요).');
   let r;try{r=await nvOfficeExt(id);}catch(e){const m=e&&e.message;msg(m==='BLOCKED'?'네이버가 잠시 자동 접근을 막았습니다. 네이버 창에서 직접 풀고 몇 분 뒤 다시 누르세요.':m==='EMPTY'?'이 주소에서 매물을 찾지 못했습니다. 주소를 확인해 주세요.':m==='BUSY'?'네이버 화면을 읽는 중입니다. 잠시 뒤 다시 누르세요.':'네이버 매물 목록을 읽지 못했습니다('+(m||'오류')+').');$('#nvGo').disabled=false;return;}
   const ids=(r.ids||[]).filter(x=>/^\d{8,12}$/.test(x));
   if(!ids.length){msg('이 주소에서 매물을 찾지 못했습니다.');$('#nvGo').disabled=false;return;}
@@ -394,6 +394,28 @@ async function load(){
   status(c.done?(c.done===c.all?'지난 점검 결과입니다. 다시 점검하려면 "처음부터 다시"를 누르세요.':c.done+'/'+c.all+'건까지 점검했습니다. "이어서 점검"을 누르세요.'):'서비스중인 매물 '+c.all+'건을 점검합니다. "점검 시작"을 누르세요.');
   draw();
 }
+/* 매일 자동 점검(확장 프로그램 2.5.0) — 확장 프로그램이 정한 시각에 이 화면을 작은 창으로 열면(?auto=1)
+   대표 비밀번호 없이 네이버 중개사무소 매물 전체(+당근)를 점검하고, 끝나면 결과를 확장 프로그램에 알림(아이콘 숫자·알림) */
+const AUTO=new URLSearchParams(location.search).get('auto')==='1';
+async function autoDone(o){try{await ext('autoDone',o,10000);}catch(e){}}
+async function autoRun(){
+  try{await ext('autoStart',{},10000);}catch(e){status('자동 점검으로 열린 화면이 아닙니다.',true);return;}
+  document.title='자동 점검 중 · 매물광고 검수';
+  const id=LS.get('nvRealtor','')||String((CO&&CO.naver)||'');
+  if(!id)return autoDone({err:'NONV',msg:'네이버 중개사무소 매물 목록 주소가 아직 없어 자동 점검을 못 했습니다. 검수 화면에서 우리 사무소 네이버 매물을 번호로 한 번 검수하면 저절로 채워집니다.'});
+  if(!nvReady())return autoDone({err:'OLDEXT',msg:'확장 프로그램을 업데이트해야 자동 점검을 할 수 있습니다.'});
+  status('자동 점검: 네이버 중개사무소 매물 목록을 읽는 중…');
+  let r;try{r=await nvOfficeExt(id);}catch(e){const m=(e&&e.message)||'ERR';return autoDone({err:m,msg:m==='BLOCKED'?'네이버가 잠시 자동 접근을 막아 멈췄습니다. 나중에 일괄 점검 화면에서 다시 해 주세요.':'네이버 매물 목록을 읽지 못했습니다('+m+').'});}
+  const ids=(r.ids||[]).filter(x=>/^\d{8,12}$/.test(x));
+  if(!ids.length)return autoDone({err:'EMPTY',msg:'네이버 중개사무소 매물을 찾지 못했습니다.'});
+  try{await ext('startBatchList',{auto:true,items:ids.map(no=>({no,cp:'nv'}))},20000);}catch(e){return autoDone({err:'START',msg:'점검을 시작하지 못했습니다.'});}
+  await load();await runAll(false);
+  const c=counts();const nv=B.items.filter(it=>{const x=RES[it.no];return x&&x.st==='ok'&&x.v&&(x.pv==null||x.v>x.pv);}).length;
+  const full=c.done===c.all;
+  await autoDone({n:c.all,v:c.v,w:c.w,newV:nv,err:full?'':'STOP',msg:full?'':'자동 점검이 '+c.done+'/'+c.all+'건에서 멈췄습니다. 일괄 점검 화면에서 "이어서 점검"을 누르세요.'});
+  status('자동 점검 끝 — 이 창은 곧 닫힙니다. 결과는 일괄 점검 화면에 남아 있습니다.');
+}
+{const ao=document.getElementById('autoOpt');if(ao)ao.addEventListener('click',e=>{e.preventDefault();if(typeof openOptionsAt==='function')openOptionsAt('auto');});}
 window.addEventListener('beforeunload',e=>{if(RUN){e.preventDefault();e.returnValue='';}});
 
 (async()=>{
@@ -402,8 +424,9 @@ window.addEventListener('beforeunload',e=>{if(RUN){e.preventDefault();e.returnVa
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt||verLt(EXT.version,NEED_EXT)){$('#noext').hidden=false;return;}
   const cfg=await loadConfig();CO=cfg.company;BYME=cfg.me||'';boxVis();if(typeof reportUI==='function')REPFILL=reportUI(()=>String((CO&&CO.name)||''));
-  if(await licBatchGate(CO)){$('#start').hidden=true;$('#run').hidden=true;return;}
+  if(await licBatchGate(CO)){$('#start').hidden=true;$('#run').hidden=true;if(AUTO)autoDone({err:'LIC',msg:'사용 코드에서 일괄 점검이 꺼져 있어 자동 점검을 하지 않았습니다.'});return;}
   if(!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   try{await load();}catch(e){$('#noext').hidden=false;}
+  if(AUTO)autoRun();
 })();
 }

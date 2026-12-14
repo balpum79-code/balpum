@@ -58,6 +58,19 @@ label{white-space:nowrap}
     <div class="full row"><button class="pri" type="submit" id="coSave">저장</button><span id="msg" class="sm"></span></div>
   </form>
 
+  <h2 id="read">다른 플랫폼·블로그 읽기 허용</h2>
+  <p class="mut">직방·다방·피터팬 매물 링크나 네이버 블로그 글 주소로 검수하려면, 그 사이트를 읽도록 <b>한 번만</b> 허용해 주세요. 허용하지 않은 사이트는 읽지 않습니다.</p>
+  <div id="readBox" class="form"></div>
+
+  <section id="auto" hidden>
+  <h2>매일 자동 점검</h2>
+  <p class="mut">크롬이 켜져 있으면 정한 시각에 우리 사무소 네이버 매물 전체(설정에 당근 중개소 번호가 있으면 당근 매물도)를 일괄 점검합니다. 그 시각에 PC가 꺼져 있었으면 그날 크롬을 처음 열 때 점검합니다. 점검하는 동안 작은 창이 내려가 있고, 네이버 매물 창이 뒤에서 열렸다 닫힙니다. 끝나면 검수기 아이콘에 새로 생긴 위반 수가 표시됩니다.</p>
+  <div class="form">
+    <div class="full row" style="gap:12px;flex-wrap:wrap;align-items:center"><label style="display:flex;gap:8px;align-items:center;font-weight:600;white-space:nowrap"><input type="checkbox" id="autoOn" style="width:auto;min-height:0"> 매일 자동 점검</label><label for="autoAt" class="sm" style="white-space:nowrap">시각</label><select id="autoAt" style="width:auto"></select><label style="display:flex;gap:8px;align-items:center;white-space:nowrap"><input type="checkbox" id="autoNoti" style="width:auto;min-height:0"> 끝나면 알림 받기</label></div>
+    <div class="full"><p class="sm" id="autoMsg" style="margin:0"></p><p class="sm mut" id="autoLast" style="margin:4px 0 0"></p></div>
+  </div>
+  </section>
+
   <h2>직원에게 설정 나눠주기</h2>
   <p class="mut">대표가 위 값을 맞춘 뒤 "설정 코드 만들기"를 눌러 코드를 복사해 직원에게 보내면, 직원은 "설정 가져오기"에 붙여넣기만 하면 됩니다. 대표 비밀번호가 있으면 코드에 잠금도 함께 들어가 직원 PC도 같은 비밀번호로 잠깁니다.</p>
   <div class="form">

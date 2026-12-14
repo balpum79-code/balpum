@@ -32,7 +32,7 @@ function dgCollect(biz){
   dgBusy=(async()=>{
     let win=null;
     try{
-      win=await chrome.windows.create({url:DG+'biz-profiles/'+biz,type:'popup',width:520,height:820,focused:true});
+      win=await readerWin({url:DG+'biz-profiles/'+biz,width:520,height:820});
       const tabId=win.tabs&&win.tabs[0]&&win.tabs[0].id;if(tabId==null)throw new Error('NOTAB');
       const t0=Date.now();let res=null;
       while(Date.now()-t0<130000){
@@ -67,7 +67,7 @@ function dgCeoCollect(){
   dgBusy=(async()=>{
     let win=null;
     try{
-      win=await chrome.windows.create({url:DG+'ceo/home',type:'popup',width:1280,height:900,focused:true});
+      win=await readerWin({url:DG+'ceo/home'});
       const tabId=win.tabs&&win.tabs[0]&&win.tabs[0].id;if(tabId==null)throw new Error('NOTAB');
       const ready=async()=>{const t0=Date.now();await new Promise(r=>setTimeout(r,1500));while(Date.now()-t0<20000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}if(tab.status==='complete'&&/^https:\/\/realty\.daangn\.com\//.test(tab.url||''))return;await new Promise(r=>setTimeout(r,800));}};
       let res=null;
@@ -139,10 +139,10 @@ let svBusy=null,svWinId=null,svIdle=null;
 async function svTab(url){
   clearTimeout(svIdle);
   if(svWinId!=null){try{const w=await chrome.windows.get(svWinId,{populate:true});const t=w.tabs&&w.tabs[0];if(t){await chrome.tabs.update(t.id,{url});return t.id;}}catch(e){svWinId=null;}}
-  const w=await chrome.windows.create({url,type:'popup',width:1280,height:900,focused:true});svWinId=w.id;
+  const w=await readerWin({url});svWinId=w.id;
   const t=w.tabs&&w.tabs[0];if(!t)throw new Error('NOTAB');return t.id;
 }
-function svDone(){clearTimeout(svIdle);svIdle=setTimeout(async()=>{if(svBusy)return;if(svWinId!=null){try{await chrome.windows.remove(svWinId);}catch(e){}svWinId=null;}},45000);}
+function svDone(){clearTimeout(svIdle);svIdle=setTimeout(async()=>{if(svBusy)return;if(svWinId!=null){try{await chrome.windows.remove(svWinId);}catch(e){}svWinId=null;}},12000);}
 async function svReady(tabId){const t0=Date.now();await new Promise(r=>setTimeout(r,1200));
   while(Date.now()-t0<25000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}
     if(tab.status==='complete'&&/^https:\/\/www\.serve\.co\.kr\//.test(tab.url||''))return;await new Promise(r=>setTimeout(r,600));}throw new Error('TIMEOUT');}
@@ -224,9 +224,9 @@ let nvBusy=null,nvWinId=null,nvIdle=null;
 async function nvTab(url){
   clearTimeout(nvIdle);
   if(nvWinId!=null){try{const w=await chrome.windows.get(nvWinId,{populate:true});const t=w.tabs&&w.tabs[0];if(t){await chrome.tabs.update(t.id,{url});return t.id;}}catch(e){nvWinId=null;}}
-  const w=await chrome.windows.create({url,type:'popup',width:1280,height:900,focused:true});nvWinId=w.id;const t=w.tabs&&w.tabs[0];if(!t)throw new Error('NOTAB');return t.id;
+  const w=await readerWin({url});nvWinId=w.id;const t=w.tabs&&w.tabs[0];if(!t)throw new Error('NOTAB');return t.id;
 }
-function nvDone(){clearTimeout(nvIdle);nvIdle=setTimeout(async()=>{if(nvBusy)return;if(nvWinId!=null){try{await chrome.windows.remove(nvWinId);}catch(e){}nvWinId=null;}},60000);}
+function nvDone(){clearTimeout(nvIdle);nvIdle=setTimeout(async()=>{if(nvBusy)return;if(nvWinId!=null){try{await chrome.windows.remove(nvWinId);}catch(e){}nvWinId=null;}},12000);}
 async function nvReadyTab(tabId){const t0=Date.now();await new Promise(r=>setTimeout(r,1200));
   while(Date.now()-t0<25000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}
     if(tab.status==='complete'&&/^https:\/\/fin\.land\.naver\.com\//.test(tab.url||''))return;await new Promise(r=>setTimeout(r,600));}throw new Error('TIMEOUT');}
@@ -245,7 +245,8 @@ function nvOffice(id){
   id=String(id||'').trim();if(!/^[\w-]{4,40}$/.test(id))throw new Error('NONV');
   return nvLock(async()=>{
     const tabId=await nvTab(NV+'realtors/'+encodeURIComponent(id));await nvReadyTab(tabId);
-    const r=await nvRun(tabId,['realtor','']);if(!r)throw new Error('NET');if(!r.ok)throw new Error(r.error||'ERR');return r;
+    let r;try{r=await nvRun(tabId,['realtor','']);}catch(e){if((e&&e.message)!=='NET')throw e;await new Promise(q=>setTimeout(q,1500));try{await chrome.tabs.reload(tabId);}catch(e2){throw new Error('CLOSED');}await nvReadyTab(tabId);r=await nvRun(tabId,['realtor','']);} /* 첫 화면이 오류 화면이면 한 번 새로고침 */
+    if(!r)throw new Error('NET');if(!r.ok)throw new Error(r.error||'ERR');return r;
   });
 }
 /* ── 이 화면 검수: 사람이 보고 있는 매물 화면의 글을 읽어 검수 화면으로 (activeTab — 누른 탭만, 사이트별 권한 없이) ── */
@@ -368,7 +369,7 @@ const setLocal=o=>new Promise(res=>chrome.storage.local.set(o,res));
 const delLocal=k=>new Promise(res=>chrome.storage.local.remove(k,res));
 function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80),...(x.cp==='sv'?{cp:'sv',m:String(x.m||'').slice(0,2),pg:x.pg&&typeof x.pg==='object'?{url:String(x.pg.url||'').slice(0,300),text:String(x.pg.text||'').slice(0,9000),fee:String(x.pg.fee||'').slice(0,2000)}:undefined}:(x.cp==='fos'||x.cp==='mk'||x.cp==='nv')?{cp:x.cp}:{})})).filter(x=>/^\d{5,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
 async function needPin(pin){const l=await loadLock();if(!l)throw new Error('NOLOCK');if(!(await checkPin(String(pin||''))))throw new Error('PIN');}
-async function handle(type,p){
+async function handle(type,p,sender){
   switch(type){
     case 'fetchBank':return await bankFetch(p.no);
     case 'getStash':{if(!/^\d{6,12}$/.test(String(p.no)))return null;const k='stash_'+p.no;const st=await getLocal(k);if(st){await delLocal(k);if(Date.now()-st.at<10*60*1000)return {url:st.url,html:st.html};}return null;}
@@ -393,7 +394,15 @@ async function handle(type,p){
     case 'hostAllowed':{try{const o=new URL(String(p.url||'')).origin;return await chrome.permissions.contains({origins:[o+'/*']});}catch(e){return false;}}
     case 'setFlags':{if(typeof p.licBatch==='boolean')await setLocal({licBatch:p.licBatch});return true;}
     case 'setLicense':{const code=String(p.code||'').trim().toUpperCase().replace(/\s+/g,'');if(!/^BP(-[A-Z0-9]{4}){3}$/.test(code))throw new Error('BADCODE');const co=await loadCompany();if(co.license===code)return true;co.license=code;await new Promise(r=>chrome.storage.sync.set({company:co},r));return true;}
-    case 'startBatchList':{await needPin(p.pin);const items=cleanItems(p.items);if(!items.length)throw new Error('EMPTY');await setLocal({batch:{items,at:Date.now(),results:{}}});return items.length;}
+    case 'startBatchList':{if(!(p.auto&&await isAutoTab(sender)))await needPin(p.pin);const items=cleanItems(p.items);if(!items.length)throw new Error('EMPTY');await setLocal({batch:{items,at:Date.now(),results:{}}});return items.length;}
+    case 'readUrl':return await readUrl(String(p.url||''));
+    case 'readPerm':{try{const o=new URL(String(p.url||'')).origin;return READ_ORIGINS.includes(o)?await chrome.permissions.contains({origins:[o+'/*']}):false;}catch(e){return false;}}
+    case 'openOptionsAt':{const h=/^[a-z]{2,12}$/.test(String(p.hash||''))?'#'+p.hash:'';chrome.tabs.create({url:chrome.runtime.getURL('options.html')+h});return true;}
+    case 'sleep':{const ms=Math.max(0,Math.min(60000,+p.ms||0));await new Promise(r=>setTimeout(r,ms));return true;}
+    case 'autoStart':{if(!(await isAutoTab(sender)))throw new Error('NOAUTO');const a=(await getLocal('auto'))||{};return {on:!!a.on,at:a.at||''};}
+    case 'autoDone':{if(!(await isAutoTab(sender)))throw new Error('NOAUTO');await autoFinish(p||{},sender);return true;}
+    case 'autoState':{const a=(await getLocal('auto'))||{};return {on:!!a.on,at:a.at||'',last:a.last||'',result:a.result||null};}
+    case 'autoSeen':{const a=(await getLocal('auto'))||{};if(a.result){a.result.seen=true;await setLocal({auto:a});}try{await chrome.action.setBadgeText({text:''});}catch(e){}return true;}
   }
   throw new Error('UNKNOWN');
 }
@@ -407,6 +416,83 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
   if(m&&m.grabActive&&!sender.tab){chrome.tabs.query({active:true,currentWindow:true},ts=>{grabTab(ts&&ts[0]).then(()=>send({ok:true})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));});return true;}
   if(!m||!m.bridge)return;
   if(!(sender.url||'').startsWith(APP)){send({ok:false,error:'ORIGIN'});return;}
-  handle(m.type,m.payload||{}).then(d=>send({ok:true,data:d})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
+  handle(m.type,m.payload||{},sender).then(d=>send({ok:true,data:d})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
   return true;
 });
+
+/* ── 다른 플랫폼 매물·블로그 글 읽기 (2.5.0): 직방·다방·피터팬·네이버 블로그. 설정에서 "읽기 허용"을 한 번 눌러야 함(optional_host_permissions).
+   창을 열어 화면이 다 그려진 뒤 "이 화면 검수"와 같은 방법(GRAB)으로 읽고, 1분 쉬면 창을 닫음. 판정·칸 읽기는 검수 사이트가 함 ── */
+const READ_ORIGINS=['https://www.zigbang.com','https://www.dabangapp.com','https://www.peterpanz.com','https://m.blog.naver.com','https://blog.naver.com'];
+let rdBusy=false,rdWinId=null,rdIdle=null;
+async function readUrl(u){
+  let url;try{url=new URL(u);}catch(e){throw new Error('BADURL');}
+  if(url.protocol!=='https:'||!READ_ORIGINS.includes(url.origin))throw new Error('BADURL');
+  if(!(await chrome.permissions.contains({origins:[url.origin+'/*']})))throw new Error('NOPERM');
+  if(rdBusy)throw new Error('BUSY');rdBusy=true;clearTimeout(rdIdle);
+  try{
+    let tabId=null;
+    if(rdWinId!=null){try{const w=await chrome.windows.get(rdWinId,{populate:true});const t=w.tabs&&w.tabs[0];if(t){await chrome.tabs.update(t.id,{url:url.href});tabId=t.id;}}catch(e){rdWinId=null;}}
+    if(tabId==null){const w=await readerWin({url:url.href});rdWinId=w.id;tabId=w.tabs&&w.tabs[0]&&w.tabs[0].id;if(tabId==null)throw new Error('NOTAB');}
+    const t0=Date.now();await new Promise(r=>setTimeout(r,1500));
+    while(Date.now()-t0<30000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}if(tab.status==='complete')break;await new Promise(r=>setTimeout(r,600));}
+    let best=null;
+    for(let i=0;i<4;i++){await new Promise(r=>setTimeout(r,i?1800:2200));
+      let rs=null;try{rs=await chrome.scripting.executeScript({target:{tabId,allFrames:true},func:GRAB,args:[false]});}catch(e){try{rs=await chrome.scripting.executeScript({target:{tabId},func:GRAB,args:[false]});}catch(e2){throw new Error('NOPERM');}}
+      const got=(rs||[]).map(r=>r&&r.result).filter(Boolean).sort((a,b)=>(b.score-a.score)||((b.top?1:0)-(a.top?1:0)));
+      if(got[0]&&(!best||got[0].score>best.score))best=got[0];
+      if(best&&best.score>=6)break;}
+    if(!best)throw new Error('EMPTY');
+    let tu=url.href;try{tu=(await chrome.tabs.get(tabId)).url||tu;}catch(e){}
+    return Object.assign(best,{url:tu,req:url.href});
+  }finally{rdBusy=false;rdIdle=setTimeout(async()=>{if(rdBusy)return;if(rdWinId!=null){try{await chrome.windows.remove(rdWinId);}catch(e){}rdWinId=null;}},12000);}
+}
+/* ── 매일 자동 점검 (2.5.0): 대표 PC + 일괄 점검이 켜진 사용 코드 + 설정에서 켠 경우에만.
+   정한 시각이 지나고 그날 아직 안 했으면(크롬이 켜져 있을 때, 꺼져 있었으면 다음에 켤 때) 일괄 점검 화면을 작은 창으로 열어
+   네이버 중개사무소 매물 전체(+당근)를 점검 → 끝나면 아이콘에 새 위반 수, 알림을 허용했으면 알림. 대표 비밀번호는 켤 때 한 번만 ── */
+let autoRunMem=null;
+function autoBusy(){return !!(autoRunMem&&Date.now()-autoRunMem.at<4*3600*1000);}
+async function isAutoTab(sender){const r=autoRunMem||(await getLocal('autoRun'));return !!(r&&sender&&sender.tab&&sender.tab.id===r.tab&&Date.now()-r.at<4*3600*1000);}
+const kstNow=()=>{const d=new Date(Date.now()+9*3600*1000);return {day:d.toISOString().slice(0,10),hm:d.toISOString().slice(11,16)};};
+async function autoTick(){
+  try{const a=(await getLocal('auto'))||{};if(!a.on||!/^\d{2}:\d{2}$/.test(a.at||''))return;
+    const [boss,lb]=[!!(await getLocal('boss')),!!(await getLocal('licBatch'))];if(!boss||!lb)return;
+    const n=kstNow();if(a.last===n.day||n.hm<a.at)return;
+    const r=await getLocal('autoRun');if(r&&Date.now()-r.at<4*3600*1000)return;
+    a.last=n.day;await setLocal({auto:a});
+    const w=await chrome.windows.create({url:APP+'batch.html?auto=1',type:'popup',width:760,height:640,focused:false});
+    const tab=w.tabs&&w.tabs[0];if(!tab)return;autoRunMem={tab:tab.id,win:w.id,at:Date.now()};await setLocal({autoRun:autoRunMem});
+    try{await chrome.windows.update(w.id,{state:'minimized'});}catch(e){}
+  }catch(e){}
+}
+async function autoFinish(p,sender){
+  const a=(await getLocal('auto'))||{};
+  const res={at:Date.now(),n:+p.n||0,v:+p.v||0,w:+p.w||0,nv:+p.newV||0,err:String(p.err||'').slice(0,40),msg:String(p.msg||'').slice(0,200),seen:false};
+  a.result=res;await setLocal({auto:a});
+  try{await chrome.action.setBadgeBackgroundColor({color:res.err?'#b45309':res.nv?'#c62828':'#2e7d32'});await chrome.action.setBadgeText({text:res.err?'!':res.nv?String(res.nv):'✓'});}catch(e){}
+  try{if(await chrome.permissions.contains({permissions:['notifications']}))chrome.notifications.create('balpum-auto',{type:'basic',iconUrl:'icons/icon128.png',title:'매물광고 자동 점검 '+(res.err?'멈춤':'끝'),message:res.msg||('매물 '+res.n+'건 · 위반 '+res.v+'건(새로 생김 '+res.nv+'건) · 확인 '+res.w+'건'),priority:1});}catch(e){}
+  const r=autoRunMem||(await getLocal('autoRun'));autoRunMem=null;await delLocal('autoRun');
+  if(r&&r.win!=null)setTimeout(()=>{chrome.windows.remove(r.win).catch(()=>{});},8000);
+}
+try{chrome.notifications.onClicked.addListener(id=>{if(id==='balpum-auto'){chrome.tabs.create({url:APP+'batch.html'});chrome.notifications.clear(id);}});}catch(e){}
+chrome.alarms.onAlarm.addListener(al=>{if(al.name==='balpum-auto')autoTick();});
+const autoArm=()=>{try{chrome.alarms.create('balpum-auto',{periodInMinutes:10,delayInMinutes:1});}catch(e){}};
+chrome.runtime.onInstalled.addListener(autoArm);chrome.runtime.onStartup.addListener(()=>{autoArm();setTimeout(autoTick,90000);});
+chrome.windows.onRemoved.addListener(async id=>{const r=autoRunMem||(await getLocal('autoRun'));if(r&&r.win===id){autoRunMem=null;await delLocal('autoRun');}});
+getLocal('autoRun').then(r=>{if(r&&Date.now()-r.at<4*3600*1000&&!autoRunMem)autoRunMem=r;}).catch(()=>{});
+
+/* ── 읽기 창 (2.5.0, 대표 요청 "검수할 때 팝업이 안 떴으면"): 네이버·당근·써브·직방 등 화면을 읽는 창은 앞으로 나오지 않게(포커스 없이) 열고,
+   창 안은 "매물광고 검수 중입니다" 화면으로 덮어 매물 화면이 보이지 않게 함(reader.js — 이 창들에서만). 다 읽으면 12초 뒤 저절로 닫힘.
+   글 읽기에는 영향 없음: 덮개는 <body> 밖(<html> 바로 아래)에 붙고, 읽기는 <body> 안 글만 봄 ── */
+const RD_KEY='readerTabs';
+async function readerSet(){try{const x=await chrome.storage.session.get(RD_KEY);return new Set((x&&x[RD_KEY])||[]);}catch(e){return new Set();}}
+async function readerAdd(id){const s=await readerSet();s.add(id);try{await chrome.storage.session.set({[RD_KEY]:[...s].slice(-30)});}catch(e){}}
+async function readerWin(o){const w=await chrome.windows.create(Object.assign({type:'popup',width:1280,height:900,focused:false},o));const t=w.tabs&&w.tabs[0];if(t)await readerAdd(t.id);return w;}
+chrome.tabs.onRemoved.addListener(async id=>{const s=await readerSet();if(s.delete(id)){try{await chrome.storage.session.set({[RD_KEY]:[...s]});}catch(e){}}});
+chrome.runtime.onMessage.addListener((m,sender,send)=>{if(!m||!m.reader||!sender.tab)return;readerSet().then(s=>send({yes:s.has(sender.tab.id),msg:'화면을 읽는 동안만 잠깐 열리는 창입니다. 다 읽으면 저절로 닫힙니다 — 닫지 마세요.'}));return true;});
+/* reader.js는 읽기 권한이 있는 사이트에만 등록(허용한 플랫폼이 바뀌면 다시 등록) */
+const RD_HOSTS=['https://fin.land.naver.com/*','https://realty.daangn.com/*','https://www.serve.co.kr/*','https://www.rfine.kr/*','https://land.mk.co.kr/*','https://www.zigbang.com/*','https://www.dabangapp.com/*','https://www.peterpanz.com/*','https://m.blog.naver.com/*','https://blog.naver.com/*'];
+async function readerReg(){try{const ok=[];for(const h of RD_HOSTS){if(await chrome.permissions.contains({origins:[h]}))ok.push(h);}
+  try{await chrome.scripting.unregisterContentScripts({ids:['balpum-reader']});}catch(e){}
+  if(ok.length)await chrome.scripting.registerContentScripts([{id:'balpum-reader',matches:ok,js:['reader.js'],runAt:'document_start',allFrames:false,persistAcrossSessions:true}]);}catch(e){}}
+chrome.runtime.onInstalled.addListener(readerReg);chrome.runtime.onStartup.addListener(readerReg);
+try{chrome.permissions.onAdded.addListener(readerReg);chrome.permissions.onRemoved.addListener(readerReg);}catch(e){}

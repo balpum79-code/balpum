@@ -18,7 +18,7 @@ const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$
 const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
 const canEdit=()=>!LOCK||UNLOCKED;
 function applyLock(){
-  const ed=canEdit();
+  const ed=canEdit();setTimeout(()=>{try{autoDraw();}catch(e){}},0);
   for(const id of Object.keys(CF))$('#'+id).disabled=!ed;
   document.querySelectorAll('.cp,#cpsEtc').forEach(c=>{c.disabled=!ed;});
   $('#coSave').disabled=!ed;$('#exp').disabled=!ed;
@@ -49,4 +49,27 @@ $('#imp').addEventListener('click',async()=>{const t=$('#code').value.trim();
   catch(e){$('#impMsg').textContent='코드가 올바르지 않습니다.';}});
 const hc=()=>loadHistory().then(h=>{$('#hN').textContent=h.length;});hc();
 armButton($('#hClear'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(()=>{hc();$('#hMsg').textContent='검수 기록을 모두 지웠습니다.';}));
+
+/* 다른 플랫폼·블로그 읽기 허용 (2.5.0, optional_host_permissions) */
+const READS=[{n:'직방',o:['https://www.zigbang.com/*']},{n:'다방',o:['https://www.dabangapp.com/*']},{n:'피터팬',o:['https://www.peterpanz.com/*']},{n:'네이버 블로그',o:['https://blog.naver.com/*','https://m.blog.naver.com/*']}];
+async function readDraw(){const b=$('#readBox');if(!b)return;const st=await Promise.all(READS.map(r=>chrome.permissions.contains({origins:r.o}).catch(()=>false)));
+  b.innerHTML='<div class="full">'+READS.map((r,i)=>'<div class="row" style="margin:4px 0;gap:10px;align-items:center"><b style="min-width:7em;white-space:nowrap">'+r.n+'</b>'+(st[i]?'<span class="sm">허용됨</span> <button type="button" class="x" data-off="'+i+'" style="white-space:nowrap">허용 끄기</button>':'<button type="button" data-on="'+i+'" style="white-space:nowrap">읽기 허용</button>')+'</div>').join('')+(st.every(Boolean)?'':'<p class="sm mut" style="margin:6px 0 0"><button type="button" id="readAll" style="white-space:nowrap">모두 허용</button></p>')+'</div>';
+  b.querySelectorAll('[data-on]').forEach(x=>x.addEventListener('click',()=>chrome.permissions.request({origins:READS[+x.dataset.on].o},()=>readDraw())));
+  b.querySelectorAll('[data-off]').forEach(x=>x.addEventListener('click',()=>chrome.permissions.remove({origins:READS[+x.dataset.off].o},()=>readDraw())));
+  const a=$('#readAll');if(a)a.addEventListener('click',()=>chrome.permissions.request({origins:READS.flatMap(r=>r.o)},()=>readDraw()));}
+readDraw();
+/* 매일 자동 점검 (2.5.0) — 대표 PC + 일괄 점검이 켜진 사용 코드에서만 보임. 바꾸려면 잠금 해제 */
+{const sel=$('#autoAt');for(let h=6;h<=22;h++)for(const m of ['00','30']){const v=String(h).padStart(2,'0')+':'+m;sel.insertAdjacentHTML('beforeend','<option value="'+v+'">'+(h<12?'오전 ':'오후 ')+(h>12?h-12:h)+':'+m+'</option>');}sel.value='09:00';}
+const autoGet=()=>new Promise(r=>chrome.storage.local.get(['auto'],x=>r((x&&x.auto)||{})));
+const autoPut=a=>new Promise(r=>chrome.storage.local.set({auto:a},r));
+async function autoDraw(){const [boss,lb]=await Promise.all([loadBoss(),loadLicBatch()]);const sec=$('#auto');sec.hidden=!(boss&&lb);if(sec.hidden)return;
+  const a=await autoGet();$('#autoOn').checked=!!a.on;if(a.at)$('#autoAt').value=a.at;$('#autoNoti').checked=await chrome.permissions.contains({permissions:['notifications']}).catch(()=>false);
+  const ed=canEdit();['#autoOn','#autoAt','#autoNoti'].forEach(id=>{$(id).disabled=!ed;});$('#autoMsg').textContent=ed?'':'바꾸려면 위 "대표 비밀번호"에서 잠금을 해제하세요.';
+  const r=a.result;const p=n=>String(n).padStart(2,'0');const dt=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+p(d.getHours())+':'+p(d.getMinutes());};
+  $('#autoLast').textContent=r?'마지막 자동 점검: '+dt(r.at)+' — '+(r.err?'멈춤('+(r.msg||r.err)+')':'매물 '+r.n+'건 · 위반 '+r.v+'건(새로 생김 '+r.nv+'건) · 확인 '+r.w+'건'):(a.on?'아직 자동 점검을 하지 않았습니다.':'');}
+const autoSave=async()=>{if(!canEdit())return autoDraw();const a=await autoGet();a.on=$('#autoOn').checked;a.at=$('#autoAt').value;if(!a.on)delete a.last;else{const d=new Date(Date.now()+9*3600*1000);if(d.toISOString().slice(11,16)>=a.at)a.last=d.toISOString().slice(0,10);}await autoPut(a);
+  $('#autoMsg').textContent=a.on?'켰습니다. 매일 '+$('#autoAt').selectedOptions[0].textContent+'부터 크롬이 켜져 있을 때 한 번 점검합니다(오늘 시각이 이미 지났으면 내일부터).':'껐습니다.';};
+$('#autoOn').addEventListener('change',autoSave);$('#autoAt').addEventListener('change',autoSave);
+$('#autoNoti').addEventListener('change',()=>{if(!canEdit())return autoDraw();if($('#autoNoti').checked)chrome.permissions.request({permissions:['notifications']},ok=>{$('#autoNoti').checked=!!ok;});else chrome.permissions.remove({permissions:['notifications']},()=>{});});
+autoDraw();
 }

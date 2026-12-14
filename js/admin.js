@@ -52,7 +52,7 @@ $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button')
 function dirty(){$('#saveMsg').textContent='저장하지 않은 변경이 있습니다.';}
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
-  VIEW.unshift({h,e:{on:true,exp:'',n:'',c:'',t:licToday(),b:false},name,code}); /* 새 코드는 매물번호 검수만(일괄 점검 꺼짐) */draw();dirty();
+  VIEW.unshift({h,e:{on:true,exp:'',n:'',c:'',t:licToday(),b:true},name,code}); /* 2.6.31부터 새 코드도 일괄 점검·매일 자동 점검 켜짐(대표 결정 12.14) — 끄려면 관리 화면에서 */draw();dirty();
   $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span> — "변경 저장"을 눌러야 쓸 수 있습니다. 이 코드를 그 사무소 대표에게 전달하세요.';
   $('#nName').value='';});
 $('#save').addEventListener('click',async()=>{

@@ -282,8 +282,10 @@ function check(text,S,forceType){
   for(const a of assists){if(a.name&&t.includes(a.name)&&!out.some(o=>o.id==='A8'))add({id:'A8',lv:'v',cat:'연락처',t:'중개보조원 이름이 광고에 있습니다',d:a.name,mark:a.name,b:'법 제18조의2① 후단',fine:50,fix:'중개보조원 이름을 빼세요.'});}
   const ast=findLine(P,/중개\s*보조원|보조원/);
   if(ast&&!out.some(o=>o.id==='A8'))add({id:'A8',lv:'v',cat:'연락처',t:'"중개보조원" 표기가 있습니다',d:ast.text.trim(),mark:ast.hit,b:'법 제18조의2① 후단',fine:50,fix:'중개보조원에 관한 사항은 광고에 쓸 수 없습니다.'});
-  const ttl=findAllLines(P,/([가-힣]{2,4})\s*(실장|팀장|과장|부장|차장|이사|본부장|매니저|상담사|코디)(?![가-힣])/).filter(x=>!/소속\s*공인중개사/.test(x.text)&&!P.phones.some(p=>p.line===x.line));
-  if(ttl.length)add({id:'A9',lv:'w',cat:'연락처',t:'직함만 있는 사람 표기',d:ttl[0].text.trim(),mark:ttl[0].hit,b:'법 제18조의2① (보조원 오인 소지)',fine:50,fix:'소속공인중개사면 "소속공인중개사 ○○○"로, 아니면 빼세요.'});
+  /* 사람 이름 + 직함만: "협의이사"(이사 날짜 협의)·"공영주차장"(주차장)·"포장이사" 같은 낱말은 사람이 아님(대표 제보 12.14) */
+  const NOTNAME=/^(협의|포장|반포장|입주|즉시|바로|이후|언제|날짜|일정|용달|학기|가능|당일|주말|평일|계약|잔금|중도|빠른|빠른입주|원룸|투룸|가구|짐|이삿|이번|다음|월말|월초|공영|공용|지하|지상|기계식|자주식|전용|무료|유료|인근|근처|단지|건물|옆|앞)$/;
+  const ttl=findAllLines(P,/(?:^|[^가-힣])([가-힣]{2,4})\s*(실장|팀장|과장|부장|(?<!주)차장|이사|본부장|매니저|상담사|코디)(?![가-힣])/).filter(x=>!/소속\s*공인중개사/.test(x.text)&&!P.phones.some(p=>p.line===x.line)&&!NOTNAME.test(x.m[1])&&!/주차장|이사\s*(?:가능|날짜|일정|협의|비용|업체)/.test(x.hit));
+  if(ttl.length)add({id:'A9',lv:'w',cat:'연락처',t:'직함만 있는 사람 표기',d:ttl[0].text.trim(),mark:ttl[0].hit.replace(/^[^가-힣]+/,''),b:'법 제18조의2① (보조원 오인 소지)',fine:50,fix:'소속공인중개사면 "소속공인중개사 ○○○"로, 아니면 빼세요.'});
 
   /* ---- B. 매물 명시사항 ---- */
   const T=P.type;const miss=(k,id,title,b,fix)=>{list.push({g:'매물',k,ok:false,v:''});add({id,lv:'v',cat:'명시사항',t:title,b:b||'법 제18조의2② · 영 제17조의2② · 명시사항 고시 제6조',fine:50,fix});};
