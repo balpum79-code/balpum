@@ -1,19 +1,27 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.36';
+const APP_VERSION='2.6.37';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
-const EXT={ready:false,version:null};
+const EXT={ready:false,version:null,hellos:[]};
 const _pend={};let _seq=0;
+/* 확장 프로그램이 2개 깔린 PC(스토어판 + 압축 풀어 올린 것 등): 둘 다 대답해 먼저 온 쪽을 쓰게 됨 → "이 화면 검수"는 화면을 읽은 쪽만 그 화면을 갖고 있어
+   다른 쪽이 먼저 "없음"이라 하면 "읽어 온 화면이 없습니다"가 뜸(2026.12.14 대표 PC: 2.4.2 + 2.5.0). 화면·보관 글은 "없음" 대답이면 다른 쪽 대답을 잠깐 더 기다림 */
+const EXT_WAITNULL=/^(getPage|getStash)$/;
 window.addEventListener('message',e=>{
   if(e.source!==window||!e.data||e.data.src!=='balpum-ext')return;
   const d=e.data;
-  if(d.type==='hello'){EXT.ready=true;EXT.version=d.version||null;document.dispatchEvent(new Event('ext-ready'));return;}
-  const p=_pend[d.id];if(!p)return;delete _pend[d.id];
+  if(d.type==='hello'){EXT.ready=true;EXT.hellos.push(d.version||'?');if(!EXT.version||verLt(EXT.version,d.version))EXT.version=d.version||EXT.version;document.dispatchEvent(new Event('ext-ready'));return;}
+  const p=_pend[d.id];if(!p)return;
+  if(d.ok&&d.data==null&&EXT_WAITNULL.test(p.type)&&!p.nullT){p.nullT=setTimeout(()=>{if(_pend[d.id]){delete _pend[d.id];p.res(null);}},1500);return;}
+  if(d.ok&&d.data==null&&p.nullT)return;
+  delete _pend[d.id];if(p.nullT)clearTimeout(p.nullT);
   if(d.ok)p.res(d.data);else p.rej(new Error(d.error||'EXT'));
 });
+/* 이 PC에 검수기 확장 프로그램이 몇 개 대답하는지(ping 한 번에 hello 수) */
+function extCount(ms){return new Promise(r=>{const vs=[];const h=e=>{if(e.source===window&&e.data&&e.data.src==='balpum-ext'&&e.data.type==='hello')vs.push(e.data.version||'?');};window.addEventListener('message',h);window.postMessage({src:'balpum-app',type:'ping'},location.origin);setTimeout(()=>{window.removeEventListener('message',h);r(vs);},ms||1200);});}
 function ext(type,payload,timeout){
-  return new Promise((res,rej)=>{const id=++_seq;_pend[id]={res,rej};
+  return new Promise((res,rej)=>{const id=++_seq;_pend[id]={res,rej,type};
     window.postMessage({src:'balpum-app',id,type,payload:payload||{}},location.origin);
     setTimeout(()=>{if(_pend[id]){delete _pend[id];rej(new Error('TIMEOUT'));}},timeout||25000);});
 }

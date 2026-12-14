@@ -223,7 +223,7 @@ function refCo(x){const of=officeOf(x);if(!of)return CO;
   const aw=String(of.addr||'').split(/[\s,()]+/).filter(w=>/^[가-힣0-9]+(구|동|로|길|읍|면)$/.test(w)).slice(0,4);
   return Object.assign({},EMPTY_COMPANY,{name:String(of.name||''),ceo:String(of.ceo||''),regno:reg,phones:(of.tel||[]).join(','),addr:aw.join(','),agents:'',assistants:'',other:true,noCo,noReg:!reg,license:CO&&CO.license});}
 function otherNote(S){const w=$('#pageWarn');w.hidden=false;const info='(대표 '+H(S.ceo||'—')+' · 전화 '+H(S.phones||'—')+(S.regno?' · 등록번호 '+H(S.regno):'')+')';
-  w.insertAdjacentHTML('afterbegin',(S.noCo?'<b>회사 기준값이 비어 있어 매물 화면의 중개사 정보'+(S.name?'('+H(S.name)+')':'')+'로 대조했습니다.</b> '+info+' 광고 글에 이 정보와 다른 번호·이름이 있으면 지적합니다. 우리 사무소 광고를 기준값으로 정확히 보려면 설정에서 회사 기준값을 넣으세요.<br>'
+  w.insertAdjacentHTML('afterbegin',(S.noCo?'<b>매물 화면의 중개사 정보'+(S.name?'('+H(S.name)+')':'')+'로 대조했습니다.</b> '+info+' 광고 글에 이 정보와 다른 번호·이름이 있으면 지적합니다.<br>'
     :'<b>다른 중개사무소 광고입니다'+(S.name?'('+H(S.name)+')':'')+'.</b> 회사 기준값 대신 매물 화면의 중개사 정보'+info+'로 대조했습니다. 광고 글에 이 정보와 다른 번호·이름이 있으면 지적합니다.<br>'));}
 function runPageData_S(){return (CUR&&CUR.S)||CO;}
 async function runPageData(pg){
@@ -236,7 +236,7 @@ async function runPageData(pg){
   if(x.site.id==='naver'&&x.plat==='nv'&&typeof nvPost==='function')r=nvPost(r,x);
   let J=null;const bk=bldKeyGet(CO);if(bk&&x.from!=='sel'){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(pg.url),key:bk});r=bldPost(r,J);}
   render(x.no||'',x,r,pg.url);CUR.bld=J;CUR.S=S;drawBld(J);
-  if(S.other)otherNote(S);
+  if(S.other){otherNote(S);const nc=$('#noco');if(nc)nc.hidden=true;}
   if(!S.other&&x.site.id==='naver'&&x.plat==='nv'&&x.no&&CO&&String(CO.daangn||'').trim())dgStart(x.no,x).catch(()=>{}); /* 네이버 검수도 당근 같은 매물 함께 */
   const e=pg.extra||{};const xn=(e.pop||[]).length+(e.hid||[]).length+(e.tip||[]).length;
   status('검수 완료 · '+stamp(new Date())+' · '+x.site.name+' 화면'+(x.generic&&x.from!=='sel'?(e.opened?' · 상세보기·더보기 '+e.opened+'곳을 열어 읽음':'')+(xn?' · 팝업·접힌 내용 '+xn+'줄 포함':''):''));
@@ -427,6 +427,8 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
+  /* 확장 프로그램 2개(스토어판 + 압축 풀어 올린 것 등) → 설정·화면 읽기가 엇갈림 */
+  if(hasExt)extCount().then(vs=>{if(vs.length<2)return;const el=$('#dupext');if(!el)return;el.hidden=false;el.innerHTML='<b>이 크롬에 검수기 확장 프로그램이 '+vs.length+'개 설치되어 있습니다('+H(vs.join(', '))+').</b> 둘이 서로 대답해서 회사 기준값이 비어 보이거나 "이 화면 검수"가 "읽어 온 화면이 없습니다"로 끝날 수 있습니다. 크롬 주소창에 <code>chrome://extensions</code>를 넣고, 크롬 웹 스토어판(ID jbiipdihilieaelakcihjjgohaincbko)만 남기고 나머지 "부동산 매물광고 검수기"는 <b>삭제</b>하세요.';}).catch(()=>{});
   drawHist();
   if(typeof reportUI==='function')REPFILL=reportUI(()=>String((CO&&CO.name)||''));
   const bankUser=cpsLegacyBank()||/부동산뱅크/.test(String(CO.cps||''));
