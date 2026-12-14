@@ -404,8 +404,6 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
       await setLocal({batch:{items,at:Date.now(),results:{}}});chrome.tabs.create({url:APP+'batch.html'});return items.length;})()
       .then(n=>send({ok:true,n})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
     return true;}
-  /* 설정 화면: 네이버 매물 1건을 읽어 중개사무소 정보로 회사 기준값 채우기(확장 프로그램 안의 화면에서만) */
-  if(m&&m.nvOfficeFill&&sender.id===chrome.runtime.id&&(sender.url||'').startsWith(chrome.runtime.getURL(''))){Promise.resolve().then(()=>nvFetch(String(m.nvOfficeFill))).then(r=>send({ok:true,lines:(r.lines||[]).slice(-400),realtor:r.realtor||''})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));return true;}
   if(m&&m.grabActive&&!sender.tab){chrome.tabs.query({active:true,currentWindow:true},ts=>{grabTab(ts&&ts[0]).then(()=>send({ok:true})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));});return true;}
   if(!m||!m.bridge)return;
   if(!(sender.url||'').startsWith(APP)){send({ok:false,error:'ORIGIN'});return;}
