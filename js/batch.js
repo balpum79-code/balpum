@@ -48,7 +48,7 @@ async function dgPhase(){
       if(m.level==='sure'&&(ac==='same'||!da))sure.push(b.no);else if((m.level==='maybe'&&!weak)||m.level==='sure'||b.dg.id===id)maybe.push(b.no);}
     const rank={v:0,w:1};const own=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
     const solo=!!(B&&B.dgOnly);const one=sure.length===1;const lone=!solo&&!sure.length&&!maybe.length; /* solo: 당근만 점검(뱅크 짝 맞추기 없음) */
-    RES[key]={st:'ok',id,title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
+    RES[key]={st:'ok',id,addr:String(it.addr||'').slice(0,80),title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
       v:r.cnt.v,w:r.cnt.w,ownW:r.cnt.w,r:r.cnt.r,solo,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),more:Math.max(0,own.length-3),
       sure:one?sure:[],maybe:(one?maybe:sure.concat(maybe)).slice(0,3),lone,at:Date.now()};
     batchLog({no:id,cp:'dg'},RES[key]);await saveBatch(RES);draw();await sleep(1200);
@@ -84,12 +84,14 @@ function cmpWhat(p){if(p.k==='lone')return ['광고업체 목록에 같은 매�
   if(p.k==='sure0')return [p.why];
   return p.xs.length?p.xs.map(o=>(o.lv==='v'?'[위반] ':'[중요] ')+kShort(o.k)+': '+o.d+(o.t?' — '+o.t:'')):['두 광고의 주요 내용이 같습니다.'];}
 const CMPLB={v:'위반',i:'중요',w:'확인 필요',ok:'같음'};
+/* 비교 표에 보여 줄 두 주소 — 같은 매물로 맞춘 근거를 눈으로 확인 */
+function cmpAddrs(p){const it=p.it;let b='';try{if(it&&p.r&&p.r.bk)b=dgAddrTxt(bankX(p.r.bk),it.detail||'',it.addr||'',it.name||'');}catch(e){}const di=((DGIDX&&DGIDX.items)||[]).find(i=>String(i.id)===String(p.id));const da=(di&&di.addr)||((RES['dg:'+p.id]||{}).addr)||'';return {b,d:da?dgItemAddr(da):''};}
 function drawCmp(){const sec=$('#cmpSec');if(!sec)return;const ps=cmpPairs();sec.hidden=!ps.length;if(!ps.length)return;
   const n=k=>ps.filter(p=>p.k===k).length,nd=ps.filter(p=>p.k==='sure'&&p.lv!=='ok').length;
   $('#cmpSum').textContent='같은 매물 '+(n('sure')+n('sure0'))+'쌍 · 다른 항목 있음 '+nd+' · 같은 매물인지 확인 '+n('maybe')+' · 당근에만 있음 '+n('lone');
-  $('#cmpRows').innerHTML=ps.map(p=>{const it=p.it;const e=it?(it.cp?cpEdit(it,p.r):(p.r&&p.r.gbn?{u:agencyEditUrl(it.no,p.r.gbn),t:'수정 ↗'}:null)):null;
-    const left=it?'<a style="white-space:nowrap" href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(PLN(it))+' '+H(it.no)+'</a>'+(e?'<div class="sm"><a class="ed" data-win="cmp_'+H(it.no)+'" href="'+H(e.u)+'" target="_blank" rel="noopener" style="white-space:nowrap">'+H(e.t)+'</a></div>':'')+'<div class="sm">'+H((p.r&&p.r.title)||it.name||'')+'</div>':'<span class="mut sm">없음</span>';
-    const right='<a style="white-space:nowrap" href="'+H(DG_BASE+'articles/'+p.id)+'" target="_blank" rel="noopener">당근 '+H(p.id)+'</a><div class="sm"><a href="'+H(dgEditUrl(p.id))+'" target="_blank" rel="noopener" style="white-space:nowrap">수정 ↗</a></div><div class="sm">'+H(p.dt)+(p.ident?' <b>['+H(p.ident)+']</b>':'')+'</div>';
+  $('#cmpRows').innerHTML=ps.map(p=>{const it=p.it;const A=cmpAddrs(p);const e=it?(it.cp?cpEdit(it,p.r):(p.r&&p.r.gbn?{u:agencyEditUrl(it.no,p.r.gbn),t:'수정 ↗'}:null)):null;
+    const left=it?'<a style="white-space:nowrap" href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(PLN(it))+' '+H(it.no)+'</a>'+(e?'<div class="sm"><a class="ed" data-win="cmp_'+H(it.no)+'" href="'+H(e.u)+'" target="_blank" rel="noopener" style="white-space:nowrap">'+H(e.t)+'</a></div>':'')+'<div class="sm">'+H((p.r&&p.r.title)||it.name||'')+'</div>'+(A.b?'<div class="sm mut">'+H(A.b)+'</div>':''):'<span class="mut sm">없음</span>';
+    const right='<a style="white-space:nowrap" href="'+H(DG_BASE+'articles/'+p.id)+'" target="_blank" rel="noopener">당근 '+H(p.id)+'</a><div class="sm"><a href="'+H(dgEditUrl(p.id))+'" target="_blank" rel="noopener" style="white-space:nowrap">수정 ↗</a></div><div class="sm">'+H(p.dt)+(p.ident?' <b>['+H(p.ident)+']</b>':'')+'</div>'+(A.d?'<div class="sm mut">'+H(A.d)+'</div>':'');
     return '<tr><td class="n"><span class="chip '+(p.lv==='ok'?'r':p.lv)+'">'+H(CMPLB[p.lv])+'</span><div class="sm mut">'+H(CMPN[p.k])+'</div></td><td>'+left+'</td><td>'+right+'</td><td><ul class="iss">'+cmpWhat(p).map(t=>'<li>'+H(t)+'</li>').join('')+'</ul></td></tr>';}).join('');
   document.querySelectorAll('#cmpRows a.ed').forEach(armEditLink);}
 function counts(){const c={all:B.items.length,v:0,i:0,w:0,ok:0,err:0,done:0};for(const it of B.items){const k=cls(RES[it.no]);if(k!=='wait'){c[k]++;c.done++;}}return c;}
@@ -341,7 +343,7 @@ function tableDg(){const LB={v:'위반',w:'확인 필요',ok:'통과'};
       {v:dgLines(d).map(o=>'['+o.id+'] '+o.t).join('\n')+(d.more?'\n외 '+d.more+'건':''),s:'wrap'},{v:'당근 보기',link:DG_BASE+'articles/'+d.id},{v:'수정하기',link:dgEditUrl(d.id)}]);});
   return out;}
 function tableCmp(){const out=[['순번','결과','구분','광고업체 매물','당근 매물','다른 항목 · 확인할 것','광고업체 결과','당근 수정'].map(h=>({v:h,s:'head'}))];
-  cmpPairs().forEach((p,i)=>{const it=p.it;out.push([{v:i+1,s:'num'},{v:CMPLB[p.lv],s:p.lv==='ok'?'ok':p.lv},CMPN[p.k],it?PLN(it)+' '+it.no+' '+((p.r&&p.r.title)||it.name||''):'없음',p.id+' '+p.dt+(p.ident?' ['+p.ident+']':''),{v:cmpWhat(p).join('\n'),s:'wrap'},
+  cmpPairs().forEach((p,i)=>{const it=p.it;const A=cmpAddrs(p);out.push([{v:i+1,s:'num'},{v:CMPLB[p.lv],s:p.lv==='ok'?'ok':p.lv},CMPN[p.k],{v:(it?PLN(it)+' '+it.no+' '+((p.r&&p.r.title)||it.name||''):'없음')+(A.b?'\n'+A.b:''),s:'wrap'},{v:p.id+' '+p.dt+(p.ident?' ['+p.ident+']':'')+(A.d?'\n'+A.d:''),s:'wrap'},{v:cmpWhat(p).join('\n'),s:'wrap'},
     it?{v:'결과 보기',link:APPBASE()+(it.cp?'?'+it.cp+'=':'?no=')+it.no}:'',{v:'수정하기',link:dgEditUrl(p.id)}]);});
   return out;}
 $('#copyBtn').addEventListener('click',async()=>{

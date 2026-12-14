@@ -274,6 +274,10 @@ function dgAddrBank(x,detail,addr2,name2){const f=(x&&x.fields)||{};const a=dgAd
 function dgAddrCmp(a,b){if(!a||!b||!a.jb||!b.jb)return null;if(a.umd!==b.umd||a.jb!==b.jb)return 'no';
   if(a.bd&&b.bd&&a.bd!==b.bd)return 'no';if(!dgFlOk(a.fl,b.fl))return 'no';
   const hn=h=>String(h||'').replace(/^([A-Z]?)0+(?=\d)/,'$1');if(a.ho&&b.ho){const ha=(a.hos&&a.hos.length?a.hos:[a.ho]).map(hn),hb=(b.hos&&b.hos.length?b.hos:[b.ho]).map(hn);return ha.some(h=>hb.includes(h))?'ho':'no';}return 'same';}
+/* 화면·엑셀에 보여 줄 주소 — 광고업체 쪽(소재지 + 단지명 괄호 지번 + 동·층·호), 당근 쪽(중개소 목록 주소에서 도 이름만 뺌) */
+function dgAddrTxt(x,detail,addr2,name2){const f=(x&&x.fields)||{};const a=dgAddrBank(x,detail,addr2,name2);let s=String(f['소재지']||addr2||'').replace(/^(경기도?|서울(?:특별시)?|인천(?:광역시)?|[가-힣]+광역시|[가-힣]+특별자치(?:시|도))\s+/,'').trim();
+  if(a.jb&&s.indexOf(a.jb)<0)s+=' '+a.jb;const u=[a.bd?a.bd+'동':'',a.fl?a.fl+'층':'',a.ho?a.ho+'호':''].filter(Boolean).join(' ');return (s+(u?' · '+u:'')).trim();}
+function dgItemAddr(s){return String(s||'').replace(/(^|\s)(경기도|서울특별시|인천광역시|[가-힣]+광역시|[가-힣]+특별자치(?:시|도))\s+/,'$1').trim();}
 function dgAddrFind(x,items,detail,addr2,name2){
   const rows=(items||[]).filter(it=>it&&it.addr);if(!rows.length)return null;
   const a=dgAddrBank(x,detail,addr2,name2);if(!a.jb)return null;const k=dgBankKey(x);
@@ -337,4 +341,4 @@ function dgReview(x,dx,S){
   return {r,cm:{keep,diff}};
 }
 
-if(typeof module!=='undefined')module.exports={dgJbParen,dgAddrOf,dgAddrBank,dgAddrCmp,dgAddrFind,dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};
+if(typeof module!=='undefined')module.exports={dgAddrTxt,dgItemAddr,dgJbParen,dgAddrOf,dgAddrBank,dgAddrCmp,dgAddrFind,dgEditUrl,dgIdOk,dgMatch,dgFindMatch,aptDongOf,dongNo,dgIdent,dgPost,dgReview,dgArticleId,dgBizId,dgMan,dgDeal,daangnExtract,dgCard,dgBankKey,dgCandidates,dgVerify,dgPriceEq,dgFloorEq};

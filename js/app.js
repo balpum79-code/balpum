@@ -272,7 +272,9 @@ function dgRender(no,x,res,note){
   const idb=(t,v)=>v?'<b style="background:var(--pan);border-radius:6px;padding:2px 8px;white-space:nowrap">'+H(t)+' '+H(v)+'</b> ':'';
   $('#dgHead').innerHTML='<b>당근 '+H(id)+'</b> '+(sure?idb('',m.ident):idb(SRCN(1),m.bident)+idb('당근',m.ident))+H((dx.title||'').replace(/\s*\|.*$/,''))+' '+(tot+tw+tr||'<span class="chip r">통과</span>')+(sure?'':' <span class="chip w">'+SRCN()+'와 같은 매물인지 확인 필요</span>')+
     ' <a href="'+H(DG_BASE+'articles/'+id)+'" target="_blank" rel="noopener">당근에서 보기 ↗</a> <a href="'+H(dgEditUrl(id))+'" target="_blank" rel="noopener">'+(sure?'당근에서 수정 ↗':'이 당근 매물('+H(m.ident||id)+') 수정 ↗')+'</a>';
-  $('#dgCmp').innerHTML=cm.keep.length?(sure?'':'<p class="sm" style="margin:10px 0 0"><b>같은 매물이라면</b> 아래처럼 다릅니다(확인 전이라 위반으로 세지 않음).</p>')+'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>'+SRCN(1)+'</th><th>당근</th><th>판정</th></tr></thead><tbody>'+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
+  const bAddr=dgAddrTxt(x,(LS.get('bankDetail',{})||{})[no]||''),dAddr=res.dgAddr?dgItemAddr(res.dgAddr):(((dx.fields||{})['지번']||'')+((dx.fields||{})['층']?' · '+String((dx.fields||{})['층']).split('/')[0].trim():'')).trim();
+  const addrRow='<tr><td>주소</td><td>'+H(bAddr||'-')+'</td><td>'+H(dAddr||'-')+'</td><td><span class="mut sm">'+(sure&&res.byAddr?'주소로 확인':'참고')+'</span></td></tr>';
+  $('#dgCmp').innerHTML=cm.keep.length?(sure?'':'<p class="sm" style="margin:10px 0 0"><b>같은 매물이라면</b> 아래처럼 다릅니다(확인 전이라 위반으로 세지 않음).</p>')+'<div class="scroll" style="margin-top:10px"><table class="cmp"><thead><tr><th>항목</th><th>'+SRCN(1)+'</th><th>당근</th><th>판정</th></tr></thead><tbody>'+addrRow+cm.keep.map(rw=>'<tr'+(rw.j?' class="diff '+rw.j.lv+'"':'')+'><td>'+H(rw.k)+'</td><td>'+H(rw.vals[0]??'-')+'</td><td>'+H(rw.vals[1]??'-')+'</td><td>'+(rw.j?'<span class="chip '+rw.j.lv+'">'+LVN[rw.j.lv]+'</span>':(rw.vals[0]!=null&&rw.vals[1]!=null?'<span class="mut sm">'+(rw.diff?'표기만 다름':'같음')+'</span>':''))+'</td></tr>').join('')+'</tbody></table></div>':'';
   $('#dgSum').textContent='당근 광고 지적 사항 '+r.out.length+'건';$('#dgFind').innerHTML=findingsHTML(r);$('#dgDet').open=!!(cc.v||cc.i||cc.w);
   if(sure){
     dgMsg((res.confirmed?'사장님이 같은 매물로 확인해 둔 당근 매물입니다.'+(m.level==='no'?' <b style="color:var(--red)">다만 '+H((m.why||[]).join(', '))+' — 같은 매물이 맞다면 한쪽 광고가 틀린 것입니다.</b>':''):(note||(res.byAddr?'당근 중개소 목록에서 주소('+H(res.byAddr)+')가 같은 매물을 찾아 함께 검수했습니다.':'면적·건물·동·층·가격이 모두 같은 당근 매물을 찾아 함께 검수했습니다.')))+
@@ -306,6 +308,7 @@ async function dgStart(no,x,opt){
   const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건)';
   const res=await dgFindMatch(x,items,dgFetch,{pair:dgPairs()[no],not:dgNots()[no]||[],detail:(LS.get('bankDetail',{})||{})[no]||'',cancelled:()=>run!==DGRUN,pause:()=>new Promise(r=>setTimeout(r,400))});
   if(!res||run!==DGRUN)return;
+  if(res.id){const it=items.find(i=>String(i.id)===String(res.id));res.dgAddr=it&&it.addr||'';}
   if(res.level!=='none'){dgRender(no,x,res);return;}
   dgBtn((opt&&opt.force)||Date.now()-idx.at<120000?'none':'retry');
   const nr=(res.near||[]).slice(0,3);
