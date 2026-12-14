@@ -34,3 +34,4 @@ summary{cursor:pointer;font-weight:700;font-size:18px}
 .src a,.kbl a{white-space:nowrap}
 button.x{min-height:32px;padding:0 10px;font-size:14px;border-color:var(--line);font-weight:600}
 button.x[data-armed]{border-color:var(--red);color:var(--red)}
+p{word-break:keep-all;overflow-wrap:anywhere}
