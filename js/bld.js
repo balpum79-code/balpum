@@ -156,10 +156,10 @@ function bldJudge(P,D,x){
     const hu=[...new Set(hr.map(e=>[e.mainPurpsCdNm,e.etcPurps].filter(Boolean).join(' · ')).filter(Boolean))];if(hu.length){regUse=hu.map(u=>u+' ('+ho+'호 전유부)');unitUse=true;}}}
   /* 건물 일부(호실·층) 광고를 표제부(건물 전체 용도)와 대조할 때는 근린생활시설 1종·2종을 가리지 않음 — 층·호실 용도로 따로 대조(R5·전유부) */
   const gen=c=>{const o=new Set(c);if(o.has('근생1')||o.has('근생2')){o.delete('근생1');o.delete('근생2');o.add('근생');}return o;};const coarse=!P.whole&&!unitUse;
-  /* 집합건축물 일부(호실)인데 호실 용도를 못 찾았으면 표제부(건물 주용도)로는 "주거로 광고했는데 건물에 주거 용도가 없는" 경우만 지적 — 오피스텔·주상복합 건물의 상가 호실을 "업무시설과 다름"으로 잡지 않게 */
+  /* 집합건축물 일부(호실)인데 호실 용도를 못 찾았으면, 상가·사무실로 광고한 호실은 표제부(건물 주용도)와 다르다고 잡지 않음 — 오피스텔·주상복합 건물의 상가 호실을 "업무시설과 다름"으로 잡던 것 */
   const collPart=!P.whole&&!unitUse&&mains.some(bldColl);
   {let ok=bldUseOk(coarse?gen(bldUseCls(uv)):bldUseCls(uv),coarse?gen(bldUseCls(regUse.join(' '))):bldUseCls(regUse.join(' ')));
-   if(ok===false&&collPart){const a0=bldUseCls(uv),r0=bldUseCls(regUse.join(' '));const resA=a0.has('공동')||a0.has('단독'),resR=r0.has('공동')||r0.has('단독');if(!(resA&&!resR))ok=null;}rows.push({k:unitUse?'건축물 용도(호실)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
+   if(ok===false&&collPart){const a0=bldUseCls(uv);const resA=a0.has('공동')||a0.has('단독');if(!resA)ok=null;} /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
     if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK,bk:BK,av:uv});}
   // 관리비 확인 불가 사유(단독주택 가목)인데 대장이 다가구·다중주택
   {const reg=regUse.join(' ');const fc=((P.fee&&P.fee.raw)||'')+' '+(P.feeCtx||'');
