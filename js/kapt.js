@@ -62,7 +62,7 @@ function kaptErrText(e){if(!e)return '';if(e==='NOMATCH')return '이 동의 K-ap
 /* K-apt 바로가기 — 그 단지·그 달의 "우리단지 관리비등 조회" 화면을 바로 연다(selectKapt.do가 단지를 고른 뒤 조회 화면으로 넘김, 2026.12.15 확인) */
 function kaptLink(K){if(!K||!/^A\d{8}$/.test(String(K.code||''))||!/^\d{10}$/.test(String(K.bjd||'')))return '';const ym=String(K.ym||'').replace(/\D/g,'').slice(0,6);
   return 'https://www.k-apt.go.kr/cmmn/selectKapt.do?go_url=/apiinfo/goApiInfoSearch.do&bjd_code='+K.bjd+'&kapt_code='+K.code+(/^\d{6}$/.test(ym)?'&search_date='+ym:'');}
-function kaptHow(name,ymT,items){const m=String(ymT||'').match(/(\d{4})\D?(\d{1,2})/);const ym=m?m[1]+'년 '+(+m[2])+'월':'해당 월';return 'K-apt(www.k-apt.go.kr) [관리비] → [우리단지 관리비등 조회] → 단지명 "'+name+'" 조회·선택 → 오른쪽 위 '+ym+' 고르고 [발생월 기준 조회] → "관리비(금액)" 표에서 [+ 개별사용료] → '+items.map(n=>({전기:'전기료',수도:'수도료',가스:'가스사용료',난방:'난방비·급탕비'})[n]||n).join('·')+'. 금액이 있으면 관리비에 들어가고, 0원이면 세대가 따로 냅니다.';}
+function kaptHow(name,ymT,items){const m=String(ymT||'').match(/(\d{4})\D?(\d{1,2})/);const ym=m?m[1]+'년 '+(+m[2])+'월':'해당 월';return 'K-apt(www.k-apt.go.kr) [관리비] → [우리단지 관리비등 조회] → [단지명]에 '+name+' 넣고 조회·선택 → 오른쪽 위 '+ym+' 고르고 [발생월 기준 조회] → 관리비(금액) 표에서 [+ 개별사용료] → '+items.map(n=>({전기:'전기료',수도:'수도료',가스:'가스사용료',난방:'난방비·급탕비'})[n]||n).join('·')+'. 금액이 있으면 관리비에 들어가고, 0원이면 세대가 따로 냅니다.';}
 /* 광고(P.fee)와 K-apt(K)를 대조 → 대조 표 줄(rows)과 지적(out) */
 function kaptJudge(P,K){
   const k='관리비 포함 비목(K-apt)';if(!K||K.off)return null;
