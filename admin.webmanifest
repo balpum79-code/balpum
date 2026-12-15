@@ -1,0 +1,18 @@
+{
+  "name": "매물광고 검수기 관리",
+  "short_name": "검수기 관리",
+  "description": "사무소별 사용 코드·사용 기한 관리",
+  "lang": "ko",
+  "id": "admin.html",
+  "start_url": "admin.html",
+  "scope": "admin.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "icons/admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/admin-mask-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/admin-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
