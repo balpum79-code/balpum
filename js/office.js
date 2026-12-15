@@ -6,7 +6,7 @@
    - OFFICE_URL이 비어 있으면 이 기능은 꺼져 있고 예전처럼 확장 프로그램 설정(설정 코드)을 씀 */
 let OFFICE_URL='https://script.google.com/macros/s/AKfycbzWVxJ4t6VaJ52TF-FqVL4Q87ppcAy-Wi6ACvr_3yKR8K9c05Y2rBEygs_0alETUmcJfA/exec'; /* 대표님 구글 시트 "검수기 사무소 설정"의 Apps Script 웹 앱(2026.12.15 배포, 실행 나·액세스 모든 사용자) */
 function officeSetUrl(u){OFFICE_URL=String(u||'');} /* 시험용 */
-const OFFICE_FIELDS=['name','ceo','regno','phones','addr','agents','assistants','cps','daangn','serve','fos','daara','naver','bldKey'];
+const OFFICE_FIELDS=['name','ceo','regno','phones','addr','agents','assistants','cps','daangn','serve','fos','daara','naver','bldKey','vwKey'];
 const OF_LS='balpum.office';
 const ofNorm=c=>String(c||'').trim().toUpperCase().replace(/\s+/g,'');
 async function ofHex(s){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}

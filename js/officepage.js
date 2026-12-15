@@ -3,20 +3,22 @@
 const $=s=>document.querySelector(s);
 const ADS=['부동산뱅크','부동산써브','부동산포스','이실장(매경)','산업부동산'];
 const ALIAS={'이실장':'이실장(매경)','매경부동산':'이실장(매경)','매경':'이실장(매경)'};
-const F={oName:'name',oCeo:'ceo',oReg:'regno',oPh:'phones',oAddr:'addr',oAg:'agents',oAs:'assistants',oDg:'daangn',oSv:'serve',oFos:'fos',oDa:'daara',oBld:'bldKey'};
+const F={oName:'name',oCeo:'ceo',oReg:'regno',oPh:'phones',oAddr:'addr',oAg:'agents',oAs:'assistants',oDg:'daangn',oSv:'serve',oFos:'fos',oDa:'daara',oBld:'bldKey',oVw:'vwKey'};
 let CO={},CODE='',MODE='',NAVER='';
 function status(t,err){const s=$('#status');s.textContent=t||'';s.classList.toggle('err',!!err);}
 $('#cpsBox').innerHTML=ADS.map((n,i)=>'<label><input type="checkbox" class="cp" value="'+n+'" id="cp'+i+'"> '+n+'</label>').join('');
 function cpsList(raw){raw=String(raw||'').trim();if(raw==='-')return [];return [...new Set(raw.split(/[,，]/).map(x=>x.trim()).filter(x=>x&&x!=='-').map(x=>ALIAS[x]||x))];}
 function fill(d){for(const [id,k] of Object.entries(F))$('#'+id).value=d[k]||'';
-  const v=cpsList(d.cps);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!ADS.includes(x)).join(', ');NAVER=d.naver||'';}
+  const v=cpsList(d.cps);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!ADS.includes(x)).join(', ');NAVER=d.naver||'';
+  /* 브이월드 키: 저장된 값이 없으면 이 PC에 넣어 둔 키를 불러와 보여 줌(저장하면 모든 PC에 적용) */
+  if(!d.vwKey){let pc='';try{pc=JSON.parse(localStorage.getItem('balpum.vwKey')||'""')||'';}catch(e){}if(pc){$('#oVw').value=pc;$('#vwHint').insertAdjacentHTML('afterbegin','<b>이 PC에 넣어 둔 키를 불러왔습니다 — 저장하면 모든 PC에 적용됩니다.</b> ');}}}
 function read(){const o={};for(const [id,k] of Object.entries(F))o[k]=$('#'+id).value.trim();
   const v=[...document.querySelectorAll('.cp:checked')].map(c=>c.value).concat($('#cpsEtc').value.split(/[,，]/).map(x=>x.trim()).filter(x=>x&&x!=='-'));o.cps=v.length?[...new Set(v)].join(','):'-';
   o.daangn=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1]||'';
   o.serve=(o.serve.replace(/^https?:\/\//,'').match(/^([\w-]{3,40})\.serve\.co\.kr/)||o.serve.match(/[?&]bi=([\w-]{3,40})/)||o.serve.match(/^([\w-]{3,40})$/)||[])[1]||'';if(o.serve==='www')o.serve='';
   o.fos=(o.fos.match(/sale_list_agency\.php\?\S*?PK_ID=(\d{2,9})/i)||o.fos.match(/^(\d{2,9})$/)||[])[1]||'';
   o.daara=(o.daara.match(/land\.daara\.co\.kr\/article\/list\.php\?\S*?user_id=([A-Za-z0-9_.\-]{2,40})/i)||o.daara.match(/^([A-Za-z0-9_.\-]{2,40})$/)||[])[1]||'';
-  o.bldKey=o.bldKey.replace(/\s+/g,'');o.naver=NAVER;return o;}
+  o.bldKey=o.bldKey.replace(/\s+/g,'');o.vwKey=o.vwKey.replace(/\s+/g,'').toUpperCase();o.naver=NAVER;return o;}
 const ERR={AUTH:'사무소 설정 비밀번호가 맞지 않습니다.',LOCKED:'비밀번호를 여러 번 틀려 1시간 동안 저장할 수 없습니다.',NET:'저장소에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',OFF:'사무소 설정 자동 반영이 아직 꺼져 있습니다.',BLOB:'내용이 너무 깁니다.'};
 function setMode(m){MODE=m;$('#pinNew').hidden=$('#pinNew2').hidden=m!=='create';$('#pinCur').hidden=$('#chgBox').hidden=m!=='edit';
   $('#pinHelp').textContent=m==='create'?'이 사무소 설정을 처음 저장합니다. 앞으로 바꿀 때 쓸 비밀번호를 정하세요(직원에게 알려 주지 마세요).':'저장된 사무소 설정이 있습니다. 바꾸려면 사무소 설정 비밀번호를 넣고 저장하세요.';}
@@ -30,9 +32,10 @@ async function load(){
   $('#of').hidden=false;}
 $('#of').addEventListener('submit',async e=>{e.preventDefault();const d=read();
   if(!d.name){$('#msg').textContent='중개사무소 명칭을 넣어 주세요.';$('#oName').focus();return;}
+  if(d.vwKey&&!/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(d.vwKey)){$('#msg').textContent='브이월드 인증키 모양(1A2B3C4D-…-…-…-…)이 아닙니다. 다시 확인해 주세요.';$('#oVw').focus();return;}
   let pin='';if(MODE==='create'){const a=$('#p1').value,b=$('#p2').value;if(a.length<4){$('#msg').textContent='비밀번호는 4자 이상으로 정하세요.';$('#p1').focus();return;}if(a!==b){$('#msg').textContent='두 번 넣은 비밀번호가 다릅니다.';return;}pin=a;}
   else{pin=$('#pc').value;if(!pin){$('#msg').textContent='사무소 설정 비밀번호를 넣어 주세요.';$('#pc').focus();return;}}
-  $('#save').disabled=true;$('#msg').textContent='저장하는 중…';
+  $('#save').disabled=true;$('#msg').textContent='저장하는 중… (저장소가 쉬고 있었으면 20초쯤 걸릴 수 있습니다)';
   const r=await officePut(CODE,pin,d);$('#save').disabled=false;
   if(r.ok){$('#msg').textContent='저장했습니다. 이 사무소의 모든 PC에 반영됩니다(각 PC에서 검수 화면을 새로 열 때, 1분 안쪽).';$('#p1').value=$('#p2').value=$('#pc').value='';setMode('edit');}
   else $('#msg').textContent=ERR[r.err]||('저장하지 못했습니다('+r.err+').');});
