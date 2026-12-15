@@ -31,7 +31,7 @@ async function licCheck(co,codeOverride){
   const L=await licLoad();
   if(!L){
     let last=null;try{last=JSON.parse(localStorage.getItem(LIC_OK)||'null');}catch(e){}
-    if(code&&last&&last.h===await licHash(code)&&Date.now()-last.at<3*24*3600*1000)return {ok:true,state:'offline',batch:!!last.b};
+    if(code&&last&&last.h===await licHash(code)&&Date.now()-last.at<3*24*3600*1000){if(typeof officeSync==='function'&&co)await officeSync(co,code);return {ok:true,state:'offline',batch:!!last.b};}
     if(!code&&today<=LIC_GRACE_DEFAULT)return {ok:true,state:'grace',until:LIC_GRACE_DEFAULT};
     return {ok:false,state:'offline-block'};
   }
@@ -43,6 +43,7 @@ async function licCheck(co,codeOverride){
   if(e.exp&&today>e.exp){await licVwSync(null);return {ok:false,state:'expired',exp:e.exp};}
   const batch=e.b!==false;
   await licVwSync(e,code);
+  if(typeof officeSync==='function'&&co)await officeSync(co,code); /* 사무소 설정(대표가 저장한 회사 기준값) 받아 합침 — office.js */
   try{localStorage.setItem(LIC_OK,JSON.stringify({h,at:Date.now(),b:batch}));}catch(x){}
   return {ok:true,state:'ok',exp:e.exp||'',batch};
 }

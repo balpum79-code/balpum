@@ -448,6 +448,7 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
+  if(typeof officeOn==='function'&&officeOn()){$('#officeLink').hidden=false;$('#noco').innerHTML='<b>회사 기준값이 비어 있습니다.</b> 우리 사무소 광고를 등록 정보(명칭·등록번호·신고 전화번호·소속공인중개사)와 대조하려면 대표가 <a href="office.html">사무소 설정</a>에 한 번 저장해 주세요. 저장하면 이 사무소의 모든 PC에 저절로 채워집니다(사용 코드가 들어 있는 PC). 다른 사무소 광고는 매물 화면의 중개사 정보로 대조하므로 상관없습니다.';}
   if(hasExt&&!(CO&&String(CO.name||'').trim()))$('#noco').hidden=false;
   /* 확장 프로그램 2개(스토어판 + 압축 풀어 올린 것 등) → 설정·화면 읽기가 엇갈림 */
   if(hasExt)extCount().then(vs=>{if(vs.length<2)return;const el=$('#dupext');if(!el)return;el.hidden=false;el.innerHTML='<b>이 크롬에 검수기 확장 프로그램이 '+vs.length+'개 설치되어 있습니다('+H(vs.join(', '))+').</b> 둘이 서로 대답해서 회사 기준값이 비어 보이거나 "이 화면 검수"가 "읽어 온 화면이 없습니다"로 끝날 수 있습니다. 크롬 주소창에 <code>chrome://extensions</code>를 넣고, 크롬 웹 스토어판(ID jbiipdihilieaelakcihjjgohaincbko)만 남기고 나머지 "부동산 매물광고 검수기"는 <b>삭제</b>하세요.';}).catch(()=>{});
