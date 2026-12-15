@@ -17,7 +17,7 @@ $('#page').addEventListener('click',()=>{const b=$('#page');b.disabled=true;b.te
   catch(e){b.disabled=false;b.textContent='이 화면 검수';}});
 Promise.all([loadMe(),loadCompany()]).then(([me,co])=>{
   let h=me?'검수자: '+H(me):'처음이면 <a href="#" class="setme">설정</a>에서 이름을 넣어 주세요.';
-  if(companyEmpty(co)&&!String(co.license||'').trim())h='<b>처음 쓰시나요?</b> <a href="#" class="openapp">검수 화면</a>을 열어 사용 코드를 넣어 주세요. 회사 정보는 대표가 설정에 저장한 값이 저절로 들어옵니다.<br>'+h;
+  if(companyEmpty(co)&&!String(co.license||'').trim())h='<b>처음이면</b> <a href="#" class="setme">설정</a>에서 사용 코드와 이름을 넣어 주세요.';
   $('#me').innerHTML=h;document.querySelectorAll('.setme').forEach(s=>s.addEventListener('click',e=>{e.preventDefault();chrome.runtime.openOptionsPage();}));document.querySelectorAll('.openapp').forEach(s=>s.addEventListener('click',e=>{e.preventDefault();open('');}));});
 function draw(){loadHistory().then(h=>{
   $('#clear').hidden=!h.length;
