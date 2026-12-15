@@ -80,7 +80,7 @@ function render(no,x,r,url){
     if(!RERENDER){PREV=key?lastOf(k,key):null;if(key)lastPut(k,key,cur);}drawDiff(PREV,cur);}
   /* 검수 기록(최근 30건)·점검 기록(월별 보고서) — 모든 업체 */
   {const k=typeof platOf==='function'?platOf(site,x):'bank';const ti=$('#pTitle').textContent;
-    if(/^\d{5,12}$/.test(String(no||''))&&!/^(zb|db|pp|blog|paste)$/.test(site.id)){try{Promise.resolve(saveHistory({no:String(no),k,title:(k==='bank'?'':'['+(PLATN[k]||site.name)+'] ')+ti,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}}
+    if(/^\d{5,12}$/.test(String(no||''))&&!/^(zb|db|pp|blog|paste|da)$/.test(site.id)){try{Promise.resolve(saveHistory({no:String(no),k,title:(k==='bank'?'':'['+(PLATN[k]||site.name)+'] ')+ti,at:stamp(CUR.at),v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,by:ME})).then(drawHist);}catch(e){}}
     if(typeof logAdd==='function'&&!FROMHIST&&!RERENDER){const rk={v:0,w:1,r:2};logAdd({no:no||'',k,ti,v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,f:r.maxV||0,fw:r.maxW||0,by:ME,s:'one',ids:r.out.filter(o=>o.lv==='v'||o.lv==='w').map(o=>o.id),top:r.out.filter(o=>o.lv!=='r').sort((a,b)=>rk[a.lv]-rk[b.lv]).map(o=>'['+o.id+'] '+o.t)});if(typeof REPFILL==='function')REPFILL();}}
 }
 /* 건축물대장 대조 칸 */
@@ -100,7 +100,7 @@ function drawBld(J){
 function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('click',()=>{const v=bldKeyNorm($('#bldKeyIn').value);if(v.length<20){$('#bldKeyMsg').textContent='인증키를 확인해 주세요(공공데이터포털 마이페이지 → 일반 인증키).';return;}LS.set('bldKey',v);$('#bldKeyMsg').textContent='저장했습니다. "고친 뒤 다시 검수"를 누르면 대장과 대조합니다.';});}
 /* 매물번호·링크 → 어느 업체인지. 링크·"포스 123" 같은 앞말이 있으면 그대로, 숫자만 있으면 자릿수 + 설정의 광고업체로 고름.
    부동산뱅크(1로 시작 9자리) · 이실장/매경(9자리, 뱅크와 겹침) · 부동산써브(3으로 시작 9자리) · 부동산포스(8자리 안팎) · 당근(6~8자리) · 네이버(10자리) */
-const CPN={nv:'네이버부동산',bank:'부동산뱅크',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',naver:'네이버'};
+const CPN={nv:'네이버부동산',bank:'부동산뱅크',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',da:'산업부동산',dg:'당근',naver:'네이버'};
 /* 광고업체 칸이 비어 있고 회사 정보가 있으면 예전 설정 — 부동산뱅크로 봄. '-'는 고른 업체 없음 */
 function cpsLegacyBank(){return !String((CO&&CO.cps)||'').trim()&&!!String((CO&&CO.name)||'').trim();}
 function cpsHas(n){return String((CO&&CO.cps)||'').split(/[,，]/).map(x=>x.trim()).includes(n);}
@@ -113,18 +113,19 @@ function noKind(v){v=String(v||'').trim();if(!v)return null;
   {const fo=typeof fosNoOf==='function'?fosNoOf(v):'';if(fo)return {k:'fos',no:fo};}
   {const mk=typeof mkNoOf==='function'?mkNoOf(v):'';if(mk)return {k:'mk',no:mk};}
   if(/^(?:부동산)?뱅크\s*[:#]?\s*\d{6,12}$/.test(v))return {k:'bank',no:v.replace(/\D/g,'')};
+  {const m2=v.match(/^(?:산업부동산|산업|다아라)\s*[:#]?\s*(\d{5,10})$/);if(m2)return {k:'da',no:m2[1],url:daViewUrl(m2[1])};}
   const d=v.replace(/\D/g,'');
   const bankU=cpsLegacyBank()||cpsHas('부동산뱅크'),mkU=/이실장|매경/.test(String((CO&&CO.cps)||'')),fosU=cpsHas('부동산포스'),dgU=!!String((CO&&CO.daangn)||'').trim();
   if(/^1\d{8}$/.test(d)){if(mkU&&!bankU)return {k:'mk',no:d};if(mkU&&bankU)return {k:'ask',no:d,c:['bank','mk']};return {k:'bank',no:d};}
   if(/^3\d{8}$/.test(d))return {k:'sv',no:d};
   if(/^\d{10}$/.test(d))return {k:'naver',no:d};
-  if(/^\d{7,8}$/.test(d)){if(fosU&&!dgU)return {k:'fos',no:d};if(fosU&&dgU)return {k:'ask',no:d,c:['fos','dg']};return {k:'dg',no:d};}
+  if(/^\d{7,8}$/.test(d)){const daU=cpsHas('산업부동산');const c=[fosU?'fos':'',daU?'da':'',dgU?'dg':''].filter(Boolean);if(c.length===1)return c[0]==='da'?{k:'da',no:d,url:daViewUrl(d)}:{k:c[0],no:d};if(c.length>1)return {k:'ask',no:d,c};return {k:'dg',no:d};}
   if(/^\d{6}$/.test(d))return {k:'dg',no:d};
   return d.length>=6?{k:'bank',no:d}:null;}
 /* 같은 자릿수를 쓰는 업체가 둘이면 고르게 함 */
 function askKind(no,c){const s=$('#status');s.classList.remove('err');s.innerHTML='매물번호 '+H(no)+'은 어느 업체 번호인가요? '+c.map(k=>'<button type="button" class="sm" data-k="'+k+'" style="margin-left:6px;white-space:nowrap">'+H(CPN[k])+'</button>').join('')+' <span class="sm mut">(매물 링크를 붙여넣으면 고르지 않고 바로 검수합니다)</span>';
   s.querySelectorAll('button[data-k]').forEach(b=>b.addEventListener('click',()=>runKind({k:b.dataset.k,no})));}
-function runKind(k){if(/^(zb|db|pp|blog)$/.test(k.k))return runUrl(k);if(k.k==='dg')return runDg(k.no);if(k.k==='sv')return runSv(k.no);if(k.k==='fos'||k.k==='mk')return runCp(k.k,k.no);if(k.k==='ask')return askKind(k.no,k.c);
+function runKind(k){if(k.k==='da'&&!k.url)k=Object.assign({},k,{url:daViewUrl(k.no)});if(/^(zb|db|pp|blog|da)$/.test(k.k))return runUrl(k);if(k.k==='dg')return runDg(k.no);if(k.k==='sv')return runSv(k.no);if(k.k==='fos'||k.k==='mk')return runCp(k.k,k.no);if(k.k==='ask')return askKind(k.no,k.c);
   if(k.k==='naver')return runNv(k.no);
   return run(k.no);}
 async function runAny(v){const k=noKind(v);
@@ -259,7 +260,7 @@ $('#again').addEventListener('click',async()=>{if(!CUR)return;const st=CUR.site|
   if((st.id==='fos'||st.id==='mk')&&CUR.no&&!CUR.x.generic){runCp(st.id,CUR.no);return;}
   if(st.id==='naver'&&CUR.x.plat==='nv'&&CUR.no){runNv(CUR.no);return;}
   if(st.id==='paste'){runPaste();return;}
-  if(/^(zb|db|pp|blog)$/.test(st.id)&&CUR.x.reqUrl){runUrl(platOfUrl(CUR.x.reqUrl));return;}
+  if(/^(zb|db|pp|blog|da)$/.test(st.id)&&CUR.x.reqUrl){runUrl(platOfUrl(CUR.x.reqUrl));return;}
   status('고친 뒤 '+st.name+' 매물 화면에서 다시 "이 화면 검수"를 눌러 주세요(화면을 새로 읽어야 합니다).');});
 $('#type').addEventListener('change',()=>{if(CUR){const sel=$('#type').value;let r=check(CUR.x.text,runPageData_S(),sel==='auto'?CUR.x.type:sel);if(CUR.site&&CUR.site.id==='daangn'&&!CUR.x.generic)r=dgPost(r,CUR.x);if(CUR.site&&CUR.site.id==='serve'&&!CUR.x.generic)r=svPost(r,CUR.x);if(CUR.site&&(CUR.site.id==='fos'||CUR.site.id==='mk')&&!CUR.x.generic)r=cpPost(r,CUR.x);if(CUR.site&&CUR.site.id==='naver'&&CUR.x.plat==='nv')r=nvPost(r,CUR.x);if(CUR.x.from==='paste')r=mediaPost(r,CUR.x.media);const bj=CUR.bld,S0=CUR.S;r=bldPost(r,bj);RERENDER=true;try{render(CUR.no,CUR.x,r,CUR.url);}finally{RERENDER=false;}CUR.S=S0;CUR.bld=bj;drawBld(bj);}});
 /* 지적 "해당 없음" 빼기·되돌리기 → 결과·지난 결과·점검 기록을 함께 고침 */
@@ -317,6 +318,7 @@ async function runUrl(k){
   const nm=(PLATS[k.k]||{}).name||'화면';
   if(!EXT.ready){status('이 PC에 검수기 확장 프로그램이 없어 '+nm+' 화면을 읽을 수 없습니다. 글을 복사해 "광고 글 붙여넣어 검수"를 쓰세요.',true);return;}
   if(!readReady()){status(RDERR.OLDEXT,true);return;}
+  if(k.k==='da'&&!daReady()){status('산업부동산 화면을 읽으려면 확장 프로그램 '+NEED_EXT_DA+' 이상이 필요합니다(지금 '+(EXT.version||'?')+'). 크롬이 곧 저절로 업데이트합니다. 그 전에는 산업부동산 매물 화면에서 "이 화면 검수"를 누르세요.',true);return;}
   $('#no').value=k.url;history.replaceState(null,'','?url='+encodeURIComponent(k.url));
   $('#go').disabled=true;status(nm+' 화면을 읽는 중… "검수 중" 창이 뒤에서 잠깐 열렸다 닫힙니다(최대 40초).');
   try{const g=await readUrlExt(k.url);
@@ -434,7 +436,7 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   if(typeof reportUI==='function')REPFILL=reportUI(()=>String((CO&&CO.name)||''));
   const bankUser=cpsLegacyBank()||/부동산뱅크/.test(String(CO.cps||''));
   if(!hasExt||verLt(EXT.version,NEED_EXT_PAGE)){const t=$('#pageTip');if(t)t.hidden=true;if(!bankUser)$('#empty').insertAdjacentHTML('beforeend','<p class="sm" style="margin:8px 0 0;color:var(--red)">이 PC의 확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"가 보입니다(크롬 웹 스토어판은 자동 업데이트).</p>');}
-  const sp=new URLSearchParams(location.search);const uq=sp.get('url');if(uq&&!LICBLOCK){runAny(uq);return;}const q=sp.get('no'),pq=sp.get('page'),dq=sp.get('dg'),sq=sp.get('sv'),fq=sp.get('fos'),mq=sp.get('mk'),nq=sp.get('nv');
+  const sp=new URLSearchParams(location.search);const uq=sp.get('url');if(uq&&!LICBLOCK){runAny(uq);return;}const q=sp.get('no'),pq=sp.get('page'),dq=sp.get('dg'),sq=sp.get('sv'),fq=sp.get('fos'),mq=sp.get('mk'),nq=sp.get('nv'),daq=sp.get('da');if(daq&&/^\d{5,10}$/.test(daq)&&!LICBLOCK){runKind({k:'da',no:daq});return;}
   if(pq&&!LICBLOCK)runPage(pq);else if(dq&&/^\d{4,10}$/.test(dq)&&!LICBLOCK)runDg(dq);else if(sq&&/^\d{6,12}$/.test(sq)&&!LICBLOCK)runSv(sq);else if(fq&&/^\d{5,10}$/.test(fq)&&!LICBLOCK)runCp('fos',fq);else if(mq&&/^\d{6,12}$/.test(mq)&&!LICBLOCK)runCp('mk',mq);else if(nq&&/^\d{8,12}$/.test(nq)&&!LICBLOCK)runNv(nq);else if(q&&!LICBLOCK){const k=noKind(q);if(k&&/^(naver|sv|fos|dg|mk)$/.test(k.k))runKind(k);else run(k&&k.no?k.no:q);}else $('#no').focus();
 })();
 }

@@ -1,8 +1,8 @@
 /* 회사 기준값은 이 파일에 넣지 않습니다(설치 파일이 인터넷에 공개되므로).
    대표가 설정에서 입력하고 "설정 코드"로 직원 PC에 나눠 줍니다. */
-const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:'',daangn:'',cps:'',bldKey:'',serve:'',fos:'',naver:'',license:''};
+const DEFAULT_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:'',daangn:'',cps:'',bldKey:'',serve:'',fos:'',daara:'',naver:'',license:''};
 /* 네이버 광고업체(쉼표 구분). 비어 있으면 예전 설정 — 부동산뱅크로 봄 */
-const AD_COMPANIES=['부동산뱅크','부동산써브','부동산포스','이실장(매경)','한방'];
+const AD_COMPANIES=['부동산뱅크','부동산써브','부동산포스','이실장(매경)','산업부동산'];
 /* 예전 설정의 '이실장'·'매경부동산'은 같은 업체(매경 계열) → '이실장(매경)' 하나로 */
 const CP_ALIAS={'이실장':'이실장(매경)','매경부동산':'이실장(매경)','매경':'이실장(매경)'};
 /* cps: 쉼표 구분 업체 이름. '-' = 고른 업체 없음. 비어 있으면 — 회사 정보가 있는 예전 설정은 부동산뱅크로, 새로 설치한 PC는 고른 업체 없음 */

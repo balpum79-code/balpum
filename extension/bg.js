@@ -367,7 +367,7 @@ async function fetchPage(u){
 const getLocal=k=>new Promise(res=>chrome.storage.local.get([k],r=>res(r&&r[k])));
 const setLocal=o=>new Promise(res=>chrome.storage.local.set(o,res));
 const delLocal=k=>new Promise(res=>chrome.storage.local.remove(k,res));
-function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80),...(x.cp==='sv'?{cp:'sv',m:String(x.m||'').slice(0,2),pg:x.pg&&typeof x.pg==='object'?{url:String(x.pg.url||'').slice(0,300),text:String(x.pg.text||'').slice(0,9000),fee:String(x.pg.fee||'').slice(0,2000)}:undefined}:(x.cp==='fos'||x.cp==='mk'||x.cp==='nv')?{cp:x.cp}:{})})).filter(x=>/^\d{5,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
+function cleanItems(a){const seen=new Set();return (Array.isArray(a)?a:[]).map(x=>({no:String(x&&x.no||'').replace(/\D/g,''),deal:String(x.deal||'').slice(0,10),kind:String(x.kind||'').slice(0,20),addr:String(x.addr||'').slice(0,40),name:String(x.name||'').slice(0,60),detail:String(x.detail||'').slice(0,80),...(x.cp==='sv'?{cp:'sv',m:String(x.m||'').slice(0,2),pg:x.pg&&typeof x.pg==='object'?{url:String(x.pg.url||'').slice(0,300),text:String(x.pg.text||'').slice(0,9000),fee:String(x.pg.fee||'').slice(0,2000)}:undefined}:(x.cp==='fos'||x.cp==='mk'||x.cp==='nv'||x.cp==='da')?{cp:x.cp}:{})})).filter(x=>/^\d{5,12}$/.test(x.no)&&!seen.has(x.no)&&seen.add(x.no)).slice(0,600);}
 async function needPin(pin){const l=await loadLock();if(!l)throw new Error('NOLOCK');if(!(await checkPin(String(pin||''))))throw new Error('PIN');}
 async function handle(type,p,sender){
   switch(type){
@@ -396,6 +396,7 @@ async function handle(type,p,sender){
     case 'setLicense':{const code=String(p.code||'').trim().toUpperCase().replace(/\s+/g,'');if(!/^BP(-[A-Z0-9]{4}){3}$/.test(code))throw new Error('BADCODE');const co=await loadCompany();if(co.license===code)return true;co.license=code;await new Promise(r=>chrome.storage.sync.set({company:co},r));return true;}
     case 'startBatchList':{if(!(p.auto&&await isAutoTab(sender)))await needPin(p.pin);const items=cleanItems(p.items);if(!items.length)throw new Error('EMPTY');await setLocal({batch:{items,at:Date.now(),results:{}}});return items.length;}
     case 'readUrl':return await readUrl(String(p.url||''));
+    case 'daOffice':return await daOffice(String(p.id||''));
     case 'readPerm':{try{const o=new URL(String(p.url||'')).origin;return READ_ORIGINS.includes(o)?await chrome.permissions.contains({origins:[o+'/*']}):false;}catch(e){return false;}}
     case 'openOptionsAt':{const h=/^[a-z]{2,12}$/.test(String(p.hash||''))?'#'+p.hash:'';chrome.tabs.create({url:chrome.runtime.getURL('options.html')+h});return true;}
     case 'sleep':{const ms=Math.max(0,Math.min(60000,+p.ms||0));await new Promise(r=>setTimeout(r,ms));return true;}
@@ -422,7 +423,7 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
 
 /* ── 다른 플랫폼 매물·블로그 글 읽기 (2.5.0): 직방·다방·피터팬·네이버 블로그. 설정에서 "읽기 허용"을 한 번 눌러야 함(optional_host_permissions).
    창을 열어 화면이 다 그려진 뒤 "이 화면 검수"와 같은 방법(GRAB)으로 읽고, 1분 쉬면 창을 닫음. 판정·칸 읽기는 검수 사이트가 함 ── */
-const READ_ORIGINS=['https://www.zigbang.com','https://www.dabangapp.com','https://www.peterpanz.com','https://m.blog.naver.com','https://blog.naver.com'];
+const READ_ORIGINS=['https://www.zigbang.com','https://www.dabangapp.com','https://www.peterpanz.com','https://m.blog.naver.com','https://blog.naver.com','https://land.daara.co.kr'];
 let rdBusy=false,rdWinId=null,rdIdle=null;
 async function readUrl(u){
   let url;try{url=new URL(u);}catch(e){throw new Error('BADURL');}
@@ -490,9 +491,37 @@ async function readerWin(o){const w=await chrome.windows.create(Object.assign({t
 chrome.tabs.onRemoved.addListener(async id=>{const s=await readerSet();if(s.delete(id)){try{await chrome.storage.session.set({[RD_KEY]:[...s]});}catch(e){}}});
 chrome.runtime.onMessage.addListener((m,sender,send)=>{if(!m||!m.reader||!sender.tab)return;readerSet().then(s=>send({yes:s.has(sender.tab.id),msg:'화면을 읽는 동안만 잠깐 열리는 창입니다. 다 읽으면 저절로 닫힙니다 — 닫지 마세요.'}));return true;});
 /* reader.js는 읽기 권한이 있는 사이트에만 등록(허용한 플랫폼이 바뀌면 다시 등록) */
-const RD_HOSTS=['https://fin.land.naver.com/*','https://realty.daangn.com/*','https://www.serve.co.kr/*','https://www.rfine.kr/*','https://land.mk.co.kr/*','https://www.zigbang.com/*','https://www.dabangapp.com/*','https://www.peterpanz.com/*','https://m.blog.naver.com/*','https://blog.naver.com/*'];
+const RD_HOSTS=['https://fin.land.naver.com/*','https://realty.daangn.com/*','https://www.serve.co.kr/*','https://www.rfine.kr/*','https://land.mk.co.kr/*','https://www.zigbang.com/*','https://www.dabangapp.com/*','https://www.peterpanz.com/*','https://m.blog.naver.com/*','https://blog.naver.com/*','https://land.daara.co.kr/*'];
 async function readerReg(){try{const ok=[];for(const h of RD_HOSTS){if(await chrome.permissions.contains({origins:[h]}))ok.push(h);}
   try{await chrome.scripting.unregisterContentScripts({ids:['balpum-reader']});}catch(e){}
   if(ok.length)await chrome.scripting.registerContentScripts([{id:'balpum-reader',matches:ok,js:['reader.js'],runAt:'document_start',allFrames:false,persistAcrossSessions:true}]);}catch(e){}}
 chrome.runtime.onInstalled.addListener(readerReg);chrome.runtime.onStartup.addListener(readerReg);
 try{chrome.permissions.onAdded.addListener(readerReg);chrome.permissions.onRemoved.addListener(readerReg);}catch(e){}
+
+/* ── 산업부동산(land.daara.co.kr) 중개사무소 매물 목록 (2.5.1): 목록과 쪽 번호가 화면에서 그려짐 →
+   창을 열어 쪽 번호를 눌러 가며 매물번호만 모음(보기만 함, 설정의 "읽기 허용" 필요). 매물 한 건은 readUrl로 읽음 ── */
+function DA_READ(){const ids=[...new Set([...document.querySelectorAll('a[href*="sell_idx="]')].map(a=>((a.getAttribute('href')||'').match(/sell_idx=(\d{5,10})/)||[])[1]).filter(Boolean))];
+  return {ids,name:String(document.title||'').replace(/\s*상세\s*-\s*산업부동산.*$/,'').trim()};}
+function DA_NEXT(n){const box=[...document.querySelectorAll('.page-list,.paging,.pagination')].find(b=>b.offsetParent!==null)||document;
+  const a=[...box.querySelectorAll('a')].find(x=>x.textContent.trim()===String(n));if(a){a.click();return 'page';}
+  const nx=[...box.querySelectorAll('a')].find(x=>/다음|next|›|»|＞|>/i.test((x.textContent||'')+' '+(x.className||'')+' '+(x.getAttribute('title')||'')));if(nx&&box!==document){nx.click();return 'group';}return '';}
+async function daOffice(id){
+  id=String(id||'').trim();if(!/^[A-Za-z0-9_.\-]{2,40}$/.test(id))throw new Error('BADID');
+  const o='https://land.daara.co.kr';if(!(await chrome.permissions.contains({origins:[o+'/*']})))throw new Error('NOPERM');
+  if(rdBusy)throw new Error('BUSY');rdBusy=true;clearTimeout(rdIdle);let winId=null;
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  try{const w=await readerWin({url:o+'/article/list.php?user_id='+encodeURIComponent(id)});winId=w.id;const tabId=w.tabs&&w.tabs[0]&&w.tabs[0].id;if(tabId==null)throw new Error('NOTAB');
+    const t0=Date.now();await sleep(1500);while(Date.now()-t0<30000){let tab;try{tab=await chrome.tabs.get(tabId);}catch(e){throw new Error('CLOSED');}if(tab.status==='complete')break;await sleep(600);}
+    const run=async(func,args)=>{const rs=await chrome.scripting.executeScript({target:{tabId},func,args:args||[]});return rs&&rs[0]&&rs[0].result;};
+    const ids=[];let name='',prev='';
+    for(let p=1;p<=80;p++){
+      let got=null;for(let k=0;k<14;k++){await sleep(p===1&&k===0?1200:700);const r=await run(DA_READ);if(r&&r.ids.length&&(p===1||r.ids[0]!==prev)){got=r;break;}}
+      if(!got)break;name=name||got.name;prev=got.ids[0];
+      const add=got.ids.filter(x=>!ids.includes(x));ids.push(...add);if(!add.length||ids.length>=1500)break;
+      const nx=await run(DA_NEXT,[p+1]);if(!nx)break;}
+    return {name,ids};
+  }finally{rdBusy=false;if(winId!=null){try{await chrome.windows.remove(winId);}catch(e){}}}
+}
+/* 도구 모음 아이콘에 마우스를 올리면 버전이 보이게(2.5.1) */
+function setActTitle(){try{chrome.action.setTitle({title:'매물광고 검수 (이 화면 검수) · 버전 '+chrome.runtime.getManifest().version});}catch(e){}}
+chrome.runtime.onInstalled.addListener(setActTitle);chrome.runtime.onStartup.addListener(setActTitle);setActTitle();

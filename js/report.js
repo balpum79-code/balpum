@@ -3,8 +3,8 @@
    과태료 사전통지 때 "평소 광고를 점검해 왔다"는 자료로 쓸 수 있게 날짜·매물·결과·주요 지적·검수자를 남긴다.
    광고 원문이나 회사 정보는 남기지 않는다. */
 const LOG_MAX=6000;
-const PLATN={bank:'부동산뱅크',nv:'네이버부동산',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',page:'화면 검수',paste:'붙여넣은 글',zb:'직방',db:'다방',pp:'피터팬',blog:'네이버 블로그'};
-function platOf(site,x){const id=(site&&site.id)||'bank';if(id==='paste')return 'paste';if(/^(zb|db|pp|blog)$/.test(id))return id;if(id==='naver')return x&&x.plat==='nv'?'nv':'page';if(id==='serve')return 'sv';if(id==='daangn')return 'dg';if(id==='bank'||id==='fos'||id==='mk')return id;return 'page';}
+const PLATN={bank:'부동산뱅크',nv:'네이버부동산',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',page:'화면 검수',paste:'붙여넣은 글',zb:'직방',db:'다방',pp:'피터팬',blog:'네이버 블로그',da:'산업부동산'};
+function platOf(site,x){const id=(site&&site.id)||'bank';if(id==='paste')return 'paste';if(/^(zb|db|pp|blog|da)$/.test(id))return id;if(id==='naver')return x&&x.plat==='nv'?'nv':'page';if(id==='serve')return 'sv';if(id==='daangn')return 'dg';if(id==='bank'||id==='fos'||id==='mk')return id;return 'page';}
 function logGet(){const a=LS.get('log',[]);return Array.isArray(a)?a:[];}
 function logAdd(e){try{const a=logGet();const t=Date.now();const it={t,no:String(e.no||''),k:e.k||'bank',ti:String(e.ti||'').slice(0,50),v:+e.v||0,w:+e.w||0,r:+e.r||0,by:String(e.by||'').slice(0,20),s:e.s||'one',top:(e.top||[]).slice(0,3).map(s=>String(s).slice(0,70))};if(+e.f)it.f=+e.f;if(+e.fw)it.fw=+e.fw;if(Array.isArray(e.ids)&&e.ids.length)it.ids=[...new Set(e.ids.map(String))].slice(0,20).join(',');
   /* 같은 매물을 1분 안에 다시 검수하면(새로고침 등) 한 줄로 */

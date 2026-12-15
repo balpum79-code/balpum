@@ -1,6 +1,6 @@
 {
 const $=s=>document.querySelector(s);
-const CF={coLic:'license',coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn',coCps:'cps',coBld:'bldKey',coSv:'serve',coFos:'fos',coNv:'naver'};
+const CF={coLic:'license',coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn',coCps:'cps',coBld:'bldKey',coSv:'serve',coFos:'fos',coDa:'daara',coNv:'naver'};
 const APP='https://balpum79-code.github.io/balpum/';
 $('#cpsBox').innerHTML=AD_COMPANIES.map((n,i)=>'<label><input type="checkbox" class="cp" value="'+n+'" id="cp'+i+'"> '+n+'</label>').join('');
 const cpsFill=()=>{const v=companyCps(CO);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!AD_COMPANIES.includes(x)).join(', ');linkDraw();};
@@ -14,7 +14,7 @@ async function linkDraw(){try{if(!ADP)ADP=(await fetch(APP+'adapters.json',{cach
   b.querySelectorAll('button[data-i]').forEach(btn=>btn.addEventListener('click',()=>{const x=need[+btn.dataset.i];chrome.permissions.request({origins:x.a.origins},()=>linkDraw());}));}
 let CO={},LOCK=null,UNLOCKED=false;
 const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);cpsFill();};
-const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();o.license=o.license.toUpperCase().replace(/\s+/g,'');const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';o.serve=(o.serve.replace(/^https?:\/\//,'').match(/^([\w-]{3,40})\.serve\.co\.kr/)||o.serve.match(/[?&]bi=([\w-]{3,40})/)||o.serve.match(/^([\w-]{3,40})$/)||[])[1]||'';if(o.serve==='www')o.serve='';o.naver=(o.naver.match(/land\.naver\.com\/realtors\/([\w-]{4,40})/i)||o.naver.match(/^([\w-]{6,40})$/)||[])[1]||'';o.fos=(o.fos.match(/sale_list_agency\.php\?\S*?PK_ID=(\d{2,9})/i)||o.fos.match(/^(\d{2,9})$/)||[])[1]||'';return o;};
+const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();o.license=o.license.toUpperCase().replace(/\s+/g,'');const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';o.serve=(o.serve.replace(/^https?:\/\//,'').match(/^([\w-]{3,40})\.serve\.co\.kr/)||o.serve.match(/[?&]bi=([\w-]{3,40})/)||o.serve.match(/^([\w-]{3,40})$/)||[])[1]||'';if(o.serve==='www')o.serve='';o.naver=(o.naver.match(/land\.naver\.com\/realtors\/([\w-]{4,40})/i)||o.naver.match(/^([\w-]{6,40})$/)||[])[1]||'';o.fos=(o.fos.match(/sale_list_agency\.php\?\S*?PK_ID=(\d{2,9})/i)||o.fos.match(/^(\d{2,9})$/)||[])[1]||'';o.daara=(o.daara.match(/land\.daara\.co\.kr\/article\/list\.php\?\S*?user_id=([A-Za-z0-9_.\-]{2,40})/i)||o.daara.match(/^([A-Za-z0-9_.\-]{2,40})$/)||[])[1]||'';return o;};
 const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
 const canEdit=()=>!LOCK||UNLOCKED;
 function applyLock(){
@@ -51,7 +51,7 @@ const hc=()=>loadHistory().then(h=>{$('#hN').textContent=h.length;});hc();
 armButton($('#hClear'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(()=>{hc();$('#hMsg').textContent='검수 기록을 모두 지웠습니다.';}));
 
 /* 다른 플랫폼·블로그 읽기 허용 (2.5.0, optional_host_permissions) */
-const READS=[{n:'직방',o:['https://www.zigbang.com/*']},{n:'다방',o:['https://www.dabangapp.com/*']},{n:'피터팬',o:['https://www.peterpanz.com/*']},{n:'네이버 블로그',o:['https://blog.naver.com/*','https://m.blog.naver.com/*']}];
+const READS=[{n:'직방',o:['https://www.zigbang.com/*']},{n:'다방',o:['https://www.dabangapp.com/*']},{n:'피터팬',o:['https://www.peterpanz.com/*']},{n:'네이버 블로그',o:['https://blog.naver.com/*','https://m.blog.naver.com/*']},{n:'산업부동산',o:['https://land.daara.co.kr/*']}];
 async function readDraw(){const b=$('#readBox');if(!b)return;const st=await Promise.all(READS.map(r=>chrome.permissions.contains({origins:r.o}).catch(()=>false)));
   b.innerHTML='<div class="full">'+READS.map((r,i)=>'<div class="row" style="margin:4px 0;gap:10px;align-items:center"><b style="min-width:7em;white-space:nowrap">'+r.n+'</b>'+(st[i]?'<span class="sm">허용됨</span> <button type="button" class="x" data-off="'+i+'" style="white-space:nowrap">허용 끄기</button>':'<button type="button" data-on="'+i+'" style="white-space:nowrap">읽기 허용</button>')+'</div>').join('')+(st.every(Boolean)?'':'<p class="sm mut" style="margin:6px 0 0"><button type="button" id="readAll" style="white-space:nowrap">모두 허용</button></p>')+'</div>';
   b.querySelectorAll('[data-on]').forEach(x=>x.addEventListener('click',()=>chrome.permissions.request({origins:READS[+x.dataset.on].o},()=>readDraw())));

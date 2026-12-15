@@ -15,6 +15,7 @@ const NV_CP_ADMIN=[
   [/부동산써브|미디어윌/,'https://ma.serve.co.kr/good/articleRegistList','부동산써브'],
   [/부동산포스|두인/,'https://www.rfine.kr/manage/saleNaverList.php','부동산포스'],
   [/매경|이실장/,'https://www.aipartner.com/offerings/ad_list','이실장'],
+  [/산업부동산|다아라/,'https://land.daara.co.kr/admin/article_list.php','산업부동산'],
 ];
 function nvAdminFor(prov){prov=String(prov||'');for(const [re,u,n] of NV_CP_ADMIN)if(re.test(prov))return {url:u,name:n};return null;}
 const NV_NOISE=/^(인쇄하기|상세보기|면적 단위 변경|평|㎡|기본|확장|도움말|도움말 보기|평당가 도움말|알림|관심매물|공유하기|더보기|자세히|상세내용 숨기기|상세내용 보기|지도보기|이미지|보기|개)$/;

@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.38';
+const APP_VERSION='2.6.39';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -81,6 +81,8 @@ async function nvOfficeExt(id){if(!nvReady())throw new Error('OLDEXT');return aw
 /* 직방·다방·피터팬·네이버 블로그 읽기, 매일 자동 점검 (확장 프로그램 2.5.0 이상) */
 const NEED_EXT_READ='2.5.0';
 const readReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_READ);
+const NEED_EXT_DA='2.5.1'; /* 산업부동산 매물 읽기·사무소 매물 목록 */
+const daReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_DA);
 async function readUrlExt(url){if(!readReady())throw new Error('OLDEXT');return await ext('readUrl',{url},90000);}
 function openOptionsAt(hash){if(EXT.ready)ext('openOptionsAt',{hash}).catch(()=>{});}
 function openOptions(){if(EXT.ready)ext('openOptions').catch(()=>{});}

@@ -1,10 +1,11 @@
 {
 const APP='https://balpum79-code.github.io/balpum/';
 const $=s=>document.querySelector(s);
+try{const v=document.getElementById('ver');if(v)v.textContent='v'+chrome.runtime.getManifest().version;}catch(e){}
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const open=(path)=>{chrome.tabs.create({url:APP+(path||'')});window.close();};
 /* 번호 칸: 네이버 매물번호(10자리)·업체 매물번호·매물 링크 — 업체 판별은 검수 화면이 함 */
-$('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#no').value.trim();const d=v.replace(/\D/g,'');const link=/https?:\/\//.test(v)||/(land\.naver|daangn|neonet|serve\.co|rfine|mk\.co|zigbang|dabangapp|peterpanz|blog\.naver)\./.test(v);if(!link&&d.length<6){$('#pageMsg').hidden=false;$('#pageMsg').textContent=v?'매물번호는 6자리 이상입니다. 네이버 매물번호는 10자리예요.':'매물번호나 매물 링크를 넣어 주세요.';$('#no').focus();return;}open('?no='+encodeURIComponent(link?v:d));});
+$('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#no').value.trim();const d=v.replace(/\D/g,'');const link=/https?:\/\//.test(v)||/(land\.naver|daangn|neonet|serve\.co|rfine|mk\.co|zigbang|dabangapp|peterpanz|blog\.naver|daara)\./.test(v);if(!link&&d.length<6){$('#pageMsg').hidden=false;$('#pageMsg').textContent=v?'매물번호는 6자리 이상입니다. 네이버 매물번호는 10자리예요.':'매물번호나 매물 링크를 넣어 주세요.';$('#no').focus();return;}open('?no='+encodeURIComponent(link?v:d));});
 $('#newtab').addEventListener('click',e=>{e.preventDefault();open('');});
 $('#kb').addEventListener('click',e=>{e.preventDefault();open('kb.html');});
 $('#batch').addEventListener('click',e=>{e.preventDefault();open('batch.html');});
