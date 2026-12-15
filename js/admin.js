@@ -109,6 +109,9 @@ function showKeep(){
   k.innerHTML=t;k.hidden=!t;
   const sb=$('#showPass');if(sb)sb.addEventListener('click',()=>{const p=$('#passTxt');p.hidden=!p.hidden;p.textContent=PASS;sb.textContent=p.hidden?'비밀번호 보기':'숨기기';});
 }
+/* 1. 연결 설정: 깔끔하게 연결되면 접고(✓ 연결됨), 다시 인증해야 할 때만 펼침 — 대표 요청 12.16 */
+function fold(){const ok=!$('#main').hidden&&!BAD&&VST!=='noperm';const box=$('#setupBox');if(box)box.open=!ok;
+  const st=$('#setState');if(st)st.innerHTML=ok?'<span class="on">✓ 연결됨</span>':'(이 기기에 한 번 — PC·휴대폰 따로)';}
 async function connect(){
   const tIn=$('#tok').value.trim(),pIn=$('#pass').value,hadLocal=!!PASS;
   if(tIn)TOK=tIn;
@@ -140,9 +143,9 @@ async function connect(){
 }
 $('#vwSet').addEventListener('click',()=>{const v=String($('#vwIn').value||'').trim().toUpperCase();if(!VW_RE.test(v)){$('#vwState').textContent='브이월드 인증키 모양(1A2B3C4D-…-…-…-…)이 아닙니다. 다시 확인해 주세요.';return;}SHVW=v;$('#vwIn').value='';draw();dirty();});
 $('#vwDel').addEventListener('click',()=>{if(!SHVW)return;if(!confirm('브이월드 인증키를 지울까요? 변경 저장하면 모든 사무소에서 위반건축물 자동 확인이 꺼집니다(각 PC에 따로 넣은 키는 그대로).'))return;SHVW='';draw();dirty();});
-$('#connect').addEventListener('click',connect);
-$('#forget').addEventListener('click',()=>{try{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);}catch(e){}TOK='';PASS='';KEPT='';VST='';BAD=0;$('#main').hidden=true;$('#keep').hidden=true;$('#setMsg').textContent='이 기기에서 접근 키와 관리 비밀번호를 지웠습니다. GitHub에 보관된 비밀번호는 그대로 있습니다.';});
+$('#connect').addEventListener('click',async()=>{await connect();fold();});
+$('#forget').addEventListener('click',()=>{try{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);}catch(e){}TOK='';PASS='';KEPT='';VST='';BAD=0;$('#main').hidden=true;$('#keep').hidden=true;$('#setMsg').textContent='이 기기에서 접근 키와 관리 비밀번호를 지웠습니다. GitHub에 보관된 비밀번호는 그대로 있습니다.';fold();});
 window.addEventListener('beforeunload',e=>{if(/저장하지 않은/.test($('#saveMsg').textContent)){e.preventDefault();e.returnValue='';}});
 try{TOK=localStorage.getItem(K_TOK)||'';PASS=localStorage.getItem(K_PASS)||'';}catch(e){}
-(async()=>{if(typeof checkUpdate==='function'&&await checkUpdate())return;if(TOK)connect();})();
+(async()=>{if(typeof checkUpdate==='function'&&await checkUpdate())return;if(TOK){const box=$('#setupBox');if(box)box.open=false;const st=$('#setState');if(st)st.textContent='연결하는 중…';await connect();}fold();})();
 }

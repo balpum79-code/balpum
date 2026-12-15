@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.70">
+<link rel="stylesheet" href="css/style.css?v=2.6.71">
 <link rel="icon" href="icons/admin-192.png">
 <link rel="manifest" href="admin.webmanifest">
 <link rel="apple-touch-icon" href="icons/admin-mask-192.png">
@@ -17,6 +17,13 @@ table.lic{width:100%;border-collapse:collapse;margin-top:14px}
 table.lic th,table.lic td{border-top:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:middle}
 table.lic th{font-size:13px;color:var(--mut);font-weight:600}
 table.lic th,table.lic td.sm,table.lic td:last-child{white-space:nowrap}
+/* 1. 연결 설정: 연결되면 접힘(2.6.71) */
+#setupBox>summary.setsum{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:20px}
+#setupBox>summary.setsum::-webkit-details-marker{display:none}
+#setupBox>summary.setsum h2{margin:0;white-space:nowrap}
+#setupBox>summary.setsum h2::before{content:'▸ ';color:var(--mut);font-size:.8em}
+#setupBox[open]>summary.setsum h2::before{content:'▾ '}
+#setState{white-space:nowrap}
 .code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
 .on{color:#006100;font-weight:800}.offs{color:#c00000;font-weight:800}
 .sw{min-height:36px;padding:0 12px}
@@ -57,7 +64,8 @@ p,li{word-break:keep-all}
 <main class="band" style="padding-top:8px"><div class="wrap">
 
   <section id="setup">
-    <h2 style="margin-top:20px">1. 연결 설정 <span class="sm mut">(이 기기에 한 번 — PC·휴대폰 따로)</span></h2>
+   <details id="setupBox" open>
+    <summary class="setsum"><h2>1. 연결 설정</h2> <span id="setState" class="sm mut">(이 기기에 한 번 — PC·휴대폰 따로)</span></summary>
     <p class="mut">사용 코드 목록은 GitHub 저장소의 <code>licenses.json</code>에 저장됩니다. 이 화면이 그 파일을 고칠 수 있도록 <b>GitHub 접근 키</b>와, 사무소 이름을 가려 두는 <b>관리 비밀번호</b>를 넣어 주세요. 둘 다 이 기기(PC·휴대폰)의 브라우저에 저장되고, 관리 비밀번호는 <b>GitHub에도 보관</b>되어 다른 PC나 휴대폰에서도 접근 키만 넣으면 저절로 찾아집니다. 공용 PC에서는 쓰지 마세요.</p>
     <div class="form2">
       <div><label for="tok">GitHub 접근 키</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><p class="sm mut hint">아래 "만드는 법"을 따라 만든 키</p></div>
@@ -90,6 +98,7 @@ p,li{word-break:keep-all}
         <li>GitHub에서 직접 볼 수도 있습니다: github.com에 로그인 → 저장소 <code>balpum79-code/balpum</code> → <b>Settings</b> → <b>Secrets and variables → Actions</b> → <b>Variables</b> 탭 → <code>BALPUM_ADMIN_PASS</code>의 값. 이 값은 저장소 주인(대표님 계정)만 볼 수 있습니다.</li>
       </ol>
     </details>
+   </details>
   </section>
 
   <section id="main" hidden>
@@ -127,8 +136,8 @@ p,li{word-break:keep-all}
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.70"></script>
-<script src="js/license.js?v=2.6.70"></script>
-<script src="js/admin.js?v=2.6.70"></script>
+<script src="js/bridge.js?v=2.6.71"></script>
+<script src="js/license.js?v=2.6.71"></script>
+<script src="js/admin.js?v=2.6.71"></script>
 </body>
 </html>
