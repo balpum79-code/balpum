@@ -4,12 +4,34 @@
      (부동산뱅크 매물은 상세 주소의 region_cd를 그대로 씀 → 법정동코드 조회 불필요)
    - 인증키: 회사 설정(설정 코드, 확장 2.3.4~)의 bldKey → 없으면 이 PC에 저장한 키. 키는 저장소(공개)에 넣지 않음.
    - 공공데이터포털은 브라우저에서 바로 부를 수 있음(CORS 허용 확인 2026.12.9) → 확장 프로그램 권한 불필요.
-   - 위반건축물 여부는 이 서비스 항목에 없어 자동 확인하지 않음(대장 열람으로 확인). */
+   - 위반건축물 여부는 이 서비스 항목에 없음 → 브이월드 GIS건물통합정보(국가중점 API, getBldgisSpceWFS)의 violt_bild로 확인(2.6.53).
+     브이월드는 fetch가 CORS로 막혀 JSONP(output=text/javascript, format_options=callback:이름)로 부름. 키는 서비스URL이
+     https://balpum79-code.github.io로 등록된 것만 되고, domain 값을 함께 보내야 함(없으면 INCORRECT_KEY, 2026.12.15 확인).
+     키는 이 PC(vwKey)에만 저장 — 저장소에 넣지 않음. */
 const BLD_API='https://apis.data.go.kr/1613000/BldRgstHubService/';
 const BLD_REG='https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList';
 const BLD_SIDO={서울:'서울특별시',부산:'부산광역시',대구:'대구광역시',인천:'인천광역시',광주:'광주광역시',대전:'대전광역시',울산:'울산광역시',세종:'세종특별자치시',경기:'경기도',강원:'강원특별자치도',충북:'충청북도',충남:'충청남도',전북:'전북특별자치도',전남:'전라남도',경북:'경상북도',경남:'경상남도',제주:'제주특별자치도'};
 const BLD_ERR={'30':'인증키가 등록되지 않았습니다. 공공데이터포털에서 활용신청이 끝났는지, 키를 정확히 넣었는지 확인하세요.','31':'인증키 사용 기간이 끝났습니다. 공공데이터포털에서 기간을 연장하세요.','22':'오늘 조회 한도를 넘었습니다. 내일 다시 조회됩니다.','20':'이 서비스의 활용신청이 안 되어 있습니다. 공공데이터포털에서 활용신청하세요.','32':'등록되지 않은 도메인·IP입니다.','12':'서비스 주소가 바뀌었습니다. 검수기 업데이트가 필요합니다.'};
 const BLD_LS=(typeof LS!=='undefined')?LS:{get:(k,d)=>d,set:()=>{}};
+/* 브이월드 GIS건물통합정보 — 필지(PNU 19자리)의 건물들: 대장 연결 건물은 buld_idntfc_no·사용승인일·위반건축물여부(Y/N)가 있음 */
+const VW_API='https://api.vworld.kr/ned/wfs/getBldgisSpceWFS',VW_DOMAIN='https://balpum79-code.github.io';
+const VW_MEM={};
+function vwKeyGet(){return String(BLD_LS.get('vwKey','')||'').trim();}
+function vwPnu(pq,san){return pq&&pq.sigunguCd&&pq.bjdongCd?pq.sigunguCd+pq.bjdongCd+(san?'2':'1')+pq.bun+pq.ji:'';}
+function vwRow(p){p=p||{};return {bid:String(p.buld_idntfc_no||''),nm:String(p.buld_nm||'').trim(),dong:String(p.dong_nm||'').trim(),de:String(p.use_confm_de||''),viol:p.violt_bild==null?'':String(p.violt_bild).trim().toUpperCase(),totar:p.totar,upd:String(p.last_updt_dt||'').slice(0,10)};}
+function vwFetch(pnu,key){
+  if(!/^\d{19}$/.test(String(pnu||'')))return Promise.resolve({err:'PNU'});if(!key)return Promise.resolve({off:true});
+  const m=VW_MEM[pnu];if(m&&Date.now()-m.at<6*36e5)return Promise.resolve(m.d);
+  if(typeof document==='undefined')return Promise.resolve({err:'ENV'});
+  return new Promise(res=>{const cb='__vw'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);const s=document.createElement('script');let done=false,t=null;
+    const fin=d=>{if(done)return;done=true;clearTimeout(t);try{delete window[cb];}catch(e){window[cb]=undefined;}try{s.remove();}catch(e){}if(!d.err)VW_MEM[pnu]={at:Date.now(),d};res(d);};
+    window[cb]=j=>{const fs=(j&&Array.isArray(j.features))?j.features:null;fin(fs?{rows:fs.map(f=>vwRow(f&&f.properties)),pnu}:{err:'FORMAT'});};
+    /* 키가 틀리면 XML 오류문이 와서 콜백이 불리지 않음 → 불러온 뒤 콜백이 없으면 키 오류로 봄 */
+    s.onload=()=>setTimeout(()=>fin({err:'KEY'}),0);s.onerror=()=>fin({err:'NET'});t=setTimeout(()=>fin({err:'TIMEOUT'}),15000);
+    s.src=VW_API+'?typename=dt_d010&pnu='+pnu+'&maxFeatures=200&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:'+cb+'&key='+encodeURIComponent(key)+'&domain='+encodeURIComponent(VW_DOMAIN);
+    document.head.appendChild(s);});
+}
+function vwErrText(e){return e==='KEY'?'브이월드 인증키가 맞지 않습니다(서비스URL https://balpum79-code.github.io, 활용API "국가중점 API"로 발급한 키인지 확인).':e==='NET'||e==='TIMEOUT'?'브이월드에 연결하지 못했습니다(잠시 후 다시).':e==='PNU'?'필지 번호를 만들지 못했습니다.':'브이월드 응답을 읽지 못했습니다.';}
 
 function bldKeyNorm(k){k=String(k||'').trim().replace(/\s+/g,'');if(/%[0-9A-F]{2}/i.test(k)){try{k=decodeURIComponent(k);}catch(e){}}return k;}
 /* co: 회사 기준값(app.js·batch.js의 CO — 블록 안 변수라 넘겨 받음) */
@@ -81,7 +103,8 @@ async function bldFetch(x,P,opts){
   let cd=opts.regionCd||'';if(!cd)cd=await bldRegion(a,key);
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
   const pk='bldD2:'+Object.values(pq).join('-');const hit=BLD_LS.get(pk,null);
-  if(hit&&Date.now()-hit.at<864e5&&!opts.force)return Object.assign({},hit.d,{cached:true,alt});
+  const pnu=vwPnu(pq,a.san);
+  if(hit&&Date.now()-hit.at<864e5&&!opts.force)return Object.assign({},hit.d,{cached:true,alt,pnu});
   const title=await bldOp('getBrTitleInfo',pq,key,3);
   const d={pq,addr:a.raw,title,expos:null,flr:null,recap:null};
   /* 아파트 등 단지: 주차대수는 동별 표제부가 아니라 총괄표제부(단지 전체)에 있음 */
@@ -95,7 +118,7 @@ async function bldFetch(x,P,opts){
   /* 임시 보관은 대조에 쓰는 칸만, 전유부가 너무 크면(대단지) 빼고 보관 — 이 PC 저장 공간(5MB)을 대장 자료가 다 쓰지 않게 */
   {const slim=r=>({hoNm:r.hoNm,dongNm:r.dongNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area,mainPurpsCdNm:r.mainPurpsCdNm,etcPurps:r.etcPurps});
     const dd=Object.assign({},d,{expos:d.expos&&d.expos.length<=250?d.expos.map(slim):null});if(dd.expos!==null||!d.expos)BLD_LS.set(pk,{at:Date.now(),d:dd});}
-  return Object.assign({},d,{alt});
+  return Object.assign({},d,{alt,pnu});
 }
 
 /* 집합건축물(아파트·다세대·오피스텔 등): regstrGbCdNm='집합' (regstrKindCdNm은 '표제부'·'총괄표제부'·'일반건축물') — 2026.12.10 실제 응답 확인 */
@@ -229,7 +252,15 @@ function bldJudge(P,D,x){
   // 세대·가구·호수(참고)
   {const s=mains.map(t=>[bldNum(t.hhldCnt)?t.hhldCnt+'세대':'',bldNum(t.fmlyCnt)?t.fmlyCnt+'가구':'',bldNum(t.hoCnt)?t.hoCnt+'호':''].filter(Boolean).join(' ')).filter(Boolean);if(s.length)rows.push({k:'세대·가구·호수',ad:'',reg:[...new Set(s)].join(' / '),j:'참고'});}
   // 위반 표시(서비스에 항목이 생기면 잡히도록)
-  for(const t of mains)for(const k in t)if(/viol|vio[A-Z]|위반/i.test(k)&&/^(Y|1|위반)/.test(String(t[k]||''))){if(!/위반\s*건축물/.test(uv)&&!/위반건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y)/.test(x&&x.text||''))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'건축물대장에 위반건축물로 표시돼 있습니다',d:k+'='+t[k],b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시)',fine:300,fix:'광고 용도에 "위반건축물"이라고 표시하세요.'});break;}
+  for(const t of mains)for(const k in t)if(/viol|vio[A-Z]|위반/i.test(k)&&/^(Y|1|위반)/.test(String(t[k]||''))){if(!/위반\s*건축물/.test(uv)&&!/위반건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y)/.test(x&&x.text||''))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'건축물대장에 위반건축물로 표시돼 있습니다',d:k+'='+t[k],b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시)',fine:50,fix:'광고 용도에 "위반건축물"이라고 표시하세요.'});break;}
+  /* 브이월드 GIS건물통합정보의 위반건축물여부(violt_bild) — 대장과 연결된 건물만, 광고한 동을 알면 그 동만 */
+  if(D.vw&&!D.vw.off){const V=D.vw;const adV=/위반\s*건축물/.test(uv)||/위반\s*건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y\b)/.test(x&&x.text||'');
+    if(V.err)rows.push({k:'위반건축물(브이월드)',ad:'',reg:'조회 못 함 — '+vwErrText(V.err),j:'참고'});
+    else{let fs=V.rows.filter(r=>r.bid||r.viol);if(adDong){const m=fs.filter(r=>r.dong&&bldDongNo(r.dong)===adDong);if(m.length)fs=m;}
+      const yes=fs.filter(r=>/^(Y|1)$/.test(r.viol)),no=fs.filter(r=>/^(N|0)$/.test(r.viol));const nm=r=>[r.nm,r.dong].filter(Boolean).join(' ')||'건물';
+      const upd=[...new Set(fs.map(r=>r.upd).filter(Boolean))].sort().pop()||'';
+      rows.push({k:'위반건축물(브이월드)',ad:adV?'위반건축물 표시':'표시 없음',reg:yes.length?'위반건축물'+(fs.length>1?' — '+yes.map(nm).join(', '):''):no.length?'해당 없음':'자료 없음',j:yes.length?(adV?'같음':'다름'):'참고'});
+      if(yes.length&&!adV&&!out.some(o=>o.id==='R9'))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'공간정보(브이월드)에 이 건물이 위반건축물로 표시돼 있습니다',d:'브이월드 GIS건물통합정보 위반건축물여부 Y'+(fs.length>1?' ('+yes.map(nm).join(', ')+')':'')+(upd?' · 자료 갱신 '+upd:''),mark:uv,b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시) · 국토부 문답(용도 표시)',fine:50,fix:'건축물대장(세움터·정부24) 위반사항란을 확인하고, 위반이 있으면 광고의 건축물 용도에 "위반건축물"이라고 표시하세요(예: 위반건축물(제2종근린생활시설)). 집합건물은 거래하는 호실에 위반이 없으면 표시하지 않을 수 있습니다(법제처 14-0210). 대장에 이미 해소돼 있으면 [열람본과 같음]을 누르세요.',bk:BK,av:'Y'});}}
   /* 건물에 주택 용도가 있음(상가주택·다세대 1층 근생 등) → 광고의 '주택·거주' 같은 약한 표현은 건물 설명일 수 있음(C6 약한 지적 뺌) */
   const resBld=D.title.concat(D.flr||[]).some(t=>{const c=bldUseCls([t.mainPurpsCdNm,t.etcPurps].join(' '));return c.has('공동')||c.has('단독');});
   return {rows,out,amb,count:mains.length,resBld,bk:BK};
@@ -245,10 +276,12 @@ function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.o
 /* 한 매물: 조회 + 대조. 실패해도 검수는 계속(오류는 J.err로) */
 async function bldFor(x,P,opts){
   try{const D=await bldFetch(x,P,opts);if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr};
-    const J=bldJudge(P,D,x);J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
+    const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
+    if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
+    const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
     if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)',j:'참고'});return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
 function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 소재지에 지번이 없어 대장을 찾을 수 없습니다. 부동산뱅크 매물은 일괄 점검(관리자 목록)을 한 번 돌리면 매물상세의 지번으로 찾습니다.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다(잠시 후 다시).';if(e==='FORMAT')return '공공데이터포털 응답을 읽지 못했습니다.';const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
-if(typeof module!=='undefined')module.exports={bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong};
+if(typeof module!=='undefined')module.exports={bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
