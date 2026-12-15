@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.72">
+<link rel="stylesheet" href="css/style.css?v=2.6.73">
 <link rel="icon" href="icons/admin-192.png">
 <link rel="manifest" href="admin.webmanifest">
 <link rel="apple-touch-icon" href="icons/admin-mask-192.png">
@@ -24,11 +24,6 @@ table.lic th,table.lic td.sm,table.lic td:last-child{white-space:nowrap}
 #setupBox>summary.setsum h2::before{content:'▸ ';color:var(--mut);font-size:.8em}
 #setupBox[open]>summary.setsum h2::before{content:'▾ '}
 #setState{white-space:nowrap}
-#vwBox>summary.optsum{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap}
-#vwBox>summary.optsum::-webkit-details-marker{display:none}
-#vwBox>summary.optsum>*{white-space:nowrap}
-#vwBox>summary.optsum>b::before{content:'▸ ';color:var(--mut)}
-#vwBox[open]>summary.optsum>b::before{content:'▾ '}
 .code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
 .on{color:#006100;font-weight:800}.offs{color:#c00000;font-weight:800}
 .sw{min-height:36px;padding:0 12px}
@@ -88,7 +83,7 @@ p,li{word-break:keep-all}
         <li><b>Generate token</b> → 나온 키(<code>github_pat_…</code>)를 복사해 위 칸에 붙여넣기. 이 키는 다시 볼 수 없으니 잃어버리면 새로 만드세요.</li>
       </ol>
     </details>
-    <details id="howAdd" style="margin-top:6px"><summary>이미 만든 키에 권한 더하는 법 (관리 비밀번호 GitHub 보관용)</summary>
+    <details id="howAdd" style="margin-top:6px" hidden><summary>이미 만든 키에 권한 더하는 법 (관리 비밀번호 GitHub 보관용)</summary>
       <ol class="sm">
         <li>github.com에 로그인 → 오른쪽 위 사진 → <b>Settings</b> → 맨 아래 <b>Developer settings</b> → <b>Personal access tokens → Fine-grained tokens</b></li>
         <li>만들어 둔 키 이름(<code>검수기 관리</code>)을 누르고 → <b>Edit</b></li>
@@ -108,15 +103,14 @@ p,li{word-break:keep-all}
 
   <section id="main" hidden>
     <h2 style="margin-top:26px">2. 사무소별 사용 코드</h2>
-    <div class="note sm" style="line-height:1.8">
-      <b>이렇게 쓰세요</b><br>
+    <details class="note sm" style="line-height:1.8"><summary><b>이렇게 쓰세요</b></summary>
       · <b>새 사무소에 팔 때:</b> 아래 "새 사무소 추가"에 이름 → 코드 만들기 → <b>변경 저장</b> → 나온 코드를 그 사무소에 알려 주기. 그 사무소는 검수 화면 위 칸에 코드를 넣으면 됩니다.<br>
       · <b>무료 체험으로 줄 때:</b> "새 사무소 추가"에서 사용 기한을 <b>7일 무료 체험</b>으로 고르고 코드 만들기 → <b>변경 저장</b>. 기한이 지나면 그 사무소 검수가 저절로 막힙니다. 계속 쓰면 그 줄 <b>무기한</b>, 안 쓰면 <b>삭제</b> → <b>변경 저장</b>.<br>
       · <b>입금이 안 되면:</b> 그 줄의 <b>정지</b> → <b>변경 저장</b>. 10분쯤 뒤 그 사무소의 모든 PC에서 검수가 막힙니다. 다시 열 때는 <b>재개</b> → <b>변경 저장</b>.<br>
-      · <b>일괄 점검:</b> 새로 만든 코드는 <b>켜짐</b>(일괄 점검·매일 자동 점검 가능)입니다. 일괄 점검을 쓰지 않을 사무소 줄만 <b>끄기</b> → <b>변경 저장</b>. 예전에 꺼 둔 코드는 꺼진 채로 있으니, 쓰게 할 사무소는 <b>켜기</b>를 눌러 주세요.<br>
+      · <b>일괄 점검:</b> 새로 만든 코드는 <b>켜짐</b>(일괄 점검·매일 자동 점검 가능)입니다. 일괄 점검을 쓰지 않을 사무소 줄만 <b>끄기</b> → <b>변경 저장</b>.<br>
       · 무엇을 바꾸든 마지막에 <b>변경 저장</b>을 눌러야 반영됩니다.
-    </div>
-    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">사용 기한</th><th style="white-space:nowrap">일괄 점검</th><th style="white-space:nowrap">위반건축물</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    </details>
+    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">사용 기한</th><th style="white-space:nowrap">일괄 점검</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     <h3 style="margin-top:22px">새 사무소 추가</h3>
     <div class="form2">
       <div><label for="nName">사무소 이름</label><input id="nName" placeholder="예: OO공인중개사사무소"></div>
@@ -124,26 +118,11 @@ p,li{word-break:keep-all}
       <div><button type="button" id="add">코드 만들기</button></div>
     </div>
     <p id="newCode" class="note" hidden></p>
-    <details id="vwBox" style="margin-top:22px"><summary class="optsum"><b>위반건축물 자동 확인</b> <span class="sm mut">브이월드 인증키</span> <span id="vwSum" class="sm"></span></summary>
-      <p class="sm mut" style="margin:8px 0 0">여기에 브이월드 인증키를 <b>한 번</b> 넣고 <b>변경 저장</b>하면, 위 표에서 위반건축물이 <b>켜짐</b>인 사무소의 모든 PC(직원 PC 포함)가 검수 화면을 열 때 저절로 받아 씁니다. 직원 PC마다 넣을 필요가 없습니다. 키는 사무소마다 그 사무소 사용 코드로 잠가 보관되어, 사용 코드가 있는 PC만 풀 수 있습니다.</p>
-      <div class="form2">
-        <div><label for="vwIn">브이월드 인증키</label><input id="vwIn" type="password" autocomplete="off" placeholder="예: 1A2B3C4D-…"><p class="sm mut hint" id="vwState"></p></div>
-        <div class="row" style="gap:8px"><button type="button" id="vwSet">적용</button><button type="button" id="vwDel">지우기</button></div>
-      </div>
-      <details class="sm" style="margin-top:6px"><summary>브이월드 인증키 받는 법</summary>
-        <ol class="sm">
-          <li>브이월드(vworld.kr) 로그인 → <b>마이포털 → 나의 오픈API → 인증키 관리 → 인증키 발급하기</b></li>
-          <li>서비스명 "매물광고 검수기", 서비스유형 <b>웹사이트</b>, 서비스URL <b>https://balpum79-code.github.io</b> (다르면 조회되지 않음)</li>
-          <li>활용API에서 <b>국가중점 API</b> 체크, 서비스설명·사용기관을 채우고 <b>발급</b></li>
-          <li>개발키는 6개월마다 마이포털에서 연장하세요. 하루 사용량도 마이포털에서 볼 수 있습니다.</li>
-        </ol>
-      </details>
-    </details>
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.72"></script>
-<script src="js/license.js?v=2.6.72"></script>
-<script src="js/admin.js?v=2.6.72"></script>
+<script src="js/bridge.js?v=2.6.73"></script>
+<script src="js/license.js?v=2.6.73"></script>
+<script src="js/admin.js?v=2.6.73"></script>
 </body>
 </html>
