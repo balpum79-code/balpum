@@ -13,6 +13,7 @@ const BLD_REG='https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList';
 const BLD_SIDO={서울:'서울특별시',부산:'부산광역시',대구:'대구광역시',인천:'인천광역시',광주:'광주광역시',대전:'대전광역시',울산:'울산광역시',세종:'세종특별자치시',경기:'경기도',강원:'강원특별자치도',충북:'충청북도',충남:'충청남도',전북:'전북특별자치도',전남:'전라남도',경북:'경상북도',경남:'경상남도',제주:'제주특별자치도'};
 const BLD_ERR={'30':'인증키가 등록되지 않았습니다. 공공데이터포털에서 활용신청이 끝났는지, 키를 정확히 넣었는지 확인하세요.','31':'인증키 사용 기간이 끝났습니다. 공공데이터포털에서 기간을 연장하세요.','22':'오늘 조회 한도를 넘었습니다. 내일 다시 조회됩니다.','20':'이 서비스의 활용신청이 안 되어 있습니다. 공공데이터포털에서 활용신청하세요.','32':'등록되지 않은 도메인·IP입니다.','12':'서비스 주소가 바뀌었습니다. 검수기 업데이트가 필요합니다.'};
 const BLD_LS=(typeof LS!=='undefined')?LS:{get:(k,d)=>d,set:()=>{}};
+const BLD_IDB=()=>(typeof IDBC!=='undefined'&&IDBC)?IDBC:null; /* 대장 임시 보관은 IndexedDB 먼저(bridge.js, 2.6.55) */
 /* 브이월드 GIS건물통합정보 — 필지(PNU 19자리)의 건물들: 대장 연결 건물은 buld_idntfc_no·사용승인일·위반건축물여부(Y/N)가 있음 */
 const VW_API='https://api.vworld.kr/ned/wfs/getBldgisSpceWFS',VW_DOMAIN='https://balpum79-code.github.io';
 const VW_MEM={};
@@ -102,7 +103,7 @@ async function bldFetch(x,P,opts){
   if(!a)return {err:'NOJIBUN',addr:src};
   let cd=opts.regionCd||'';if(!cd)cd=await bldRegion(a,key);
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
-  const pk='bldD2:'+Object.values(pq).join('-');const hit=BLD_LS.get(pk,null);
+  const pk='bldD2:'+Object.values(pq).join('-');const IDB=BLD_IDB();let hit=null;if(IDB&&!opts.force)hit=(await IDB.get(pk).catch(()=>null))||null;if(!hit)hit=BLD_LS.get(pk,null);
   const pnu=vwPnu(pq,a.san);
   if(hit&&Date.now()-hit.at<864e5&&!opts.force)return Object.assign({},hit.d,{cached:true,alt,pnu});
   const title=await bldOp('getBrTitleInfo',pq,key,3);
@@ -115,9 +116,11 @@ async function bldFetch(x,P,opts){
     if(coll&&mains.length===1&&((P.areas&&P.areas.excl&&P.areas.excl.val!=null)||bldHoOf(x))){d.expos=await bldOp('getBrExposPubuseAreaInfo',Object.assign({},pq,mains[0].dongNm?{dongNm:mains[0].dongNm}:{}),key,6);}
     else if(!coll&&P.floor&&P.floor.cur&&/^(지하)?\d+$/.test(P.floor.cur)){d.flr=await bldOp('getBrFlrOulnInfo',pq,key,2);}
   }
-  /* 임시 보관은 대조에 쓰는 칸만, 전유부가 너무 크면(대단지) 빼고 보관 — 이 PC 저장 공간(5MB)을 대장 자료가 다 쓰지 않게 */
+  /* 임시 보관은 대조에 쓰는 칸만. IndexedDB(큰 공간)가 되면 대단지 전유부도 보관, 안 되면 localStorage(약 5MB)에 작은 것만 */
   {const slim=r=>({hoNm:r.hoNm,dongNm:r.dongNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area,mainPurpsCdNm:r.mainPurpsCdNm,etcPurps:r.etcPurps});
-    const dd=Object.assign({},d,{expos:d.expos&&d.expos.length<=250?d.expos.map(slim):null});if(dd.expos!==null||!d.expos)BLD_LS.set(pk,{at:Date.now(),d:dd});}
+    const big=d.expos&&d.expos.length>250;const v={at:Date.now(),d:Object.assign({},d,{expos:d.expos?d.expos.map(slim):null})};
+    const saved=IDB?await IDB.set(pk,v).catch(()=>false):false;
+    if(!saved&&!big)BLD_LS.set(pk,v);}
   return Object.assign({},d,{alt,pnu});
 }
 

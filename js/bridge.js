@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.54';
+const APP_VERSION='2.6.55';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -41,6 +41,18 @@ function lsEvict(all){const ks=[];for(let i=0;i<localStorage.length;i++){const k
 const LS={get:(k,d)=>{try{const v=localStorage.getItem('balpum.'+k);return v?JSON.parse(v):d;}catch(e){return d;}},set:(k,v)=>{const s=JSON.stringify(v);
   for(let i=0;i<3;i++){try{localStorage.setItem('balpum.'+k,s);return true;}catch(e){if(/^bldD2?:/.test(k)&&i>0)return false;if(!lsEvict(i>0))return false;}}return false;}};
 try{lsEvict(false);}catch(e){} /* 시작할 때 하루 지난 대장 임시 보관·예전 형식(bldD:) 정리 */
+/* 큰 임시 보관(건축물대장 자료)은 IndexedDB에 둠 — localStorage(사이트당 약 5MB, 크롬이 정한 크기)를 채우지 않게 (2.6.55).
+   IndexedDB는 디스크 여유 공간에 비례해 훨씬 큼. 디스크가 부족하면 크롬이 지울 수 있으나 임시 보관이라 다시 조회하면 됨.
+   열 수 없으면(사생활 보호 창 등) null → 예전처럼 localStorage 사용 */
+const IDBC=(()=>{let dbp=null;
+  const open=()=>dbp||(dbp=new Promise(res=>{try{if(typeof indexedDB==='undefined')return res(null);const r=indexedDB.open('balpum',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('cache');}catch(e){}};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null);}catch(e){res(null);}}));
+  const tx=async(mode,fn)=>{const db=await open();if(!db)return {ok:false};return await new Promise(res=>{try{const t=db.transaction('cache',mode);const rq=fn(t.objectStore('cache'));t.oncomplete=()=>res({ok:true,v:rq&&rq.result});t.onerror=t.onabort=()=>res({ok:false});}catch(e){res({ok:false});}});};
+  return {ok:async()=>!!(await open()),
+    get:async k=>{const r=await tx('readonly',st=>st.get(k));return r.ok?r.v:undefined;},
+    set:async(k,v)=>(await tx('readwrite',st=>st.put(v,k))).ok,
+    del:async k=>(await tx('readwrite',st=>st.delete(k))).ok,
+    sweep:async maxAge=>{const db=await open();if(!db)return 0;let n=0;await new Promise(res=>{try{const t=db.transaction('cache','readwrite');const c=t.objectStore('cache').openCursor();c.onsuccess=()=>{const cur=c.result;if(!cur)return;const v=cur.value;if(!v||!v.at||Date.now()-v.at>maxAge){try{cur.delete();n++;}catch(e){}}cur.continue();};t.oncomplete=t.onerror=t.onabort=()=>res();}catch(e){res();}});return n;}};})();
+setTimeout(async()=>{try{if(await IDBC.ok()){await IDBC.sweep(864e5);lsEvict(true);}}catch(e){}},1500); /* 하루 지난 자료 정리 + IndexedDB가 되면 localStorage에 남은 대장 임시 보관은 모두 비움 */
 const EMPTY_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:''};
 async function loadConfig(){if(EXT.ready){try{return await ext('getConfig');}catch(e){}}return {company:Object.assign({},EMPTY_COMPANY,LS.get('company',{})),me:LS.get('me','')};}
 async function loadHistory(){if(EXT.ready){try{return await ext('getHistory');}catch(e){}}return LS.get('history',[]);}
