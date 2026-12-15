@@ -17,7 +17,8 @@ const BLD_IDB=()=>(typeof IDBC!=='undefined'&&IDBC)?IDBC:null; /* 대장 임시 
 /* 브이월드 GIS건물통합정보 — 필지(PNU 19자리)의 건물들: 대장 연결 건물은 buld_idntfc_no·사용승인일·위반건축물여부(Y/N)가 있음 */
 const VW_API='https://api.vworld.kr/ned/wfs/getBldgisSpceWFS',VW_DOMAIN='https://balpum79-code.github.io';
 const VW_MEM={};
-function vwKeyGet(){return String(BLD_LS.get('vwKey','')||'').trim();}
+/* 이 PC에 따로 넣은 키(vwKey)가 먼저, 없으면 사용 코드로 받은 사무소 공용 키(vwLic, license.js) */
+function vwKeyGet(){return String(BLD_LS.get('vwKey','')||'').trim()||String(((BLD_LS.get('vwLic',null)||{}).k)||'').trim();}
 function vwPnu(pq,san){return pq&&pq.sigunguCd&&pq.bjdongCd?pq.sigunguCd+pq.bjdongCd+(san?'2':'1')+pq.bun+pq.ji:'';}
 function vwRow(p){p=p||{};return {bid:String(p.buld_idntfc_no||''),nm:String(p.buld_nm||'').trim(),dong:String(p.dong_nm||'').trim(),de:String(p.use_confm_de||''),viol:p.violt_bild==null?'':String(p.violt_bild).trim().toUpperCase(),totar:p.totar,upd:String(p.last_updt_dt||'').slice(0,10)};}
 function vwFetch(pnu,key){

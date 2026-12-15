@@ -7,7 +7,11 @@ const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const REPO='balpum79-code/balpum',PATH='licenses.json',API='https://api.github.com/repos/'+REPO+'/contents/'+PATH;
 const VAR='BALPUM_ADMIN_PASS',VAPI='https://api.github.com/repos/'+REPO+'/actions/variables';
 const K_TOK='balpum.admin.tok',K_PASS='balpum.admin.pass';
-let TOK='',PASS='',L=null,SHA='',KEY=null,VIEW=[],BAD=0,KEPT='',VST='';
+let TOK='',PASS='',L=null,SHA='',KEY=null,VIEW=[],BAD=0,KEPT='',VST='',SHVW='';
+/* 브이월드 인증키(위반건축물 자동 확인) — 관리 비밀번호로 잠가 L.vw에 보관(관리 화면에서 다시 보기용), 사무소 줄마다 그 사무소 사용 코드로 잠가 v에 넣음(license.js licVwOpen이 품) */
+const VW_RE=/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
+async function vwSeal(code,t){const k=await licVwKey(code);const iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(t)));return b64e(iv)+'.'+b64e(c);}
+const vwOn=x=>!!(SHVW&&x.code&&x.e.w!==false);
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s);};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const utf8b64=s=>b64e(new TextEncoder().encode(s));
@@ -31,6 +35,7 @@ async function unlock(pass){   // 돌려주는 값: 풀지 못한 사무소 수
   VIEW=[];let bad=0;
   for(const [h,e] of Object.entries(L.keys)){const n=await decS(e.n),c=await decS(e.c);const lost=(e.n&&n===null)||(e.c&&c===null);if(lost)bad++;VIEW.push({h,e,name:n||'',code:c||'',lost});}
   VIEW.sort((a,b)=>String(b.e.t||'').localeCompare(String(a.e.t||'')));
+  SHVW=L.vw?((await decS(L.vw))||''):'';
   return bad;
 }
 function draw(){
@@ -38,17 +43,22 @@ function draw(){
     '<td class="code">'+(x.code?H(x.code)+' <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</td>'+
     '<td><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></td>'+
     '<td><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></td>'+
+    '<td>'+(!SHVW?'<span class="mut">키 없음</span>':!x.code?'<span class="mut">코드 없음</span>':'<span class="'+(x.e.w!==false?'on':'mut')+'">'+(x.e.w!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-vw="'+i+'">'+(x.e.w!==false?'끄기':'켜기')+'</button>')+'</td>'+
     '<td class="sm">'+H(x.e.t||'')+'</td>'+
-    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="6" class="mut">아직 없습니다.</td></tr>';
+    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="7" class="mut">아직 없습니다.</td></tr>';
+  vwDraw();
 }
 $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tg!=null){const x=VIEW[+b.dataset.tg];x.e.on=!x.e.on;draw();dirty();}
   else if(b.dataset.bt!=null){const x=VIEW[+b.dataset.bt];x.e.b=x.e.b===false;draw();dirty();}
+  else if(b.dataset.vw!=null){const x=VIEW[+b.dataset.vw];x.e.w=x.e.w===false;draw();dirty();}
   else if(b.dataset.cp!=null){try{await navigator.clipboard.writeText(VIEW[+b.dataset.cp].code);b.textContent='복사됨';}catch(x){}}
   else if(b.dataset.setc!=null){const x=VIEW[+b.dataset.setc];const v=prompt('이 줄의 사용 코드를 넣으면 관리 화면에 보관됩니다 (맞는 코드인지 확인합니다)','');if(v!=null&&licNorm(v)){if(await licHash(v)===x.h){x.code=licNorm(v);draw();dirty();}else alert('이 줄의 코드와 다릅니다.');}}
   else if(b.dataset.ren!=null){const x=VIEW[+b.dataset.ren];const v=prompt('사무소 이름',x.name||'');if(v!=null){x.name=v.trim();draw();dirty();}}
   else if(b.dataset.del!=null){const x=VIEW[+b.dataset.del];if(confirm((x.name||'이 코드')+'를 목록에서 지울까요? 지우면 그 코드는 바로 쓸 수 없게 됩니다.')){VIEW.splice(+b.dataset.del,1);draw();dirty();}}
 });
+function vwDraw(){const el=$('#vwState');if(!el)return;const n=VIEW.filter(vwOn).length;
+  el.innerHTML=SHVW?'넣어 둔 키: <span class="code">'+H(SHVW.slice(0,8))+'-····</span> · 적용 사무소 '+n+'곳'+(VIEW.some(x=>!x.code)?' (코드를 보관하지 않은 줄은 "코드 넣어 두기"를 해야 적용)':''):'아직 넣지 않았습니다.';}
 function dirty(){$('#saveMsg').textContent='저장하지 않은 변경이 있습니다.';}
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
@@ -60,8 +70,8 @@ $('#save').addEventListener('click',async()=>{
   if(lost&&!confirm('관리 비밀번호가 달라 이름·코드를 풀지 못한 사무소가 '+lost+'곳 있습니다. 이대로 저장하면 그 사무소들의 이름·코드는 지워집니다(정지·재개 상태는 그대로). 계속할까요?'))return;
   $('#save').disabled=true;$('#saveMsg').textContent='저장하는 중…';
   try{
-    const keys={};for(const x of VIEW){keys[x.h]={on:!!x.e.on,b:x.e.b!==false,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};}
-    const out={v:1,graceUntil:L.graceUntil||'',kdf:L.kdf,keys};
+    const keys={};for(const x of VIEW){const k={on:!!x.e.on,b:x.e.b!==false,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};if(x.e.w===false)k.w=false;if(vwOn(x))k.v=await vwSeal(x.code,SHVW);keys[x.h]=k;}
+    const out={v:1,graceUntil:L.graceUntil||'',kdf:L.kdf,keys};if(SHVW)out.vw=await encS(SHVW);
     const body={message:'사용 코드 변경 (관리 화면)',content:utf8b64(JSON.stringify(out,null,1)+'\n'),sha:SHA,branch:'main'};
     const r=await gh('PUT',body);SHA=r.content&&r.content.sha||SHA;L=out;
     for(const x of VIEW){x.e=L.keys[x.h];x.lost=false;}
@@ -116,6 +126,8 @@ async function connect(){
   else $('#setMsg').textContent='연결했습니다.';
   await keep();
 }
+$('#vwSet').addEventListener('click',()=>{const v=String($('#vwIn').value||'').trim().toUpperCase();if(!VW_RE.test(v)){$('#vwState').textContent='브이월드 인증키 모양(1A2B3C4D-…-…-…-…)이 아닙니다. 다시 확인해 주세요.';return;}SHVW=v;$('#vwIn').value='';draw();dirty();});
+$('#vwDel').addEventListener('click',()=>{if(!SHVW)return;if(!confirm('브이월드 인증키를 지울까요? 변경 저장하면 모든 사무소에서 위반건축물 자동 확인이 꺼집니다(각 PC에 따로 넣은 키는 그대로).'))return;SHVW='';draw();dirty();});
 $('#connect').addEventListener('click',connect);
 $('#forget').addEventListener('click',()=>{try{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);}catch(e){}TOK='';PASS='';KEPT='';VST='';BAD=0;$('#main').hidden=true;$('#keep').hidden=true;$('#setMsg').textContent='이 PC에서 접근 키와 관리 비밀번호를 지웠습니다. GitHub에 보관된 비밀번호는 그대로 있습니다.';});
 window.addEventListener('beforeunload',e=>{if(/저장하지 않은/.test($('#saveMsg').textContent)){e.preventDefault();e.returnValue='';}});

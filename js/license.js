@@ -14,6 +14,15 @@ function licSave(code,co){const c=licNorm(code);try{localStorage.setItem(LIC_LS,
 function licFlag(r){try{if(typeof ext==='function'&&typeof EXT!=='undefined'&&EXT.ready)ext('setFlags',{licBatch:!!(r&&r.ok&&r.batch)},5000).catch(()=>{});}catch(e){}}
 /* 검수 화면에 넣어 둔 코드가 확장 프로그램 설정(사용 코드 칸)에 없으면 옮겨 줌 — 대표가 설정에서 다시 넣지 않아도 되게 */
 function licSync(co,r){try{if(!r||r.state!=='ok'||!co||licNorm(co.license))return;const c=licCode(co);if(c)licSave(c,co);}catch(e){}}
+/* 위반건축물 자동 확인(브이월드) 인증키 — 관리 화면에서 한 번 넣으면 licenses.json의 사무소 줄(v)에 "그 사무소 사용 코드로 잠근" 키가 들어감.
+   코드를 가진 PC만 풀 수 있고(공개 파일에는 잠긴 값만), 푼 키는 이 PC(vwLic)에 두어 다음부터는 바로 씀. 직원 PC마다 넣지 않아도 됨(2.6.58) */
+const LIC_VW_SALT='balpum-vw|';
+async function licVwKey(code){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(licNorm(code)),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode(LIC_VW_SALT),iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function licVwOpen(blob,code){try{const [iv,c]=String(blob||'').split('.');if(!iv||!c)return '';const b=x=>Uint8Array.from(atob(x),ch=>ch.charCodeAt(0));const k=await licVwKey(code);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(iv)},k,b(c)));}catch(e){return '';}}
+async function licVwSync(e,code){try{const K='balpum.vwLic';const cur=JSON.parse(localStorage.getItem(K)||'null');
+  if(!e||!e.v||e.w===false){if(cur)localStorage.removeItem(K);return;}
+  if(cur&&cur.b===e.v&&cur.k)return;
+  const k=await licVwOpen(e.v,code);if(k)localStorage.setItem(K,JSON.stringify({b:e.v,k}));else if(cur)localStorage.removeItem(K);}catch(x){}}
 async function licLoad(){try{const r=await fetch('licenses.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 /* → {ok, state:'ok'|'grace'|'offline'|'nocode'|'unknown'|'off'|'expired'|'offline-block', exp, until, batch}
    batch: 이 코드로 일괄 점검을 쓸 수 있는지(관리 화면의 "일괄 점검" 켜기). 예전에 만든 코드(b 칸 없음)는 켜진 것으로 봄. 코드 없이 쓰는 기간에는 일괄 점검 안 됨 */
@@ -29,10 +38,11 @@ async function licCheck(co,codeOverride){
   const grace=L.graceUntil||'';
   if(!code)return grace&&today<=grace?{ok:true,state:'grace',until:grace}:{ok:false,state:'nocode'};
   const h=await licHash(code);const e=(L.keys||{})[h];
-  if(!e)return {ok:false,state:'unknown'};
-  if(!e.on)return {ok:false,state:'off'};
-  if(e.exp&&today>e.exp)return {ok:false,state:'expired',exp:e.exp};
+  if(!e){await licVwSync(null);return {ok:false,state:'unknown'};}
+  if(!e.on){await licVwSync(null);return {ok:false,state:'off'};}
+  if(e.exp&&today>e.exp){await licVwSync(null);return {ok:false,state:'expired',exp:e.exp};}
   const batch=e.b!==false;
+  await licVwSync(e,code);
   try{localStorage.setItem(LIC_OK,JSON.stringify({h,at:Date.now(),b:batch}));}catch(x){}
   return {ok:true,state:'ok',exp:e.exp||'',batch};
 }
