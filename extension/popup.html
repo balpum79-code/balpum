@@ -20,8 +20,10 @@ li button.x{min-height:30px;padding:0 9px}
 li:hover{background:var(--pan)}
 li .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 li .d{font-size:12px;color:var(--mut)}
-.foot{margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;font-size:13px}
-.foot a{white-space:nowrap}
+.foot{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}
+.foot a{display:flex;align-items:center;justify-content:center;min-height:38px;padding:0 6px;border:1.5px solid var(--ink);border-radius:10px;font-size:14px;font-weight:700;color:var(--ink);text-decoration:none;white-space:nowrap}
+.foot a:hover{background:var(--mint)}
+.foot a[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -33,7 +35,7 @@ li .d{font-size:12px;color:var(--mut)}
 <p class="me mut" id="me"></p>
 <div id="recent"></div>
 <p style="margin:8px 0 0"><button type="button" class="x" id="clear" hidden>기록 전체 삭제</button></p>
-<div class="foot"><a href="#" id="newtab">검수 화면 열기</a><a href="#" id="kb">근거 자료집</a><a href="#" id="batch" hidden>일괄 점검</a><a href="#" id="office">사무소 설정</a><a href="#" id="opt">설정</a></div>
+<div class="foot"><a href="#" id="newtab">검수 화면</a><a href="#" id="kb">근거 자료집</a><a href="#" id="batch" hidden>일괄 점검</a><a href="#" id="opt">설정</a></div>
 <script src="config.js"></script>
 <script src="popup.js"></script>
 </body>

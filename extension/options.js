@@ -1,6 +1,6 @@
 {
 const $=s=>document.querySelector(s);
-const CF={coLic:'license',coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn',coCps:'cps',coBld:'bldKey',coSv:'serve',coFos:'fos',coDa:'daara',coNv:'naver'};
+const CF={coLic:'license',coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn',coCps:'cps',coBld:'bldKey',coVw:'vwKey',coSv:'serve',coFos:'fos',coDa:'daara',coNv:'naver'};
 const APP='https://balpum79-code.github.io/balpum/';
 $('#cpsBox').innerHTML=AD_COMPANIES.map((n,i)=>'<label><input type="checkbox" class="cp" value="'+n+'" id="cp'+i+'"> '+n+'</label>').join('');
 const cpsFill=()=>{const v=companyCps(CO);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!AD_COMPANIES.includes(x)).join(', ');linkDraw();};
@@ -12,41 +12,59 @@ async function linkDraw(){try{if(!ADP)ADP=(await fetch(APP+'adapters.json',{cach
   const b=$('#linkBox');b.hidden=!need.length;if(!need.length)return;
   b.innerHTML='<p class="sm" style="margin:0 0 6px"><b>업체 연결</b> — 매물번호로 검수하려면 그 업체 사이트를 읽도록 한 번 허용해 주세요.</p>'+need.map((x,i)=>'<div class="row" style="margin:4px 0"><b style="min-width:7em">'+x.a.name+'</b>'+(x.has?'<span class="sm">연결됨</span>':'<button type="button" data-i="'+i+'">연결 허용</button>')+'</div>').join('');
   b.querySelectorAll('button[data-i]').forEach(btn=>btn.addEventListener('click',()=>{const x=need[+btn.dataset.i];chrome.permissions.request({origins:x.a.origins},()=>linkDraw());}));}
-let CO={},LOCK=null,UNLOCKED=false;
+let CO={},LOCK=null,UNLOCKED=false,PINV='',REMOTE='';/* PINV: 이 화면에서 잠금 해제·정한 대표 비밀번호(메모리에만), REMOTE: 모든 PC 공통 설정(저장소) 상태 yes|none|err|off */
 const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);cpsFill();};
-const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();o.license=o.license.toUpperCase().replace(/\s+/g,'');const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';o.serve=(o.serve.replace(/^https?:\/\//,'').match(/^([\w-]{3,40})\.serve\.co\.kr/)||o.serve.match(/[?&]bi=([\w-]{3,40})/)||o.serve.match(/^([\w-]{3,40})$/)||[])[1]||'';if(o.serve==='www')o.serve='';o.naver=(o.naver.match(/land\.naver\.com\/realtors\/([\w-]{4,40})/i)||o.naver.match(/^([\w-]{6,40})$/)||[])[1]||'';o.fos=(o.fos.match(/sale_list_agency\.php\?\S*?PK_ID=(\d{2,9})/i)||o.fos.match(/^(\d{2,9})$/)||[])[1]||'';o.daara=(o.daara.match(/land\.daara\.co\.kr\/article\/list\.php\?\S*?user_id=([A-Za-z0-9_.\-]{2,40})/i)||o.daara.match(/^([A-Za-z0-9_.\-]{2,40})$/)||[])[1]||'';return o;};
+const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();o.license=o.license.toUpperCase().replace(/\s+/g,'');const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';o.serve=(o.serve.replace(/^https?:\/\//,'').match(/^([\w-]{3,40})\.serve\.co\.kr/)||o.serve.match(/[?&]bi=([\w-]{3,40})/)||o.serve.match(/^([\w-]{3,40})$/)||[])[1]||'';if(o.serve==='www')o.serve='';o.naver=(o.naver.match(/land\.naver\.com\/realtors\/([\w-]{4,40})/i)||o.naver.match(/^([\w-]{6,40})$/)||[])[1]||'';o.fos=(o.fos.match(/sale_list_agency\.php\?\S*?PK_ID=(\d{2,9})/i)||o.fos.match(/^(\d{2,9})$/)||[])[1]||'';o.daara=(o.daara.match(/land\.daara\.co\.kr\/article\/list\.php\?\S*?user_id=([A-Za-z0-9_.\-]{2,40})/i)||o.daara.match(/^([A-Za-z0-9_.\-]{2,40})$/)||[])[1]||'';o.vwKey=String(o.vwKey||'').replace(/\s+/g,'').toUpperCase();return o;};
 const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
 const canEdit=()=>!LOCK||UNLOCKED;
 function applyLock(){
   const ed=canEdit();setTimeout(()=>{try{autoDraw();}catch(e){}},0);
   for(const id of Object.keys(CF))$('#'+id).disabled=!ed;
   document.querySelectorAll('.cp,#cpsEtc').forEach(c=>{c.disabled=!ed;});
-  $('#coSave').disabled=!ed;$('#exp').disabled=!ed;
+  $('#coSave').disabled=!ed;
   const b=$('#lockBox');
   if(!LOCK){b.innerHTML='<div><label for="p1">새 비밀번호</label><input id="p1" type="password" inputmode="numeric" autocomplete="new-password"><p class="sm mut hint">숫자 4~12자리</p></div><div><label for="p2">한 번 더</label><input id="p2" type="password" inputmode="numeric" autocomplete="new-password"></div><div class="full row"><button type="button" id="setPin" class="pri">비밀번호 정하기</button><span id="pinMsg" class="sm"></span></div>';
-    $('#setPin').addEventListener('click',async()=>{const a=$('#p1').value.trim(),c=$('#p2').value.trim();if(!/^\d{4,12}$/.test(a)){$('#pinMsg').textContent='숫자 4~12자리로 정하세요.';return;}if(a!==c){$('#pinMsg').textContent='두 번 입력한 값이 다릅니다.';return;}LOCK=await makeLock(a);await saveLock(LOCK);await saveBoss(true);UNLOCKED=true;applyLock();$('#pinMsg2')&&($('#pinMsg2').textContent='비밀번호를 정했습니다. 지금은 잠금이 풀려 있습니다.');});}
+    $('#setPin').addEventListener('click',async()=>{const a=$('#p1').value.trim(),c=$('#p2').value.trim();if(!/^\d{4,12}$/.test(a)){$('#pinMsg').textContent='숫자 4~12자리로 정하세요.';return;}if(a!==c){$('#pinMsg').textContent='두 번 입력한 값이 다릅니다.';return;}LOCK=await makeLock(a);await saveLock(LOCK);await saveBoss(true);UNLOCKED=true;PINV=a;applyLock();ofDraw();$('#pinMsg2')&&($('#pinMsg2').textContent='비밀번호를 정했습니다. 지금은 잠금이 풀려 있습니다.');});}
   else if(!UNLOCKED){b.innerHTML='<div><label for="pu">대표 비밀번호</label><input id="pu" type="password" inputmode="numeric" autocomplete="current-password"></div><div class="row" style="align-items:end"><button type="button" id="unlock" class="pri">잠금 해제</button><span id="pinMsg" class="sm">회사 기준값이 잠겨 있습니다.</span></div>';
-    const go=async()=>{if(await checkPin($('#pu').value.trim())){UNLOCKED=true;applyLock();}else $('#pinMsg').textContent='비밀번호가 맞지 않습니다.';};
+    const go=async()=>{const v=$('#pu').value.trim();if(await checkPin(v)){UNLOCKED=true;PINV=v;applyLock();ofDraw();}else $('#pinMsg').textContent='비밀번호가 맞지 않습니다.';};
     $('#unlock').addEventListener('click',go);$('#pu').addEventListener('keydown',e=>{if(e.key==='Enter')go();});}
   else{b.innerHTML='<div class="full row"><b>잠금 해제됨</b><button type="button" id="relock">다시 잠그기</button><button type="button" id="chg">비밀번호 바꾸기</button><span id="pinMsg2" class="sm"></span></div><div class="full"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="boss" style="width:auto;min-height:0"> 이 PC를 대표 PC로 쓰기 <span class="sm mut">(부동산뱅크 매물관리 화면에 "광고 일괄 점검" 상자 표시)</span></label></div><div id="chgBox" class="full" hidden><div class="row"><input id="n1" type="password" inputmode="numeric" placeholder="새 비밀번호" autocomplete="new-password"><input id="n2" type="password" inputmode="numeric" placeholder="한 번 더" autocomplete="new-password"><button type="button" id="chgGo">바꾸기</button></div></div>';
-    $('#relock').addEventListener('click',()=>{UNLOCKED=false;applyLock();});
+    $('#relock').addEventListener('click',()=>{UNLOCKED=false;PINV='';applyLock();ofDraw();});
     loadBoss().then(v=>{$('#boss').checked=v;});loadLicBatch().then(lb=>{const w=$('#boss').closest('.full');if(w)w.hidden=!lb;});$('#boss').addEventListener('change',async()=>{await saveBoss($('#boss').checked);$('#pinMsg2').textContent=$('#boss').checked?'이 PC에서 일괄 점검 상자가 보입니다.':'이 PC에서는 일괄 점검 상자가 보이지 않습니다.';});
     $('#chg').addEventListener('click',()=>{$('#chgBox').hidden=false;});
-    $('#chgGo').addEventListener('click',async()=>{const a=$('#n1').value.trim(),c=$('#n2').value.trim();if(!/^\d{4,12}$/.test(a)||a!==c){$('#pinMsg2').textContent='숫자 4~12자리, 두 번 같게 넣으세요.';return;}LOCK=await makeLock(a);await saveLock(LOCK);$('#chgBox').hidden=true;$('#pinMsg2').textContent='비밀번호를 바꿨습니다. 직원 PC에도 새 설정 코드를 다시 보내 주세요.';});}
+    $('#chgGo').addEventListener('click',async()=>{const a=$('#n1').value.trim(),c=$('#n2').value.trim();if(!/^\d{4,12}$/.test(a)||a!==c){$('#pinMsg2').textContent='숫자 4~12자리, 두 번 같게 넣으세요.';return;}const prev=PINV;LOCK=await makeLock(a);await saveLock(LOCK);PINV=a;$('#chgBox').hidden=true;$('#pinMsg2').textContent='비밀번호를 바꿨습니다.';if(REMOTE==='yes'&&prev&&typeof officePut==='function'){const r=await officePut(CO.license,prev,CO,a);$('#pinMsg2').textContent=r.ok?'비밀번호를 바꿨습니다. 모든 PC 공통 설정의 비밀번호도 함께 바꿨습니다.':'비밀번호를 바꿨습니다. 모든 PC 공통 설정은 회사 기준값을 저장할 때 새 비밀번호로 맞춥니다.';}});}
 }
-Promise.all([loadCompany(),loadLock()]).then(([c,l])=>{CO=c;LOCK=l;fill();applyLock();});
+Promise.all([loadCompany(),loadLock()]).then(([c,l])=>{CO=c;LOCK=l;fill();applyLock();ofLoad();});
+/* 회사 기준값 = 모든 PC 공통(2.5.3): 사용 코드가 있으면 저장소(office.js, 대표님 구글 시트)의 값을 불러와 보여 주고, 저장하면 저장소와 이 PC에 함께 저장 */
+const ofDate=t=>{const m=String(t||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'월 '+(+m[3])+'일':'';};
+function ofDraw(){const st=$('#ofState');const code=ofNorm(CO.license||'');
+  st.textContent=!officeOn()?'':!code?'사용 코드를 넣으면 모든 PC 공통으로 씁니다.':REMOTE==='yes'?'모든 PC 공통 값을 불러왔습니다'+(CO._at?' ('+ofDate(CO._at)+' 저장)':'')+'.':REMOTE==='none'?'아직 모든 PC 공통 값이 없습니다. 저장하면 만들어집니다.':REMOTE==='err'?'모든 PC 공통 값을 불러오지 못했습니다(인터넷 확인 후 새로고침).':'';
+  $('#pinRow').hidden=!(officeOn()&&code&&!PINV&&REMOTE==='yes'&&canEdit());}
+async function ofLoad(){const code=ofNorm(CO.license||'');if(!officeOn()||!code){REMOTE='off';ofDraw();return;}
+  $('#ofState').textContent='모든 PC 공통 값을 불러오는 중…';const r=await officeGet(code,12000);
+  if(r.data){REMOTE='yes';const keep=CO.license;Object.assign(CO,r.data,{license:keep});Object.defineProperty(CO,'_at',{value:r.at,enumerable:false,configurable:true,writable:true});fill();await save(CO);}
+  else REMOTE=r.none?'none':'err';ofDraw();}
 loadMe().then(me=>{$('#me').value=me;});
 $('#me').addEventListener('change',()=>chrome.storage.local.set({me:$('#me').value.trim()}));
-$('#coForm').addEventListener('submit',async e=>{e.preventDefault();if(!canEdit()){$('#msg').textContent='대표 비밀번호로 잠금을 해제해야 바꿀 수 있습니다.';return;}CO=read();if(CO.license&&!/^BP(-[A-Z0-9]{4}){3}$/.test(CO.license)){$('#msg').textContent='사용 코드는 BP-ABCD-EFGH-JKLM 모양입니다. 다시 확인해 주세요.';$('#coLic').focus();return;}await save(CO);fill();$('#msg').textContent='저장했습니다.'+(CO.license?' 사용 코드는 검수 화면을 열 때 확인됩니다.':'');});
-const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.parse(decodeURIComponent(escape(atob(t))));
-$('#exp').addEventListener('click',async()=>{if(!canEdit())return;const o=Object.assign(read(),LOCK?{lock:LOCK}:{});const code='BALPUM2:'+enc(o);$('#code').value=code;try{await navigator.clipboard.writeText(code);$('#expMsg').textContent='코드를 복사했습니다. 직원에게 보내세요.';}catch(e){$('#expMsg').textContent='아래 코드를 직접 복사하세요.';}});
-$('#imp').addEventListener('click',async()=>{const t=$('#code').value.trim();
-  if(LOCK&&!UNLOCKED){$('#impMsg').textContent='이 PC는 잠겨 있습니다. 대표 비밀번호로 잠금을 해제한 뒤 가져오세요.';return;}
-  try{const m=t.match(/^BALPUM([12]):(.+)$/s);if(!m)throw 0;const o=dec(m[2].trim());const c={};for(const k of Object.values(CF))if(typeof o[k]==='string')c[k]=o[k];
-    CO=Object.assign({},DEFAULT_COMPANY,c);await save(CO);
-    if(o.lock&&o.lock.salt&&o.lock.hash){LOCK={salt:String(o.lock.salt),hash:String(o.lock.hash)};await saveLock(LOCK);await saveBoss(false);UNLOCKED=false;}
-    fill();applyLock();$('#impMsg').textContent='설정을 가져와 저장했습니다.'+(o.lock?' 대표 비밀번호 잠금도 적용됐습니다.':'');}
-  catch(e){$('#impMsg').textContent='코드가 올바르지 않습니다.';}});
+$('#coForm').addEventListener('submit',async e=>{e.preventDefault();const msg=t=>{$('#msg').textContent=t;};
+  if(!canEdit()){msg('대표 비밀번호로 잠금을 해제해야 바꿀 수 있습니다.');return;}
+  const N=read();if(N.license&&!/^BP(-[A-Z0-9]{4}){3}$/.test(N.license)){msg('사용 코드는 BP-ABCD-EFGH-JKLM 모양입니다. 다시 확인해 주세요.');$('#coLic').focus();return;}
+  if(N.vwKey&&!/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(N.vwKey)){msg('브이월드 인증키 모양(1A2B3C4D-…)이 아닙니다. 다시 확인해 주세요.');$('#coVw').focus();return;}
+  const codeChanged=ofNorm(N.license)!==ofNorm(CO.license);
+  if(!officeOn()||!N.license){CO=N;await save(CO);fill();msg('이 PC에 저장했습니다.'+(N.license?'':' 사용 코드를 넣으면 모든 PC에 반영됩니다.'));return;}
+  if(codeChanged){CO=N;await save(CO);fill();msg('사용 코드를 저장했습니다. 모든 PC 공통 값을 불러옵니다…');await ofLoad();msg(REMOTE==='yes'?'사용 코드를 저장하고 모든 PC 공통 값을 불러왔습니다.':'사용 코드를 저장했습니다.');return;}
+  if(!N.name){msg('중개사무소 명칭을 넣어 주세요.');$('#coName').focus();return;}
+  let pin=PINV||$('#pinSave').value.trim();
+  if(!pin){if(REMOTE!=='yes'&&!LOCK){msg('먼저 위 "대표 비밀번호"를 정해 주세요. 그 비밀번호로 모든 PC 공통 값을 저장합니다.');$('#lockBox').scrollIntoView({block:'center'});return;}
+    $('#pinRow').hidden=false;$('#pinSave').focus();msg('모든 PC에 반영하려면 대표 비밀번호를 넣고 다시 누르세요.');return;}
+  $('#coSave').disabled=true;msg('모든 PC에 저장하는 중… (처음엔 20초쯤 걸릴 수 있습니다)');
+  let r=await officePut(N.license,pin,N);
+  if(!r.ok&&r.err==='AUTH'&&PINV){const old=$('#pinOld').value;
+    if(old)r=await officePut(N.license,old,N,PINV);
+    if(!r.ok&&r.err==='AUTH'){$('#coSave').disabled=false;$('#oldRow').hidden=false;$('#pinOld').focus();msg(old?'예전 비밀번호도 맞지 않습니다.':'모든 PC 공통 값의 비밀번호가 대표 비밀번호와 다릅니다. 예전에 정한 사무소 설정 비밀번호를 넣고 다시 누르면 대표 비밀번호로 맞춥니다.');return;}}
+  $('#coSave').disabled=false;
+  if(r.ok){CO=N;await save(CO);REMOTE='yes';PINV=PINV||pin;$('#pinSave').value='';$('#pinOld').value='';$('#oldRow').hidden=true;fill();ofDraw();msg('저장했습니다. 이 사무소의 모든 PC에 반영됩니다(각 PC에서 검수 화면을 새로 열 때).');}
+  else msg(r.err==='AUTH'?'대표 비밀번호가 맞지 않습니다.':r.err==='LOCKED'?'비밀번호를 여러 번 틀려 1시간 동안 저장할 수 없습니다.':r.err==='NET'?'저장소에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.':'저장하지 못했습니다('+r.err+').');});
 const hc=()=>loadHistory().then(h=>{$('#hN').textContent=h.length;});hc();
 armButton($('#hClear'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(()=>{hc();$('#hMsg').textContent='검수 기록을 모두 지웠습니다.';}));
 

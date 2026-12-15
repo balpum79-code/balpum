@@ -45,7 +45,9 @@ $('#chgGo').addEventListener('click',async()=>{const a=$('#c0').value,b=$('#c1')
   $('#chgMsg').textContent=r.ok?'비밀번호를 바꿨습니다.':(ERR[r.err]||('바꾸지 못했습니다('+r.err+').'));if(r.ok)$('#c0').value=$('#c1').value=$('#c2').value='';});
 (async()=>{
   if(await checkUpdate())return;
-  await waitExt(1500);
+  const hasExt=await waitExt(1500);
+  /* 확장 2.5.3부터는 검수기 설정의 회사 기준값이 모든 PC 공통 — 이 화면 대신 설정으로 안내(설정이 여러 곳에 있지 않게) */
+  if(hasExt&&!verLt(EXT.version,'2.5.3')){$('#off').hidden=false;$('#off').innerHTML='<b>회사 기준값은 이제 검수기 설정에서 고칩니다.</b> 검수기 아이콘 → <b>설정</b>의 회사 기준값에서 저장하면 모든 PC에 반영됩니다. <button type="button" class="pri" id="goOpt" style="white-space:nowrap;margin-left:6px">설정 열기</button>';$('#goOpt').addEventListener('click',()=>openOptions());document.querySelector('.note').hidden=true;return;}
   const cfg=await loadConfig();CO=cfg.company||{};
   const block=await licGate(CO,()=>{load();});
   if(!block)load();

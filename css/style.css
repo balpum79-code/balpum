@@ -35,3 +35,8 @@ summary{cursor:pointer;font-weight:700;font-size:18px}
 .src a,.kbl a{white-space:nowrap}
 button.x{min-height:32px;padding:0 10px;font-size:14px;border-color:var(--line);font-weight:600}
 button.x[data-armed]{border-color:var(--red);color:var(--red)}
+
+/* 위쪽 바로가기 단추(2.6.62) — 단순하지만 잘 보이게: 테두리 단추, 한 줄 */
+.navb{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 12px;border:1.5px solid var(--ink);border-radius:10px;font-size:15px;font-weight:700;color:var(--ink);text-decoration:none;white-space:nowrap;line-height:1}
+.navb:hover{background:var(--mint)}
+.navb[hidden]{display:none}

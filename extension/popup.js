@@ -9,7 +9,6 @@ $('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#no').value.
 $('#newtab').addEventListener('click',e=>{e.preventDefault();open('');});
 $('#kb').addEventListener('click',e=>{e.preventDefault();open('kb.html');});
 $('#batch').addEventListener('click',e=>{e.preventDefault();open('batch.html');});
-$('#office').addEventListener('click',e=>{e.preventDefault();open('office.html');}); /* 사무소 설정(대표가 저장 → 같은 사용 코드의 모든 PC에 반영, 2.5.2) */
 Promise.all([loadBoss(),loadLicBatch()]).then(([v,lb])=>{$('#batch').hidden=!(v&&lb);}); /* 대표 PC + 일괄 점검이 켜진 사용 코드일 때만 */
 $('#opt').addEventListener('click',e=>{e.preventDefault();chrome.runtime.openOptionsPage();window.close();});
 $('#page').addEventListener('click',()=>{const b=$('#page');b.disabled=true;b.textContent='화면 읽는 중…';
@@ -17,7 +16,7 @@ $('#page').addEventListener('click',()=>{const b=$('#page');b.disabled=true;b.te
   catch(e){b.disabled=false;b.textContent='이 화면 검수';}});
 Promise.all([loadMe(),loadCompany()]).then(([me,co])=>{
   let h=me?'검수자: '+H(me):'처음이면 <a href="#" class="setme">설정</a>에서 이름을 넣어 주세요.';
-  if(companyEmpty(co)&&!String(co.license||'').trim())h='<b>처음 쓰시나요?</b> <a href="#" class="openapp">검수 화면</a>을 열어 사용 코드를 넣어 주세요. 회사 정보는 대표가 사무소 설정에 저장한 값이 저절로 들어옵니다.<br>'+h;
+  if(companyEmpty(co)&&!String(co.license||'').trim())h='<b>처음 쓰시나요?</b> <a href="#" class="openapp">검수 화면</a>을 열어 사용 코드를 넣어 주세요. 회사 정보는 대표가 설정에 저장한 값이 저절로 들어옵니다.<br>'+h;
   $('#me').innerHTML=h;document.querySelectorAll('.setme').forEach(s=>s.addEventListener('click',e=>{e.preventDefault();chrome.runtime.openOptionsPage();}));document.querySelectorAll('.openapp').forEach(s=>s.addEventListener('click',e=>{e.preventDefault();open('');}));});
 function draw(){loadHistory().then(h=>{
   $('#clear').hidden=!h.length;

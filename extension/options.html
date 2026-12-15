@@ -28,16 +28,16 @@ label{white-space:nowrap}
   <h2>내 정보</h2>
   <div class="form"><div><label for="me">검수자 이름</label><input id="me" placeholder="예: 홍길동"><p class="sm mut">검수 결과와 복사 내용에 함께 남습니다. 이 PC에만 저장됩니다.</p></div></div>
 
-  <p id="emptyWarn" hidden style="margin-top:18px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값이 비어 있습니다.</b> 대표는 검수 화면의 <a href="https://balpum79-code.github.io/balpum/office.html" target="_blank" rel="noopener">사무소 설정</a>에 저장하세요. 직원은 검수 화면에 사용 코드만 넣으면 대표가 저장한 값이 저절로 들어옵니다.</p>
+  <p id="emptyWarn" hidden style="margin-top:18px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값이 비어 있습니다.</b> 대표는 아래 "회사 기준값"을 채우고 저장하세요. 저장하면 같은 사용 코드를 쓰는 모든 PC에 저절로 반영됩니다. 직원은 <b>사용 코드</b>만 넣으면 됩니다.</p>
 
   <h2>대표 비밀번호</h2>
   <div id="lockBox" class="form"></div>
-  <p class="sm mut">비밀번호를 정하면 회사 기준값 변경, 설정 코드 만들기, 사무소 매물 일괄 점검은 대표만 할 수 있습니다. 비밀번호는 저장되지 않고 확인용 값만 저장됩니다. 잊어버리면 확장 프로그램을 삭제 후 다시 설치하고 설정 코드를 다시 넣어야 합니다.</p>
+  <p class="sm mut">비밀번호를 정하면 회사 기준값 저장(모든 PC 공통)과 사무소 매물 일괄 점검·매일 자동 점검은 대표만 할 수 있습니다. 회사 기준값을 저장할 때도 이 비밀번호를 씁니다. 비밀번호는 저장되지 않고 확인용 값만 저장됩니다. 잊어버리면 문의처로 연락하세요.</p>
 
-  <h2>회사 기준값</h2>
-  <p class="note-office" style="margin-top:8px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>회사 기준값은 이제 검수 화면의 <a href="https://balpum79-code.github.io/balpum/office.html" target="_blank" rel="noopener">사무소 설정</a>에서 고치세요.</b> 거기에 저장하면 같은 사용 코드를 쓰는 모든 PC(직원 PC 포함)에 저절로 반영되고, 검수에는 그 값이 먼저 쓰입니다. 아래 칸은 사무소 설정이 없을 때 이 PC에서만 쓰입니다.</p>
+  <h2>회사 기준값 <span class="sm" style="font-weight:700;color:var(--grn);white-space:nowrap">모든 PC 공통</span></h2>
+  <p style="margin-top:8px;padding:12px 16px;border-radius:12px;background:var(--pan)"><b>여기서 저장하면 이 사무소의 모든 PC(직원 PC 포함)에 저절로 반영됩니다.</b> 같은 사용 코드를 쓰는 PC가 검수 화면을 열 때 받아 갑니다. 저장할 때 대표 비밀번호가 필요합니다.<br><span class="sm" id="ofState"></span></p>
   <form class="form" id="coForm">
-    <div class="full"><label for="coLic">사용 코드</label><input id="coLic" placeholder="예: BP-ABCD-EFGH-JKLM" autocomplete="off" style="max-width:22em;text-transform:uppercase"><p class="sm mut hint">검수기 이용 계약 때 받은 코드입니다. 설정 코드에 함께 들어가 직원 PC에도 적용됩니다.</p></div>
+    <div class="full"><label for="coLic">사용 코드</label><input id="coLic" placeholder="예: BP-ABCD-EFGH-JKLM" autocomplete="off" style="max-width:22em;text-transform:uppercase"><p class="sm mut hint">검수기 이용 계약 때 받은 코드입니다. 직원 PC에는 이 코드만 넣으면 아래 회사 기준값이 저절로 들어옵니다.</p></div>
     <div><label for="coName">중개사무소 명칭 (등록증)</label><input id="coName"></div>
     <div><label for="coCeo">대표자 성명</label><input id="coCeo"></div>
     <div><label for="coReg">등록번호</label><input id="coReg"></div>
@@ -55,8 +55,11 @@ label{white-space:nowrap}
     <div class="full"><label for="coSv" style="white-space:nowrap">부동산써브 중개사무소 홈 주소</label><input id="coSv" placeholder="예: https://01012345678.serve.co.kr"><p class="sm mut hint">써브 매물 상세 아래 "광고주"에 보이는 주소(…serve.co.kr) — 써브 매물 일괄 점검에 씁니다</p></div>
     <div class="full"><label for="coFos" style="white-space:nowrap">부동산포스 중개사무소 홈 주소</label><input id="coFos" placeholder="예: https://www.rfine.kr/html/sale_list_agency.php?PK_ID=12345"><p class="sm mut hint">포스 매물 상세의 "업체매물" 주소(또는 끝의 숫자) — 포스 매물 일괄 점검에 씁니다</p></div>
     <div class="full"><label for="coDa" style="white-space:nowrap">산업부동산 중개사무소 홈 주소</label><input id="coDa" placeholder="예: https://land.daara.co.kr/article/list.php?user_id=abc123"><p class="sm mut hint">산업부동산 매물 상세의 "매물 전체보기" 주소(또는 user_id 뒤 글자) — 산업부동산 매물 일괄 점검에 씁니다. 이실장(매경)은 공개된 사무소 매물 목록이 없어 홈 주소 칸이 없습니다 — 네이버 중개사무소 매물로 일괄 점검하면 이실장 매물도 함께 봅니다.</p></div>
-    <div class="full"><label for="coBld" style="white-space:nowrap">건축물대장 인증키 (공공데이터포털)</label><input id="coBld" type="password" autocomplete="off" placeholder="일반 인증키를 붙여넣으세요"><p class="sm mut hint">넣으면 검수할 때 건축물대장(용도·사용승인일·층수·주차·면적)과 자동 대조합니다. 모든 PC에 쓰려면 검수 화면의 사무소 설정에 넣으세요. <a href="https://balpum79-code.github.io/balpum/install.html#bld" target="_blank" rel="noopener">받는 법</a></p></div>
-    <div class="full row"><button class="pri" type="submit" id="coSave">저장</button><span id="msg" class="sm"></span></div>
+    <div class="full"><label for="coBld" style="white-space:nowrap">건축물대장 인증키 (공공데이터포털)</label><input id="coBld" type="password" autocomplete="off" placeholder="일반 인증키를 붙여넣으세요"><p class="sm mut hint">넣으면 검수할 때 건축물대장(용도·사용승인일·층수·주차·면적)과 자동 대조합니다. 저장하면 모든 PC에 적용됩니다. <a href="https://balpum79-code.github.io/balpum/install.html#bld" target="_blank" rel="noopener">받는 법</a></p></div>
+    <div class="full"><label for="coVw" style="white-space:nowrap">브이월드 인증키 (위반건축물 자동 확인)</label><input id="coVw" type="password" autocomplete="off" placeholder="예: 1A2B3C4D-…"><p class="sm mut hint">넣으면 모든 PC에서 위반건축물 표시 여부도 확인합니다. 서비스URL https://balpum79-code.github.io, 활용API "국가중점 API"로 발급한 키. <a href="https://balpum79-code.github.io/balpum/install.html#vw" target="_blank" rel="noopener">받는 법</a></p></div>
+    <div class="full row" id="pinRow" hidden style="gap:10px;align-items:center"><label for="pinSave" style="margin:0;white-space:nowrap">대표 비밀번호</label><input id="pinSave" type="password" autocomplete="current-password" style="max-width:12em"></div>
+    <div class="full row" id="oldRow" hidden style="gap:10px;align-items:center"><label for="pinOld" style="margin:0;white-space:nowrap">예전 사무소 설정 비밀번호</label><input id="pinOld" type="password" autocomplete="off" style="max-width:12em"></div>
+    <div class="full row"><button class="pri" type="submit" id="coSave" style="white-space:nowrap">모든 PC에 저장</button><span id="msg" class="sm"></span></div>
   </form>
 
   <h2 id="read">다른 플랫폼·블로그 읽기 허용</h2>
@@ -72,14 +75,7 @@ label{white-space:nowrap}
   </div>
   </section>
 
-  <details style="margin-top:30px"><summary style="font-size:18px;font-weight:700;white-space:nowrap;cursor:pointer">설정 코드 (예전 방식)</summary>
-  <p class="mut">이제는 검수 화면의 <b>사무소 설정</b>에 저장하면 모든 PC에 저절로 반영되므로 설정 코드를 나눠 줄 필요가 없습니다. 예전에 받은 설정 코드는 아래에서 그대로 가져올 수 있습니다.</p>
-  <p class="mut">대표가 위 값을 맞춘 뒤 "설정 코드 만들기"를 눌러 코드를 복사해 직원에게 보내면, 직원은 "설정 가져오기"에 붙여넣기만 하면 됩니다. 대표 비밀번호가 있으면 코드에 잠금도 함께 들어가 직원 PC도 같은 비밀번호로 잠깁니다.</p>
-  <div class="form">
-    <div class="full row"><button type="button" id="exp">설정 코드 만들기</button><span id="expMsg" class="sm"></span></div>
-    <div class="full"><label for="code">설정 코드</label><textarea id="code" rows="4" placeholder="받은 설정 코드를 여기에 붙여넣으세요"></textarea></div>
-    <div class="full row"><button type="button" id="imp">설정 가져오기</button><span id="impMsg" class="sm"></span></div>
-</details>
+  
   </div>
 
   <h2>검수 기록</h2>
@@ -87,6 +83,7 @@ label{white-space:nowrap}
   <div class="row"><button type="button" class="x" id="hClear">기록 전체 삭제</button><span id="hMsg" class="sm"></span></div>
 </div></main>
 <script src="config.js"></script>
+<script src="office.js"></script>
 <script src="options.js"></script>
 </body>
 </html>
