@@ -197,9 +197,11 @@ function parse(text,forceType,S){
     const IT=[['일반(공용)',/일반\s*\(?\s*공용\s*\)?\s*관리비|일반\s*관리비|공용\s*관리비|공용(?!\s*전기)|청소비|경비비|승강기/],['전기',/전기\s*(?:료|세|요금)?/],['수도',/수도\s*(?:료|세|요금)?/],['가스',/가스\s*(?:사용료|료|비|요금)?/],['난방',/난방\s*(?:비|료)?/],['인터넷',/인터넷\s*(?:사용료|요금|비)?/],['TV',/TV\s*(?:사용료|수신료)?|티비|tv/],['기타',/기타\s*관리비|기타(?!\s*참고)/]];
     // 포함/제외: 비목 뒤에 처음 나오는 말(포함/미포함·제외·별도·실비·사용량에 따라)로 판단
     const inc=new Set(),exc=new Set();
-    for(const seg of c.split(/\s\/\s|\n|\s·\s/)){
+    const SEG=c.split(/\s\/\s|\n|\s·\s/);
+    for(let si=0;si<SEG.length;si++){const seg=SEG[si];
       const ph=seg.match(/포함\s*항목[^:：]*[:：]\s*(.*)$/);const pe=seg.match(/(?:제외|미포함|별도\s*부과)\s*[:：]\s*(.*)$/);
-      if(ph||pe){const body=(ph||pe)[1];for(const [n,re] of IT)if(re.test(body))(ph?inc:exc).add(n);continue;}
+      /* 네이버 관리비 팝업: "포함 항목(사용료) :" 다음 줄에 "공용, 전기, 수도, 기타"(2026.12.15 2667820022) */
+      if(ph||pe){const body=String((ph||pe)[1]||'').trim()||String(SEG[si+1]||'');for(const [n,re] of IT)if(re.test(body))(ph?inc:exc).add(n);continue;}
       for(const [n,re] of IT){const g=new RegExp(re.source,'g');let m;while((m=g.exec(seg))){if(!m[0])break;const after=seg.slice(m.index+m[0].length);
         if(/^\s*[:：]?\s*(?:월\s*)?\d/.test(after)){inc.add(n);continue;}
         const k=after.match(/미포함|제외|별도|실비|사용량에\s*따라|사용량에\s*따른\s*부과|포함/);

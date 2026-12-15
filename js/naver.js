@@ -18,7 +18,7 @@ const NV_CP_ADMIN=[
   [/산업부동산|다아라/,'https://land.daara.co.kr/admin/article_list.php','산업부동산'],
 ];
 function nvAdminFor(prov){prov=String(prov||'');for(const [re,u,n] of NV_CP_ADMIN)if(re.test(prov))return {url:u,name:n};return null;}
-const NV_NOISE=/^(인쇄하기|상세보기|로딩중|다음|이전|\d+\s*번째(?:선택됨)?|면적 단위 변경|평|㎡|기본|확장|도움말|도움말 보기|평당가 도움말|알림|관심매물|공유하기|더보기|자세히|상세내용 숨기기|상세내용 보기|지도보기|이미지|보기|개)$/;
+const NV_NOISE=/^(인쇄하기|상세보기|로딩중|다음|이전|번째|선택됨|\d+\s*번째\s*(?:선택됨)?|면적 단위 변경|평|㎡|기본|확장|도움말|도움말 보기|평당가 도움말|알림|관심매물|공유하기|더보기|자세히|상세내용 숨기기|상세내용 보기|지도보기|이미지|보기|개)$/;
 const NV_BASIC=['매매가','전세가','보증금','월세','보증금/월세','기보증금/월세','관리비','공급면적','계약면적','전용면적','대지면적','연면적','건축면적','토지면적','해당층/총층','총층','방수/욕실수','방수','욕실수','화장실 수','향','복층여부','주차가능여부','총주차대수','입주가능일','매물번호','융자금','권리금','현재업종','추천업종','용도지역','지목','해당동','난방','현관구조','건축물용도','사용승인일','위반건축물','위반건축물여부','방구조','옵션'];
 const NV_BLD=['위치','건축물용도','주구조','사용승인일','세대수','현관구조','난방','주차','용적률/건폐율','건설사','엘리베이터','지목','용도지역','대지면적','연면적','건축면적','총 동수','동수','총층','최고층'];
 const NV_STOP=/^(단지 정보 더보기|개발예정|주변 분양|분양 정보 더보기|중개사|매물 분포|실거래가|주변 대중교통|배정 초등학교|중개 보수|세금|관리비 부과|공시가격 더보기)/;
@@ -26,7 +26,7 @@ const NV_STOP=/^(단지 정보 더보기|개발예정|주변 분양|분양 정�
 const NV_DESC_END=/^(이 매물 어때요\?.*|대출 정보|대출 계산기|매물 분포|매매\/전세 흐름|실거래가|단지 정보|건축물 정보|토지 정보|건물 정보|개발예정|주변 분양|중개사|중개소|중개 보수|세금|배정 초등학교|주변 대중교통)$/;
 function nvLines(pg){const a=Array.isArray(pg&&pg.lines)?pg.lines:String(pg&&pg.text||'').split('\n');return a.map(x=>(typeof cpN==='function'?cpN(x):String(x).trim())).filter(Boolean);}
 /* 이름표 → 값(다음 이름표 앞까지, 잡글 빼고) */
-function nvPairs(L,from,to,labels){const S=new Set(labels),R={};for(let i=from;i<to;i++){const l=L[i];if(!S.has(l)||l in R)continue;const v=[];let j=i+1;while(j<to&&!S.has(L[j])&&!NV_STOP.test(L[j])){if(!NV_NOISE.test(L[j]))v.push(L[j]);j++;}R[l]=v.join(' ').replace(/상세보기/g,'').replace(/\s+/g,' ').trim();i=j-1;}return R;} /* "24만원상세보기 로딩중 …" 같은 단추 글 뺌(2026.12.15) */
+function nvPairs(L,from,to,labels){const S=new Set(labels),R={};for(let i=from;i<to;i++){const l=L[i];if(!S.has(l)||l in R)continue;const v=[];let j=i+1;while(j<to&&!S.has(L[j])&&!NV_STOP.test(L[j])){if(!NV_NOISE.test(L[j])&&!(/^\d+$/.test(L[j])&&/^번째/.test(L[j+1]||'')))v.push(L[j]);j++;}R[l]=v.join(' ').replace(/상세보기/g,'').replace(/(?:\s*\b\d+\s*번째(?:\s*선택됨)?)+/g,'').replace(/\s+/g,' ').trim();i=j-1;}return R;} /* "24만원상세보기 로딩중 …" 같은 단추 글 뺌(2026.12.15) */
 function nvExtract(pg){
   const L=nvLines(pg);
   const iB=L.indexOf('기본 정보');
