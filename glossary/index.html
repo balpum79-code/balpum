@@ -252,7 +252,21 @@ const SPK='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><p
 const list=$('#list'),q=$('#q'),chips=$('#chips'),count=$('#count'),stat=$('#status'),sheet=$('#sheet'),form=$('#form'),hintEl=$('#hint'),autoBtn=$('#auto'),delBtn=$('#del'),saveBtn=$('#save'),setSheet=$('#set'),toastEl=$('#toast');
 const open=new Set();
 let items=[],loaded=false,cat='전체',editing=null,delArm=false,filling=0,settings={hasKey:false,sheetUrl:''},accent='en-US',toastT=0,speakingBtn=null,lastLoad=0,token='';
-try{accent=localStorage.getItem('gl-accent')||'en-US';token=localStorage.getItem('gl-token')||''}catch(e){}
+/* 저장소: 같은 주소(github.io)를 쓰는 다른 프로그램이 공용 저장공간(localStorage)을 가득 채워도 영향받지 않게 이 앱 전용 IndexedDB에 저장. IndexedDB를 못 쓰는 곳에서만 localStorage 사용 */
+const KV={m:{},db:null,
+  load(){return new Promise(res=>{let done=false,r;const fin=()=>{if(!done){done=true;res()}};setTimeout(fin,2000);
+    try{r=indexedDB.open('glossary',1)}catch(e){fin();return}
+    r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch(e){}};
+    r.onerror=fin;r.onblocked=fin;
+    r.onsuccess=()=>{if(done){try{r.result.close()}catch(e){}return}KV.db=r.result;let q;
+      try{q=KV.db.transaction('kv').objectStore('kv').openCursor()}catch(e){KV.db=null;fin();return}
+      q.onsuccess=()=>{const c=q.result;if(c){KV.m[c.key]=c.value;c.continue()}else fin()};q.onerror=()=>{KV.db=null;KV.m={};fin()}};
+  }).then(()=>{['gl-token','gl-cache','gl-accent','gl-sug-seen'].forEach(k=>{try{const v=localStorage.getItem(k);if(v===null)return;
+    if(!KV.db){KV.m[k]=v;return}if(!(k in KV.m)&&v!=='')KV.set(k,v);localStorage.removeItem(k)}catch(e){}})})},
+  get(k){return k in KV.m?KV.m[k]:null},
+  set(k,v){KV.m[k]=v;try{if(KV.db)KV.db.transaction('kv','readwrite').objectStore('kv').put(v,k);else localStorage.setItem(k,v)}catch(e){}},
+  del(k){delete KV.m[k];try{if(KV.db)KV.db.transaction('kv','readwrite').objectStore('kv').delete(k);else localStorage.removeItem(k)}catch(e){}}
+};
 
 const API='https://script.google.com/macros/s/AKfycbzaskNgM2Rd4jcsEJOYtkdgviUIrxKgeVOpFDNJfOO1_WE9Un1mVbimRyAhqd1GCD4geg/exec';
 const run=(fn,...a)=>{
@@ -264,8 +278,8 @@ const run=(fn,...a)=>{
     .finally(()=>clearTimeout(tm));
 };
 const errCode=e=>String(e&&e.message||e||'').replace(/^(?:Error|Exception):\s?/,'').trim();
-function setToken(t){token=t||'';try{localStorage.setItem('gl-token',token);if(!token)localStorage.removeItem('gl-cache')}catch(e){}}
-function saveCache(){try{localStorage.setItem('gl-cache',JSON.stringify(items))}catch(e){}}
+function setToken(t){token=t||'';if(token)KV.set('gl-token',token);else{KV.del('gl-token');KV.del('gl-cache')}}
+function saveCache(){KV.set('gl-cache',JSON.stringify(items))}
 const api=(fn,...a)=>run(fn,token,...a).catch(e=>{if(/AUTH/.test(errCode(e))){setToken('');showLock('login')}throw e});
 
 const norm=s=>String(s||'').toLowerCase().replace(/[\s\-_.·,'"’‘()\/|]/g,'');
@@ -373,9 +387,9 @@ function closeSug(){$('#sug').hidden=true;lockBody()}
 function loadSug(force){
   return api('getSuggestions',!!force).then(j=>{
     const s=JSON.parse(j);sugg={at:s.at||0,items:s.items||[]};paintSug();
-    let seen=0;try{seen=+localStorage.getItem('gl-sug-seen')||0}catch(e){}
+    const seen=+KV.get('gl-sug-seen')||0;
     if(force)renderSug();
-    else if(sugg.items.length&&sugg.at>seen&&sheet.hidden&&setSheet.hidden&&lockEl.hidden){try{localStorage.setItem('gl-sug-seen',String(sugg.at))}catch(e){}openSug()}
+    else if(sugg.items.length&&sugg.at>seen&&sheet.hidden&&setSheet.hidden&&lockEl.hidden){KV.set('gl-sug-seen',String(sugg.at));openSug()}
     return s;
   });
 }
@@ -474,7 +488,7 @@ setSheet.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeS
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!sheet.hidden)closeSheet();else if(!setSheet.hidden)closeSet();else if(!$('#sug').hidden)closeSug()}});
 autoBtn.addEventListener('click',fill);
 form.elements.term.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!editing&&!form.elements.meaning.value.trim())fill();else form.elements.term.blur()}});
-$('#acc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;accent=b.dataset.a;try{localStorage.setItem('gl-accent',accent)}catch(x){}paintSettings();speak('pronunciation','en',1,null)});
+$('#acc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;accent=b.dataset.a;KV.set('gl-accent',accent);paintSettings();speak('pronunciation','en',1,null)});
 $('#keysave').addEventListener('click',()=>{
   const k=$('#key').value.trim();if(!k){$('#key').focus();return}
   const b=$('#keysave');b.disabled=true;
@@ -556,7 +570,7 @@ $('#sugmore').addEventListener('click',()=>{
   loadSug(true).then(s=>{if(s&&s.error&&!s.items.length)toast('추천을 가져오지 못했어요. 잠시 후 다시 해 주세요')}).catch(()=>toast('추천을 가져오지 못했어요')).finally(()=>{b.disabled=false;b.textContent='다시 찾아보기'});
 });
 function start(){
-  let cached=null;try{cached=JSON.parse(localStorage.getItem('gl-cache')||'null')}catch(e){}
+  let cached=null;try{cached=JSON.parse(KV.get('gl-cache')||'null')}catch(e){}
   if(token&&Array.isArray(cached)&&!loaded){items=cached;loaded=true;render()}
   lastLoad=Date.now();
   run('bootstrap',token).then(j=>{
@@ -567,7 +581,7 @@ function start(){
     setTimeout(()=>{loadSug(false).catch(()=>{})},800);
   }).catch(e=>{if(!loaded){stat.hidden=false;stat.textContent=errCode(e)==='NO_GAS'?'인터넷 연결을 확인해 주세요.':'앱을 불러오지 못했어요. 새로고침해 주세요.'}});
 }
-render();start();
+render();KV.load().then(()=>{accent=KV.get('gl-accent')||'en-US';token=KV.get('gl-token')||'';start()});
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!re){re=true;location.reload()}});window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})})}
 }
 </script>
