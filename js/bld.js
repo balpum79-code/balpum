@@ -273,7 +273,10 @@ function bldJudge(P,D,x){
 /* 검수 결과(r)에 대장 대조 지적을 합침 */
 function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.out.some(o=>o.id==='C6'&&o.weak);if(!dropC6&&(!J.out||!J.out.length))return r;const O={v:0,w:1,r:2};
   /* 대장상 건물에 주택 용도가 있으면(상가주택·다세대 1층 근생 등) "주택·빌라" 같은 약한 표현은 건물 설명일 수 있어 C6을 뺌 */
-  const out=r.out.filter(o=>!/^R\d$/.test(o.id)&&!(dropC6&&o.id==='C6'&&o.weak)).concat(J.out||[]).sort((a,b)=>O[a.lv]-O[b.lv]);
+  let base=r.out.filter(o=>!/^(R\d|KP\d)$/.test(o.id)&&!(dropC6&&o.id==='C6'&&o.weak));let add=J.out||[];
+  /* K-apt상 세대 사용료를 관리비로 받는데 광고에 포함 비목이 아예 없음 → 관리비 지적(B11g·B11c)을 위반으로 올리고 KP1은 뺌(명시사항 고시 제6조11호 나목) */
+  if(J.kaptUp&&base.some(o=>o.id==='B11g'||o.id==='B11c')){const U=J.kaptUp;base=base.map(o=>(o.id==='B11g'||o.id==='B11c')?Object.assign({},o,{lv:'v',fine:50,t:'관리비에 포함된 비목이 없습니다 — K-apt상 이 단지는 '+U.list.join('·')+'를 관리비로 함께 부과합니다',d:String(o.d||'')+' / K-apt('+U.name+', '+U.ym+'): '+U.list.join('·')+' 관리비로 부과',b:String(o.b||'')+' · K-apt 개별사용료(전용 사용료를 관리비로 부과)'}):o);add=add.filter(o=>!o.up);}
+  const out=base.concat(add).sort((a,b)=>O[a.lv]-O[b.lv]);
   const cnt={v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length};
   return Object.assign({},r,{out,cnt,maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});}
 
@@ -283,9 +286,12 @@ async function bldFor(x,P,opts){
     const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
-    if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)',j:'참고'});return J;}
+    if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)',j:'참고'});
+    /* K-apt 개별사용료로 관리비 포함 비목 대조(kapt.js, 2.6.64) — 아파트·주상복합만 */
+    if(typeof kaptFor==='function'&&opts&&opts.key){const K=await kaptFor(x,P,D,opts.key);if(K){J.kapt=K;const kj=kaptJudge(P,K);if(kj){J.rows=(J.rows||[]).concat(kj.rows);J.out=(J.out||[]).concat(kj.out);if(kj.up)J.kaptUp=kj.up;}}}
+    return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
 function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 소재지에 지번이 없어 대장을 찾을 수 없습니다. 부동산뱅크 매물은 일괄 점검(관리자 목록)을 한 번 돌리면 매물상세의 지번으로 찾습니다.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다(잠시 후 다시).';if(e==='FORMAT')return '공공데이터포털 응답을 읽지 못했습니다.';const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
-if(typeof module!=='undefined')module.exports={bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
+if(typeof module!=="undefined")module.exports={bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};

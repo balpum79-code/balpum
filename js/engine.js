@@ -199,9 +199,12 @@ function parse(text,forceType,S){
     const inc=new Set(),exc=new Set();
     const SEG=c.split(/\s\/\s|\n|\s·\s/);
     for(let si=0;si<SEG.length;si++){const seg=SEG[si];
-      const ph=seg.match(/포함\s*항목[^:：]*[:：]\s*(.*)$/);const pe=seg.match(/(?:제외|미포함|별도\s*부과)\s*[:：]\s*(.*)$/);
+      /* "포함: 전기, 수도"·"포함 비목 :"도 읽음(2.6.64) — "미포함:"은 제외로 */
+      const pe=seg.match(/(?:제외|미포함|별도\s*부과)\s*(?:항목|비목)?\s*[:：]\s*(.*)$/);const ph=pe?null:seg.match(/(?<!미)포함\s*(?:항목|비목)?[^:：]{0,12}[:：]\s*(.*)$/);
       /* 네이버 관리비 팝업: "포함 항목(사용료) :" 다음 줄에 "공용, 전기, 수도, 기타"(2026.12.15 2667820022) */
       if(ph||pe){const body=String((ph||pe)[1]||'').trim()||String(SEG[si+1]||'');for(const [n,re] of IT)if(re.test(body))(ph?inc:exc).add(n);continue;}
+      /* 팝업에서 "포함 항목" 줄 다음 줄에 비목만 오는 경우(쌍점 없음) */
+      if(/^\s*(?<!미)포함\s*(?:항목|비목)\s*(?:\([^)]*\))?\s*$/.test(seg)){const body=String(SEG[si+1]||'');for(const [n,re] of IT)if(re.test(body))inc.add(n);si++;continue;}
       for(const [n,re] of IT){const g=new RegExp(re.source,'g');let m;while((m=g.exec(seg))){if(!m[0])break;const after=seg.slice(m.index+m[0].length);
         if(/^\s*[:：]?\s*(?:월\s*)?\d/.test(after)){inc.add(n);continue;}
         const k=after.match(/미포함|제외|별도|실비|사용량에\s*따라|사용량에\s*따른\s*부과|포함/);
@@ -522,7 +525,7 @@ function check(text,S,forceType){
           else if(fe.nonflat||fe.basis){
             if(!fe.basis)add({id:'B11h',lv:'w',cat:'명시사항',t:'관리비 기준(직전 월·최근 3개월·1년 평균)이 없습니다',d:fe.raw,b:GL+' (월 평균액: 직전 월, 최근 3개월 또는 1년 평균 — 실비 근거·관리비 기준 명시)',fine:50,fix:'"관리비 월평균 25만원(최근 3개월 평균, 관리규약에 따라 부과)"처럼 쓰세요.'});
             if(!its.length&&fe.undisclosed)add({id:'B11f',lv:'r',cat:'명시사항',t:'관리비 — 의뢰인 미제시 사유를 적었습니다',d:fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 세부내역 가이드라인(2023.9) (사유 표시)',fix:'아는 포함 비목을 적고, 의뢰인이 내역을 안 준 증빙을 보관하세요.'});
-            else if(!its.length)add({id:'B11g',lv:fe.won>=100000?'w':'r',cat:'명시사항',t:'관리비에 포함된 비목이 없습니다',d:fe.raw,b:GL+' (나목: 월 평균액 + 포함 비목)',fine:fe.won>=100000?50:null,fix:'포함 비목(일반(공용)관리비·전기·수도·난방 등)을 체크하세요. 공용관리비만이면 "일반(공용)관리비만 포함"이라고 쓰세요.'});
+            else if(!its.length)add({id:'B11g',lv:'w',cat:'명시사항',t:'관리비에 포함된 비목이 없습니다 — 관리규약에 따라 부과해도 포함 비목은 적어야 합니다',d:fe.raw,b:GL+' 나목 (정액이 아니면 월 평균액을 표시하되, 전기·수도·가스·난방·인터넷·TV 등 비목이 포함되면 그 내용을 표시해야 함 — 금액과 관계없음)',fine:50,fix:'포함 비목을 적으세요. 예) "관리비 월평균 25만원(최근 3개월 평균, 관리규약에 따라 부과) — 전기·수도 포함, 난방·가스 별도". 사용료가 하나도 포함되지 않으면 "일반(공용)관리비만 포함"이라고 쓰세요.'});
           }
           else{
             if(fe.undisclosed){if(!its.length)add({id:'B11f',lv:'r',cat:'명시사항',t:'관리비 — 의뢰인 미제시 사유를 적었습니다',d:fe.raw,b:GL+' (사유 표시, 추정 관리비면 "추정"임을 안내)',fix:'전 세입자 확인 등으로 추정한 금액이면 "추정 관리비"라고 쓰고, 아는 포함 비목을 적으세요. 증빙을 보관하세요.'});}
