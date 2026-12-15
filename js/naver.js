@@ -22,6 +22,8 @@ const NV_NOISE=/^(인쇄하기|상세보기|면적 단위 변경|평|㎡|기본|
 const NV_BASIC=['매매가','전세가','보증금','월세','보증금/월세','기보증금/월세','관리비','공급면적','계약면적','전용면적','대지면적','연면적','건축면적','토지면적','해당층/총층','총층','방수/욕실수','방수','욕실수','화장실 수','향','복층여부','주차가능여부','총주차대수','입주가능일','매물번호','융자금','권리금','현재업종','추천업종','용도지역','지목','해당동','난방','현관구조','건축물용도','사용승인일','위반건축물','위반건축물여부','방구조','옵션'];
 const NV_BLD=['위치','건축물용도','주구조','사용승인일','세대수','현관구조','난방','주차','용적률/건폐율','건설사','엘리베이터','지목','용도지역','대지면적','연면적','건축면적','총 동수','동수','총층','최고층'];
 const NV_STOP=/^(단지 정보 더보기|개발예정|주변 분양|분양 정보 더보기|중개사|매물 분포|실거래가|주변 대중교통|배정 초등학교|중개 보수|세금|관리비 부과|공시가격 더보기)/;
+/* 매물 소개(상세설명) 뒤에 오는 네이버 자체 안내 칸 제목 — 광고 글이 아님 */
+const NV_DESC_END=/^(이 매물 어때요\?.*|대출 정보|대출 계산기|매물 분포|매매\/전세 흐름|실거래가|단지 정보|건축물 정보|토지 정보|건물 정보|개발예정|주변 분양|중개사|중개소|중개 보수|세금|배정 초등학교|주변 대중교통)$/;
 function nvLines(pg){const a=Array.isArray(pg&&pg.lines)?pg.lines:String(pg&&pg.text||'').split('\n');return a.map(x=>(typeof cpN==='function'?cpN(x):String(x).trim())).filter(Boolean);}
 /* 이름표 → 값(다음 이름표 앞까지, 잡글 빼고) */
 function nvPairs(L,from,to,labels){const S=new Set(labels),R={};for(let i=from;i<to;i++){const l=L[i];if(!S.has(l)||l in R)continue;const v=[];let j=i+1;while(j<to&&!S.has(L[j])&&!NV_STOP.test(L[j])){if(!NV_NOISE.test(L[j]))v.push(L[j]);j++;}R[l]=v.join(' ').trim();i=j-1;}return R;}
@@ -44,8 +46,10 @@ function nvExtract(pg){
   const no=(String(B['매물번호']||'').match(/\d{8,12}/)||[''])[0];
   /* 매물 소개 → 최초게재·○○ 제공 */
   let desc='',first='',prov='';
-  {let i=iIntro>=0?iIntro+1:-1;const d=[];if(i>0){for(;i<L.length;i++){const l=L[i];const fm=l.match(/^(\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?)\s*최초\s*게재$/);if(fm){first=fm[1];const pm=String(L[i+1]||'').match(/^(.+?)\s*제공$/);if(pm)prov=pm[1];break;}if(l==='더보기'||l==='허위 매물 신고하기')continue;d.push(l);}}desc=d.join('\n');}
-  if(!prov){const pl=L.find(l=>/^\S.{0,20}\s제공$/.test(l)&&!/정보|공사|공단/.test(l));if(pl)prov=pl.replace(/\s*제공$/,'');}
+  /* "이 화면 검수"(화면 글 innerText)에서는 "2026. 12. 15. 최초게재부동산포스 제공"처럼 게재일·업체가 한 줄로 붙어 옴(2026.12.15 대표 제보).
+     게재일 줄을 못 찾으면 대출·매물 분포·실거래가·중개사 칸까지 상세설명으로 읽어 엉뚱한 가격·번호를 지적했음 → 붙은 줄도 끝으로 보고, 네이버 안내 칸 제목에서도 멈춤 */
+  {let i=iIntro>=0?iIntro+1:-1;const d=[];if(i>0){for(;i<L.length;i++){const l=L[i];const fm=l.match(/^(\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?)\s*최초\s*게재(?:일)?\s*(.*)$/);if(fm){first=fm[1];const rest=fm[2].trim();const pm=(rest||String(L[i+1]||'')).match(/^(.+?)\s*제공$/);if(pm)prov=pm[1];break;}if(NV_DESC_END.test(l))break;if(l==='더보기'||l==='접기'||l==='허위 매물 신고하기')continue;d.push(l);}}desc=d.join('\n');}
+  if(!prov){const pl=L.find(l=>/^\S.{0,20}\s제공$/.test(l)&&!/정보|공사|공단/.test(l))||L.find(l=>/최초\s*게재(?:일)?\s*\S.{0,20}\s*제공$/.test(l));if(pl)prov=pl.replace(/^.*최초\s*게재(?:일)?\s*/,'').replace(/\s*제공$/,'');}
   /* 단지·건축물·토지 정보 */
   const iBld=L.findIndex((l,i)=>i>iB&&/^(단지 정보|건축물 정보|토지 정보|건물 정보)/.test(l));
   let endBld=L.length;if(iBld>=0){for(let i=iBld+1;i<L.length;i++)if(NV_STOP.test(L[i])&&!/^(단지 정보|건축물 정보|토지 정보)/.test(L[i])){endBld=i;break;}}

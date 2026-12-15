@@ -8,7 +8,14 @@ const BASIS={
 };
 function esc(s){return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 function digits(s){return String(s||'').replace(/\D/g,'');}
-function norm(t){return String(t||'').replace(/\r/g,'').replace(/ /g,' ').replace(/[️​]/g,'');}
+/* 화면 글(innerText)에서 전화번호 두 개가 띄어쓰기 없이 붙어 오는 경우(네이버 중개사 칸 "032-665-0777010-4207-3003") → 사이를 띄움 */
+function telSplit(t){return String(t||'').replace(/(0\d{1,2}-\d{3,4}-\d{4})(?=0\d{1,2}-\d{3,4}-\d{4}(?!\d))/g,'$1 ');}
+function norm(t){return telSplit(String(t||'').replace(/\r/g,'').replace(/ /g,' ').replace(/[️​]/g,''));}
+/* 중개사무소 등록번호: 앞 5자리는 등록관청(시·군·구) 코드라 시·도 코드(11 서울 … 50 제주, 51 강원·52 전북 특별자치도)로 시작.
+   전화번호(0으로 시작)나 붙은 전화번호 조각("…0777010-4207-3003" → "77010-4207-3003")을 등록번호로 읽지 않게 숫자 경계와 시·도 코드를 함께 봄(2026.12.15 대표 제보) */
+const REG_SRC='(?<![\\d-])(?:11|2[6-9]|3[0-6]|4[1-8]|5[0-2])\\d{3}-\\d{3,4}-\\d{4,5}(?![\\d-])';
+const regFind=t=>String(t||'').match(new RegExp(REG_SRC,'g'))||[];
+const regOk=v=>new RegExp('^'+REG_SRC+'$').test(String(v||'').replace(/\s/g,''));
 
 const F={
   addr:['소재지','매물 소재지','매물소재지','매물위치','주소','위치'],
@@ -262,7 +269,7 @@ function officeScan(t){
     const name=(W.map(clean).find(l=>/(공인중개사사무소|공인중개사|중개사무소|중개법인|부동산)$/.test(l)&&l.length<=30&&!/제공$/.test(l))||'');
     if(!name)continue;
     let ceo='';for(let k=0;k<W.length;k++){const c=W[k].match(/^대표(?:자)?\s*[:：]?\s*([가-힣]{2,5})?(?![가-힣])/);if(c){ceo=c[1]||((W[k+1]||'').match(/^([가-힣]{2,5})$/)||[])[1]||'';if(ceo&&!/^(전화|번호|등록)/.test(ceo))break;ceo='';}}
-    const reg=(wj.match(/\d{5}-\d{3,4}-\d{4,5}/)||[''])[0];
+    const reg=regFind(wj)[0]||'';
     const addr=W.find(l=>/(?:시|군|구)\s+\S+(?:동|로|길)/.test(l)&&!/전화|\d{2,3}-\d{3,4}-\d{4}/.test(l))||'';
     return {name,ceo,reg,addr,tel:[...new Set(tels.map(x=>x.trim()))],scan:true};
   }
@@ -293,12 +300,12 @@ function check(text,S,forceType){
   const hasPh=offPh.length?P.phones.some(p=>offPh.includes(p.d)):P.phones.length>0;
   list.push({g:'사무소',k:'연락처',ok:hasPh,v:hasPh?(S.phones||'표시됨'):''});
   if(!hasPh)add({id:'A3',lv:'v',cat:'명시사항',t:'등록관청에 신고된 사무소 전화번호가 없습니다',b:'명시사항 고시 제3조3호',fine:50,fix:'신고된 사무소 번호('+(S.phones||'신고 번호')+')를 반드시 넣으세요.'});
-  const regs=t.match(/\d{5}-\d{4}-\d{5}|\d{5}-\d{3,4}-\d{4,5}/g)||[];
+  const regs=regFind(t);
   const hasReg=S.regno?tt.includes(S.regno.replace(/\s/g,'')):regs.length>0;
   list.push({g:'사무소',k:'등록번호',ok:hasReg,v:hasReg?(S.regno||regs[0]):''});
   if(!hasReg)add({id:'A4',lv:'v',cat:'명시사항',t:'중개사무소 등록번호가 없습니다',b:'영 제17조의2①1호 · 명시사항 고시 제3조4호',fine:50,fix:'등록증의 등록번호를 적으세요.'+(S.regno?' 예) '+S.regno:'')});
   const wrongReg=S.regno?regs.filter(r=>r!==S.regno.trim()):[];
-  if(wrongReg.length)add({id:'A4b',lv:'v',cat:'명시사항',t:'등록번호가 회사 기준값과 다릅니다',d:'광고: '+wrongReg[0]+' / 기준값: '+S.regno,b:'명시사항 고시 제3조4호',fine:50,fix:'등록증 번호로 고치세요.',mark:wrongReg[0]});
+  if(wrongReg.length)add({id:'A4b',lv:'v',cat:'명시사항',t:S.other?'등록번호가 매물 화면의 중개사 칸 번호와 다릅니다':'등록번호가 회사 기준값과 다릅니다',d:'광고: '+wrongReg[0]+(S.other?' / 중개사 칸: ':' / 기준값: ')+S.regno,b:'명시사항 고시 제3조4호',fine:50,fix:'등록증 번호로 고치세요.',mark:wrongReg[0]});
   const hasCeo=S.ceo?t.includes(S.ceo.trim()):/대표/.test(t);
   list.push({g:'사무소',k:'대표자 성명',ok:hasCeo,v:hasCeo?(S.ceo||'표시됨'):''});
   if(!hasCeo)add({id:'A5',lv:'v',cat:'명시사항',t:'대표자(개업공인중개사) 성명이 없습니다',b:'영 제17조의2①2호 · 명시사항 고시 제4조 (법인은 대표자 성명)',fine:50,fix:'예) "대표 '+(S.ceo||'○○○')+'" — 소속공인중개사 이름만 있고 대표자 이름이 없으면 위반입니다.'});
@@ -635,7 +642,7 @@ function check(text,S,forceType){
     const ny=new Date().getFullYear();const nth=ny-P.appr.y+1;
     const yc=findLine(P,/(\d+)\s*년\s*차/);
     if(yc){const n=+yc.text.match(/(\d+)\s*년\s*차/)[1];if(n<nth)add({id:'D6',lv:'r',cat:'불일치',t:n+'년차 표기 — 사용승인 기준 '+nth+'년차',d:yc.text.trim(),mark:yc.hit,b:'명시사항 고시 제6조9호 (연식 오인)',fix:'"'+P.appr.y+'년 준공"처럼 사용승인 연도로 쓰세요.'});}
-    const ns=findLine(P,/신축/);
+    const ns=findLine(P,/(?<!준)신축/); /* "준신축"은 신축이라는 주장이 아님(2026.12.15) */
     if(ns&&ny-P.appr.y>=3)add({id:'D7',lv:'r',cat:'불일치',t:'"신축" 표현 — 사용승인 후 '+(ny-P.appr.y)+'년 경과',d:ns.text.trim(),mark:ns.hit,b:'부당광고 고시 제6조② (과장 소지)',fix:'"'+P.appr.y+'년 준공, 관리 양호"처럼 쓰세요.'});
   }
 
@@ -651,6 +658,12 @@ function check(text,S,forceType){
     if(im){const cf=findLine(P,/(?:현\s*)?(?:세입자|임차인)\s*(?:거주|있음|살고)|만기\s*(?:\d|일)|퇴거\s*예정|\d{1,2}\s*월\s*(?:\d{1,2}\s*일\s*)?(?:이후|부터)\s*(?:입주|이사)|공사\s*(?:중|예정)/);
       if(cf&&cf.line!==im.line)add({id:'D9',lv:'w',cat:'불일치',t:'"즉시입주"와 맞지 않는 내용이 있습니다',d:cf.text.trim(),mark:cf.hit,b:'명시사항 고시 제6조7호 · 부당광고 고시 제6조 — 2026.11 국토부 점검: 입주가능일 거짓 기재 적발',fine:300,fix:'실제 입주 가능한 날짜(또는 그 달 초·중·하순)를 쓰세요.'});}}
 
+  // 입주가능일 칸과 상세설명의 입주 시기가 다름 (예: 칸 "2027년 04월 하순" / 본문 "27년5월 전후 입주협의 가능" — 2026.12.15 대표 화면)
+  {const fm=P.f.move;const ym=s=>{const m=String(s||'').match(/(?:(?:20)?(\d{2})\s*[년.]\s*)?(\d{1,2})\s*월/);return m?{y:m[1]?+m[1]:null,m:+m[2]}:null;};
+    const a=fm&&!/즉시/.test(fm.v)?ym(fm.v):null;
+    if(a&&a.m>=1&&a.m<=12){const ln=new Set([fm.line,fm.vline]);
+      const hit=findAllLines(P,/입주/,ln).map(x=>({x,b:ym(x.text)})).find(z=>z.b&&z.b.m>=1&&z.b.m<=12&&z.b.m!==a.m&&(z.b.y==null||a.y==null||z.b.y===a.y)&&!/사용\s*승인|준공|입주\s*(?:년|연도)|\d{4}\s*년\s*\d{1,2}\s*월\s*입주\s*(?:아파트|단지)/.test(z.x.text));
+      if(hit)add({id:'D9m',lv:'w',cat:'불일치',t:'입주가능일이 칸과 상세설명에서 다릅니다',d:'입주가능일 칸: '+fm.v+' / 상세설명: '+hit.x.text.trim(),mark:hit.x.hit,b:'명시사항 고시 제6조7호(입주가능일) · 부당광고 고시 제6조(사실과 다른 표시) — 2026.11 국토부 점검: 입주가능일 거짓 기재 적발',fine:300,fix:'의뢰인에게 실제 입주 가능 시기를 확인해 칸과 상세설명을 같게 고치세요.'});}}
   if(P.fee&&RES(T)){const fc=P.fee.raw+' '+P.feeCtx;
     if(T!=='house'&&/가목의\s*단독주택|가목\s*단독주택/.test(fc))add({id:'B11j',lv:'w',cat:'명시사항',t:'관리비 확인 불가 사유(단독주택)가 이 매물('+TYPEN[T]+')과 맞지 않습니다',d:(findLine(P,/가목의?\s*단독주택/)||{text:''}).text.trim(),b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인(표시 생략은 단독주택(가목)·오피스텔 제외 상가건물·미등기·신축 등만)',fine:50,fix:'다가구·공동주택·오피스텔은 관리비 금액과 포함 비목을 쓰세요. 정말 모르면 "임대인 미고지"처럼 사유를 쓰세요.'});
     else if(/오피스텔\s*제외\s*상가/.test(fc))add({id:'B11j',lv:'w',cat:'명시사항',t:'관리비 확인 불가 사유(상가 건물)가 주택·오피스텔 매물과 맞지 않습니다',d:(findLine(P,/오피스텔\s*제외\s*상가/)||{text:''}).text.trim(),b:'명시사항 고시 제6조11호 단서 (주택·준주택은 관리비 표시 의무)',fine:50,fix:'관리비 금액과 포함 비목을 쓰세요.'});}

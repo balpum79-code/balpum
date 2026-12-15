@@ -74,7 +74,7 @@ function daaraPairs(text){
       if(a==='주소'){if(office)put('중개사무소 소재지',b);else if(!sawAddr){put('소재지',b);sawAddr=true;}continue;}
       if(office&&/^대표(자)?$/.test(a)){put('대표',b);continue;}
       if(office&&/^전화(번호)?$/.test(a)){put('대표번호',b.replace(/\s*\/\s*/g,', '));continue;}
-      if(/등록번호$/.test(a)&&/\d{5}-\d{3,4}-\d{4,5}/.test(b)){put('등록번호',(b.match(/\d{5}-\d{3,4}-\d{4,5}/)||[''])[0]);office=false;continue;}
+      if(/등록번호$/.test(a)&&/\d{5}-\d{3,4}-\d{4,5}/.test(b)){put('등록번호',(b.match(/\d{5}-\d{3,4}-\d{4,5}(?![\d-])/)||[''])[0]);office=false;continue;}
       if(a==='최초게재일'||a==='특징')continue;
       pair(a,b);continue;}
     if(!office&&/^(관심매물|매물알림)$/.test(s)){const nm=L.slice(i+1,i+3).find(x=>/(공인중개사사무소|공인중개사|중개사무소|중개법인|부동산)$/.test(x)&&x.length<=30);if(nm){put('중개사무소',nm);office=true;}continue;}
