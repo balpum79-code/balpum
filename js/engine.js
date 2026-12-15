@@ -362,7 +362,9 @@ function check(text,S,forceType){
     const jibunElsewhere=!hasJibun&&new RegExp(esc((av.match(/([가-힣0-9]+(?:동|리|가))\s*$/)||[])[1]||'@@')+'\\s*\\d+(?:-\\d+)?').test(t);
     if(P.mixed&&(P.deal==='매매'||P.whole||RES(T))&&T==='biz'&&!hasJibun&&!jibunElsewhere)add({id:'B1i',lv:'v',cat:'명시사항',t:'상가주택(점포주택)을 주택과 함께 거래하면 지번까지 표시해야 합니다',d:av,b:'명시사항 고시 제6조1호나목 · 감시센터 문답(점포주택: 상가와 주택을 함께 거래하거나 주택만 임대하면 지번까지)',fine:50,fix:'지번까지 쓰세요. 상가만 임대할 때만 동·리까지 쓸 수 있습니다. 부동산뱅크는 "지번 노출"을 체크하세요.'});
     if(T==='apt'||T==='officetel'||T==='multi'){
-      if(!hasJibun)add({id:'B1b',lv:'v',cat:'명시사항',t:'주택·오피스텔은 지번까지 표시해야 합니다',d:av,b:'명시사항 고시 제6조1호나목 (준주택 포함, 2025.1.1)',fine:50,fix:'지번·동·층수를 모두 쓰세요. 층수만 의뢰인이 원하면 저/중/고로 대체 가능합니다. 호수는 의무가 아닙니다.'});
+      const multiGuess=T==='multi'&&P.f.hkind&&/추정/.test(P.f.hkind.v);
+      if(!hasJibun&&multiGuess&&!jibunElsewhere)add({id:'B1b',lv:'w',cat:'명시사항',t:'다가구주택이면 지번까지 표시해야 합니다 — 단독주택인지 다가구인지 확인하세요',d:av+' · '+P.f.hkind.v,b:'명시사항 고시 제6조1호 (가목 단독주택: 의뢰인이 원하지 않으면 동·리까지 / 나목 다가구·공동주택·준주택: 지번·동·층수)',fine:50,fix:'건축물대장 주용도가 "다가구주택"이면 지번을 쓰세요. "단독주택"(별표1 제1호 가목)이면 의뢰인이 지번 공개를 원하지 않은 경우에만 동까지 쓸 수 있습니다.'});
+      else if(!hasJibun)add({id:'B1b',lv:'v',cat:'명시사항',t:'주택·오피스텔은 지번까지 표시해야 합니다',d:av,b:'명시사항 고시 제6조1호나목 (준주택 포함, 2025.1.1)',fine:50,fix:'지번·동·층수를 모두 쓰세요. 층수만 의뢰인이 원하면 저/중/고로 대체 가능합니다. 호수는 의무가 아닙니다.'});
       const dongNum=(P.f.dong&&/\d/.test(P.f.dong.v))||/\d+\s*동(?![가-힣])/.test(t.slice(0,600));
       if(!dongNum&&T!=='multi'&&!/^(거래유형|매매가|매물가|보증금)\t/m.test(t))add({id:'B1c',lv:'r',cat:'명시사항',t:'동 표시를 확인하세요',b:'명시사항 고시 제6조1호나목 (지번과 동, 층수)',fix:'동이 있는 단지·건물이면 "101동"처럼 동을 쓰세요.'});
     }

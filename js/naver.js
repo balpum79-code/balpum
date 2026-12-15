@@ -19,14 +19,14 @@ const NV_CP_ADMIN=[
 ];
 function nvAdminFor(prov){prov=String(prov||'');for(const [re,u,n] of NV_CP_ADMIN)if(re.test(prov))return {url:u,name:n};return null;}
 const NV_NOISE=/^(인쇄하기|상세보기|로딩중|다음|이전|번째|선택됨|\d+\s*번째\s*(?:선택됨)?|면적 단위 변경|평|㎡|기본|확장|도움말|도움말 보기|평당가 도움말|알림|관심매물|공유하기|더보기|자세히|상세내용 숨기기|상세내용 보기|지도보기|이미지|보기|개)$/;
-const NV_BASIC=['매매가','전세가','보증금','월세','보증금/월세','기보증금/월세','관리비','공급면적','계약면적','전용면적','대지면적','연면적','건축면적','토지면적','해당층/총층','총층','방수/욕실수','방수','욕실수','화장실 수','향','복층여부','주차가능여부','총주차대수','입주가능일','매물번호','융자금','권리금','현재업종','추천업종','용도지역','지목','해당동','난방','현관구조','건축물용도','사용승인일','위반건축물','위반건축물여부','방구조','옵션'];
-const NV_BLD=['위치','건축물용도','주구조','사용승인일','세대수','현관구조','난방','주차','용적률/건폐율','건설사','엘리베이터','지목','용도지역','대지면적','연면적','건축면적','총 동수','동수','총층','최고층'];
+const NV_BASIC=['관리비부과기준','지상층/지하층','추천업종','매매가','전세가','보증금','월세','보증금/월세','기보증금/월세','관리비','공급면적','계약면적','전용면적','대지면적','연면적','건축면적','토지면적','해당층/총층','총층','방수/욕실수','방수','욕실수','화장실 수','향','복층여부','주차가능여부','총주차대수','입주가능일','매물번호','융자금','권리금','현재업종','추천업종','용도지역','지목','해당동','난방','현관구조','건축물용도','사용승인일','위반건축물','위반건축물여부','방구조','옵션'];
+const NV_BLD=['지역','지구','구역','위치','건축물용도','주구조','사용승인일','세대수','현관구조','난방','주차','용적률/건폐율','건설사','엘리베이터','지목','용도지역','대지면적','연면적','건축면적','총 동수','동수','총층','최고층'];
 const NV_STOP=/^(단지 정보 더보기|개발예정|주변 분양|분양 정보 더보기|중개사|매물 분포|실거래가|주변 대중교통|배정 초등학교|중개 보수|세금|관리비 부과|공시가격 더보기)/;
 /* 매물 소개(상세설명) 뒤에 오는 네이버 자체 안내 칸 제목 — 광고 글이 아님 */
 const NV_DESC_END=/^(이 매물 어때요\?.*|대출 정보|대출 계산기|매물 분포|매매\/전세 흐름|실거래가|단지 정보|건축물 정보|토지 정보|건물 정보|개발예정|주변 분양|중개사|중개소|중개 보수|세금|배정 초등학교|주변 대중교통)$/;
 function nvLines(pg){const a=Array.isArray(pg&&pg.lines)?pg.lines:String(pg&&pg.text||'').split('\n');return a.map(x=>(typeof cpN==='function'?cpN(x):String(x).trim())).filter(Boolean);}
 /* 이름표 → 값(다음 이름표 앞까지, 잡글 빼고) */
-function nvPairs(L,from,to,labels){const S=new Set(labels),R={};for(let i=from;i<to;i++){const l=L[i];if(!S.has(l)||l in R)continue;const v=[];let j=i+1;while(j<to&&!S.has(L[j])&&!NV_STOP.test(L[j])){if(!NV_NOISE.test(L[j])&&!(/^\d+$/.test(L[j])&&/^번째/.test(L[j+1]||'')))v.push(L[j]);j++;}R[l]=v.join(' ').replace(/상세보기/g,'').replace(/(?:\s*\b\d+\s*번째(?:\s*선택됨)?)+/g,'').replace(/\s+/g,' ').trim();i=j-1;}return R;} /* "24만원상세보기 로딩중 …" 같은 단추 글 뺌(2026.12.15) */
+function nvPairs(L,from,to,labels){const S=new Set(labels),R={};for(let i=from;i<to;i++){const l=L[i];if(!S.has(l)||l in R)continue;const v=[];let j=i+1;while(j<to&&!S.has(L[j])&&!NV_STOP.test(L[j])){if(!NV_NOISE.test(L[j])&&!(/^\d+$/.test(L[j])&&/^번째/.test(L[j+1]||'')))v.push(L[j]);j++;}R[l]=v.join(' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/(\d)\s+(대|세대|가구|년차)(?![가-힣])/g,'$1$2').replace(/상세보기/g,'').replace(/(?:\s*\b\d+\s*번째(?:\s*선택됨)?)+/g,'').replace(/\s+/g,' ').trim();i=j-1;}return R;} /* "24만원상세보기 로딩중 …" 같은 단추 글 뺌(2026.12.15) */
 function nvExtract(pg){
   const L=nvLines(pg);
   const iB=L.indexOf('기본 정보');
@@ -38,7 +38,9 @@ function nvExtract(pg){
   const title=tParts.join(' ');
   /* 머리 요약: 종류·준공·면적·층·향·특징 */
   const head=(iShare>=0&&iB>iShare?L.slice(iShare+1,iB):[]).filter(l=>!NV_NOISE.test(l));
-  const kind=head[0]&&!/㎡|층$|^\d{4}\./.test(head[0])?head[0]:'';
+  const NVK=/^(아파트|오피스텔|빌라\/연립|단독\/다가구|전원주택|상가주택|한옥주택|원룸|투룸|상가점포|사무실|공장\/창고|지식산업센터|건물|토지|분양권|재건축|재개발)/;
+  let kind=head[0]&&!/㎡|층$|^\d{4}\./.test(head[0])?head[0]:'';
+  if(!kind){const km=String(head[0]||'').match(NVK);if(km)kind=km[1];} /* 화면 글에서는 "아파트84㎡ (전용61)11/25층남동향"처럼 붙어 옴 */
   const feat=head.filter(l=>l.length>=8&&!/㎡|^\d+\/\d+층$|향$|확인매물|^\d{4}\.\d{1,2}\(/.test(l)&&l!==kind).join(' ');
   const iIntro=L.indexOf('매물 소개');const iNo=L.indexOf('매물번호');
   const endBasic=iIntro>iB?iIntro:(iNo>iB?iNo+2:Math.min(L.length,iB+60));
@@ -69,14 +71,21 @@ function nvExtract(pg){
   {const rb=B['방수/욕실수']||'';const m=rb.match(/(\d+)\s*\/\s*(\d+)/);if(m){rows.push(['방수',m[1]+'개']);rows.push(['욕실수',m[2]+'개']);}if(B['화장실 수'])rows.push(['화장실수',B['화장실 수']]);}
   {const h=B['향']||'';const m=h.match(/^\((.+?)\)\s*(.+)$/);rows.push(['방향',m?m[2]+' ('+m[1]+')':h]);}
   rows.push(['복층여부',B['복층여부']&&B['복층여부']!=='단층'?B['복층여부']:''],['주차가능여부',B['주차가능여부']],['총주차대수',B['총주차대수']||G['주차']],['입주가능일',B['입주가능일']],
-    ['사용승인일',(B['사용승인일']||G['사용승인일']||'').replace(/\s*\(\d+년차\)/,'')],['세대수',G['세대수']],['난방',B['난방']||G['난방']],['현관구조',B['현관구조']||G['현관구조']],['주구조',G['주구조']],
+    ['사용승인일',(B['사용승인일']||G['사용승인일']||'').replace(/\s*\(\s*\d+\s*년차\s*\)/,'')],['세대수',G['세대수']],['난방',B['난방']||G['난방']],['현관구조',B['현관구조']||G['현관구조']],['주구조',G['주구조']],
     ['융자금',B['융자금']],['권리금',B['권리금']],['현재업종',B['현재업종']],['기보증금/월세',B['기보증금/월세']],['용도지역',B['용도지역']||G['용도지역']],['지목',B['지목']||G['지목']],
     ['위반건축물',B['위반건축물여부']||B['위반건축물']],['특징',feat]);
+  if(B['지상층/지하층'])rows.push(['지상층/지하층',B['지상층/지하층'].replace(/\s/g,'').replace(/B(\d+)/i,'$1').replace(/\/-(?=층|$)/,'/')]); /* 단독·상가주택 등 건물 전체: "3/B1층" → 지상 3 / 지하 1 */
+  if(B['관리비부과기준'])rows.push(['관리비부과기준',B['관리비부과기준']]); /* "정액관리비" 등 — 2026.12 네이버 새 칸 */
   {const fv=B['관리비']||'';rows.push(['관리비',fv]);const fd=nvLines({text:pg&&pg.fee||''}).filter(l=>!/^(관리비 상세|닫기|확인)$/.test(l)).join(' / ');if(fd)rows.push(['관리비 상세',fd]);}
   rows.push(['정보제공',prov?prov+' 제공':'']);
   const use=B['건축물용도']||G['건축물용도']||'';
   const addr=G['위치']||'';
-  const Bd=typeof cpBuild==='function'?cpBuild({kind,addr:addr||title,use,D,rows,desc,office}):{fields:{},text:'',type:'auto'};
+  /* 네이버 "단독/다가구"는 둘을 묶은 분류 이름 — 다가구로 단정하지 않음(2026.12.15 상동 단독: 다가구로 보고 지번 누락을 위반 처리).
+     용도에 다가구·다중이 있으면 다가구, 가구 수 2 이상이면 "다가구(추정)", 아니면 단독 */
+  let kindB=kind;
+  if(kind==='단독/다가구'){const gn=+((String(G['세대수']||'').match(/(\d+)\s*가구/)||[])[1]||0);
+    if(/다가구|다중/.test(use)){kindB='다가구';}else if(gn>=2){kindB='다가구';rows.push(['주택구분','다가구(추정 — 가구 수 '+gn+', 건축물대장 주용도 확인 필요)']);}else{kindB='단독';rows.push(['주택구분','단독주택']);}}
+  const Bd=typeof cpBuild==='function'?cpBuild({kind:kindB,addr:addr||title,use,D,rows,desc,office}):{fields:{},text:'',type:'auto'};
   /* 아파트 동(제목 끝 "103동") — 당근 같은 매물을 주소로 찾을 때 씀 */
   {const m=title.match(/\s(\d{1,4}|[A-Za-z가-하])동$/);if(m&&Bd.fields&&!Bd.fields['해당동'])Bd.fields['해당동']=m[1]+'동';}
   return {ok:!!(no&&D.deal),no,title,text:Bd.text,fields:Bd.fields,kind,seller:office.name,office,type:Bd.type,D,prov,admin:nvAdminFor(prov),first,
@@ -124,6 +133,11 @@ function nvPost(r,x){
       else add({id:'KA3',lv:'w',t:'관리비를 "정액"으로 적었습니다'+why,d:F.raw,b:'명시사항 고시 제6조11호 나목 · 국토부 관리비 가이드라인(관리규약에 따라 부과되면 월평균액 + 포함 비목)',fine:50,
         fix:'부과 방식을 "관리규약에 따라 부과"로 바꾸고 '+sug+'처럼 기준과 포함 비목을 쓰세요.'});}
   }
+  /* 네이버 화면에서 알 수 없는 것: 관리비 "확인 어려움"의 사유(네이버는 사유를 안 보여 줌), 위반건축물이 아닐 때의 표시(아무것도 안 나옴) */
+  if(r&&r.out){for(const o of r.out){
+    if(o.id==='B11e'&&o.lv==='w'&&/확인\s*어려움/.test(String(o.d||''))){o.lv='r';o.fine=null;o.t='관리비 "확인 어려움" — 네이버 화면은 사유를 보여 주지 않습니다';o.fix='광고업체 입력 화면에서 확인 불가 사유(예: "건축법 시행령 별표1 제1호 가목의 단독주택", "임대인 미고지")를 골랐는지 확인하세요. 사유 없이 "확인 불가"만 보내면 위반입니다.';}
+    if(o.id==='B4w'){o.t='위반건축물 여부 — 네이버 화면에는 위반건축물이 아니면 아무 표시가 없습니다';o.fix='건축물대장 위반사항란을 확인하세요. 위반건축물이면 광고업체 입력 화면에서 "위반건축물"을 선택해야 합니다.';}}}
   r.cnt={v:r.out.filter(o=>o.lv==='v').length,w:r.out.filter(o=>o.lv==='w').length,r:r.out.filter(o=>o.lv==='r').length};
+  r.maxV=Math.max(0,...r.out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine));r.maxW=Math.max(0,...r.out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine));
   return r;}
 if(typeof module!=='undefined')module.exports={nvExtract,nvPost,nvKapt,nvWon,nvNoOf,nvRealtorOf,nvViewUrl,nvRealtorUrl,nvAdminFor};
