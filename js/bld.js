@@ -106,6 +106,7 @@ function bldUseCls(s){s=String(s||'');const c=new Set();
   if(/아파트|연립|다세대|기숙사|공동주택/.test(s))c.add('공동');if(/단독주택|다가구|다중주택|공관/.test(s))c.add('단독');
   if(/오피스텔|업무시설/.test(s))c.add('업무');
   if(/제\s*1\s*종\s*근린|1종\s*근(?:린|생)/.test(s))c.add('근생1');if(/제\s*2\s*종\s*근린|2종\s*근(?:린|생)/.test(s))c.add('근생2');
+  if(/1\s*[,.·ㆍ및]\s*2\s*종\s*근(?:린|생)/.test(s)){c.add('근생1');c.add('근생2');} /* "제1,2종근린생활시설"·"제1.2종" = 둘 다 */
   /* 대장에 종 없이 세부 용도만 있으면(소매점·일반음식점·학원 등) 건축법 시행령 별표1의 종으로 봄 — 면적 기준에 따라 갈리는 것(휴게음식점·사무소·부동산중개사무소 등)은 정하지 않음 (2026.12.15 제프로 비교) */
   if(!c.has('근생1')&&!c.has('근생2')){
     if(/소매점|수퍼\s*마켓|슈퍼\s*마켓|의원|치과|한의원|조산원|안마원|산후조리원|이용원|미용원|목욕장|세탁소|마을회관|대피소|공중화장실|지역아동센터/.test(s))c.add('근생1');
@@ -147,8 +148,13 @@ function bldJudge(P,D,x){
   const B4='명시사항 고시 제6조4호 (건축물대장 용도) · 부당광고 고시 제6조 (사실과 다른 표시)';
   rows.push({k:'건물',ad:'',reg:[String(one.bldNm||'').trim(),amb?'':String(one.dongNm||'').trim(),bldColl(one)?'집합건축물':'일반건축물'].filter(Boolean).join(' · '),j:'참고'});
   // 용도
-  const regUse=mains.map(t=>[t.mainPurpsCdNm,t.etcPurps].filter(Boolean).join(' · '));const uv=P.f&&P.f.use?String(P.f.use.v||''):'';
-  {const ok=bldUseOk(bldUseCls(uv),bldUseCls(regUse.join(' ')));rows.push({k:'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
+  let regUse=mains.map(t=>[t.mainPurpsCdNm,t.etcPurps].filter(Boolean).join(' · '));let unitUse=false;const uv=P.f&&P.f.use?String(P.f.use.v||''):'';
+  /* 집합건축물에서 광고한 호실을 알면 그 호실(전유부)의 용도로 대조 — 표제부는 건물 전체 용도라 상가 호실·오피스텔 건물 상가와 맞지 않음(2026.12.15 태강시티 101호: 표제부 업무시설 / 전유부 제1종근린생활시설) */
+  {const ho=bldHoOf(x);if(ho&&D.expos){const hr=D.expos.filter(e=>(/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1')&&bldHoSame(e.hoNm,ho)&&(!adDong||!e.dongNm||bldDongNo(e.dongNm)===adDong));
+    const hu=[...new Set(hr.map(e=>[e.mainPurpsCdNm,e.etcPurps].filter(Boolean).join(' · ')).filter(Boolean))];if(hu.length){regUse=hu.map(u=>u+' ('+ho+'호 전유부)');unitUse=true;}}}
+  /* 건물 일부(호실·층) 광고를 표제부(건물 전체 용도)와 대조할 때는 근린생활시설 1종·2종을 가리지 않음 — 층·호실 용도로 따로 대조(R5·전유부) */
+  const gen=c=>{const o=new Set(c);if(o.has('근생1')||o.has('근생2')){o.delete('근생1');o.delete('근생2');o.add('근생');}return o;};const coarse=!P.whole&&!unitUse;
+  {const ok=bldUseOk(coarse?gen(bldUseCls(uv)):bldUseCls(uv),coarse?gen(bldUseCls(regUse.join(' '))):bldUseCls(regUse.join(' ')));rows.push({k:unitUse?'건축물 용도(호실)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
     if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK,bk:BK,av:uv});}
   // 관리비 확인 불가 사유(단독주택 가목)인데 대장이 다가구·다중주택
   {const reg=regUse.join(' ');const fc=((P.fee&&P.fee.raw)||'')+' '+(P.feeCtx||'');
@@ -174,7 +180,7 @@ function bldJudge(P,D,x){
       const ok=ad!=null?cands.includes(ad):null;
       rows.push({k:'주차대수(대장)',ad:ad!=null?ad+'대':(P.park&&P.park.per!=null?'세대당 '+P.park.per+'대':'—'),reg:show,j:ok==null||(!ok&&!sure)?'참고':ok?'같음':'다름',id:'R6',bk:BK,av:ad!=null?String(ad):''});
       if(ad==null&&P.park&&P.park.per>0&&sure&&cands.every(v=>v===0))out.push({id:'R6',lv:'w',cat:'대장 대조',t:'건축물대장 주차대수는 0대인데 광고에 세대당 '+P.park.per+'대가 있습니다',d:'광고 세대당 '+P.park.per+'대 / 대장 데이터 0대',b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'주차대수는 건축물대장대로 "총 0대"로 쓰고, 실제로 쓸 수 있는 공간이 있으면 "건축물대장상 주차장 없음, 실제 주차 가능 ○대(협의)"처럼 함께 쓰세요.'+CHK,bk:BK,av:'per'+P.park.per});
-      if(ok===false&&sure)out.push({id:'R6',lv:'w',cat:'대장 대조',t:'주차대수가 건축물대장 데이터와 다릅니다 — 열람본으로 확인하세요',d:'광고 '+ad+'대 / 대장 데이터 '+show,b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'대장 열람본(세움터·정부24)의 주차장 칸(옥내·옥외 자주식·기계식 합계)을 보세요. 열람본이 광고('+ad+'대)와 같으면 아래 [열람본과 같음] 단추를 누르세요 — 이 건물의 다른 매물에도 적용됩니다. 열람본과도 다르면 열람본 합계로 고치고, 실제 쓸 수 있는 대수가 다르면 "실제 주차 가능 ○대"를 함께 쓰세요.',bk:BK,av:String(ad)});}}
+      if(ok===false&&sure&&/^(apt|officetel|multi|house)$/.test(P.type||''))out.push({id:'R6',lv:'w',cat:'대장 대조',t:'주차대수가 건축물대장 데이터와 다릅니다 — 열람본으로 확인하세요',d:'광고 '+ad+'대 / 대장 데이터 '+show,b:'명시사항 고시 제6조10호 (건축물대장상 주차대수, 실제와 다르면 함께 표시)',fix:'대장 열람본(세움터·정부24)의 주차장 칸(옥내·옥외 자주식·기계식 합계)을 보세요. 열람본이 광고('+ad+'대)와 같으면 아래 [열람본과 같음] 단추를 누르세요 — 이 건물의 다른 매물에도 적용됩니다. 열람본과도 다르면 열람본 합계로 고치고, 실제 쓸 수 있는 대수가 다르면 "실제 주차 가능 ○대"를 함께 쓰세요.',bk:BK,av:String(ad)});}}
   // 면적
   const tol=b=>Math.max(0.5,b*0.005);
   if(P.whole){
