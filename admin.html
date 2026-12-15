@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.71">
+<link rel="stylesheet" href="css/style.css?v=2.6.72">
 <link rel="icon" href="icons/admin-192.png">
 <link rel="manifest" href="admin.webmanifest">
 <link rel="apple-touch-icon" href="icons/admin-mask-192.png">
@@ -24,6 +24,11 @@ table.lic th,table.lic td.sm,table.lic td:last-child{white-space:nowrap}
 #setupBox>summary.setsum h2::before{content:'▸ ';color:var(--mut);font-size:.8em}
 #setupBox[open]>summary.setsum h2::before{content:'▾ '}
 #setState{white-space:nowrap}
+#vwBox>summary.optsum{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap}
+#vwBox>summary.optsum::-webkit-details-marker{display:none}
+#vwBox>summary.optsum>*{white-space:nowrap}
+#vwBox>summary.optsum>b::before{content:'▸ ';color:var(--mut)}
+#vwBox[open]>summary.optsum>b::before{content:'▾ '}
 .code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
 .on{color:#006100;font-weight:800}.offs{color:#c00000;font-weight:800}
 .sw{min-height:36px;padding:0 12px}
@@ -112,20 +117,6 @@ p,li{word-break:keep-all}
       · 무엇을 바꾸든 마지막에 <b>변경 저장</b>을 눌러야 반영됩니다.
     </div>
     <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">사용 기한</th><th style="white-space:nowrap">일괄 점검</th><th style="white-space:nowrap">위반건축물</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-    <h3 style="margin-top:22px">위반건축물 자동 확인 (브이월드 인증키)</h3>
-    <p class="sm mut" style="margin:4px 0 0">여기에 브이월드 인증키를 <b>한 번</b> 넣고 <b>변경 저장</b>하면, 위 표에서 위반건축물이 <b>켜짐</b>인 사무소의 모든 PC(직원 PC 포함)가 검수 화면을 열 때 저절로 받아 씁니다. 직원 PC마다 넣을 필요가 없습니다. 키는 사무소마다 그 사무소 사용 코드로 잠가 보관되어, 사용 코드가 있는 PC만 풀 수 있습니다.</p>
-    <div class="form2">
-      <div><label for="vwIn">브이월드 인증키</label><input id="vwIn" type="password" autocomplete="off" placeholder="예: 1A2B3C4D-…"><p class="sm mut hint" id="vwState"></p></div>
-      <div class="row" style="gap:8px"><button type="button" id="vwSet">적용</button><button type="button" id="vwDel">지우기</button></div>
-    </div>
-    <details class="sm" style="margin-top:6px"><summary>브이월드 인증키 받는 법</summary>
-      <ol class="sm">
-        <li>브이월드(vworld.kr) 로그인 → <b>마이포털 → 나의 오픈API → 인증키 관리 → 인증키 발급하기</b></li>
-        <li>서비스명 "매물광고 검수기", 서비스유형 <b>웹사이트</b>, 서비스URL <b>https://balpum79-code.github.io</b> (다르면 조회되지 않음)</li>
-        <li>활용API에서 <b>국가중점 API</b> 체크, 서비스설명·사용기관을 채우고 <b>발급</b></li>
-        <li>개발키는 6개월마다 마이포털에서 연장하세요. 하루 사용량도 마이포털에서 볼 수 있습니다.</li>
-      </ol>
-    </details>
     <h3 style="margin-top:22px">새 사무소 추가</h3>
     <div class="form2">
       <div><label for="nName">사무소 이름</label><input id="nName" placeholder="예: OO공인중개사사무소"></div>
@@ -133,11 +124,26 @@ p,li{word-break:keep-all}
       <div><button type="button" id="add">코드 만들기</button></div>
     </div>
     <p id="newCode" class="note" hidden></p>
+    <details id="vwBox" style="margin-top:22px"><summary class="optsum"><b>위반건축물 자동 확인</b> <span class="sm mut">브이월드 인증키</span> <span id="vwSum" class="sm"></span></summary>
+      <p class="sm mut" style="margin:8px 0 0">여기에 브이월드 인증키를 <b>한 번</b> 넣고 <b>변경 저장</b>하면, 위 표에서 위반건축물이 <b>켜짐</b>인 사무소의 모든 PC(직원 PC 포함)가 검수 화면을 열 때 저절로 받아 씁니다. 직원 PC마다 넣을 필요가 없습니다. 키는 사무소마다 그 사무소 사용 코드로 잠가 보관되어, 사용 코드가 있는 PC만 풀 수 있습니다.</p>
+      <div class="form2">
+        <div><label for="vwIn">브이월드 인증키</label><input id="vwIn" type="password" autocomplete="off" placeholder="예: 1A2B3C4D-…"><p class="sm mut hint" id="vwState"></p></div>
+        <div class="row" style="gap:8px"><button type="button" id="vwSet">적용</button><button type="button" id="vwDel">지우기</button></div>
+      </div>
+      <details class="sm" style="margin-top:6px"><summary>브이월드 인증키 받는 법</summary>
+        <ol class="sm">
+          <li>브이월드(vworld.kr) 로그인 → <b>마이포털 → 나의 오픈API → 인증키 관리 → 인증키 발급하기</b></li>
+          <li>서비스명 "매물광고 검수기", 서비스유형 <b>웹사이트</b>, 서비스URL <b>https://balpum79-code.github.io</b> (다르면 조회되지 않음)</li>
+          <li>활용API에서 <b>국가중점 API</b> 체크, 서비스설명·사용기관을 채우고 <b>발급</b></li>
+          <li>개발키는 6개월마다 마이포털에서 연장하세요. 하루 사용량도 마이포털에서 볼 수 있습니다.</li>
+        </ol>
+      </details>
+    </details>
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.71"></script>
-<script src="js/license.js?v=2.6.71"></script>
-<script src="js/admin.js?v=2.6.71"></script>
+<script src="js/bridge.js?v=2.6.72"></script>
+<script src="js/license.js?v=2.6.72"></script>
+<script src="js/admin.js?v=2.6.72"></script>
 </body>
 </html>

@@ -69,6 +69,7 @@ $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button')
   else if(b.dataset.del!=null){const x=VIEW[+b.dataset.del];if(confirm((x.name||'이 코드')+'를 목록에서 지울까요? 지우면 그 코드는 바로 쓸 수 없게 됩니다.')){VIEW.splice(+b.dataset.del,1);draw();dirty();}}
 });
 function vwDraw(){const el=$('#vwState');if(!el)return;const n=VIEW.filter(vwOn).length;
+  {const sm=$('#vwSum');if(sm)sm.innerHTML=SHVW?'<span class="on">✓ 넣어 둠 · 적용 '+n+'곳</span>':'<span class="mut">키 없음</span>';}
   el.innerHTML=SHVW?'넣어 둔 키: <span class="code">'+H(SHVW.slice(0,8))+'-····</span> · 적용 사무소 '+n+'곳'+(VIEW.some(x=>!x.code)?' (코드를 보관하지 않은 줄은 "코드 넣어 두기"를 해야 적용)':''):'아직 넣지 않았습니다.';}
 function dirty(){$('#saveMsg').textContent='저장하지 않은 변경이 있습니다.';}
 $('#rows').addEventListener('change',e=>{const i=e.target.dataset.exp;if(i!=null){VIEW[+i].e.exp=e.target.value||'';draw();dirty();}});
