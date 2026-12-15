@@ -133,7 +133,7 @@ async function runAny(v){const k=noKind(v);
   return runKind(k);}
 /* 네이버부동산 매물번호로 검수 — 어느 광고업체로 올렸든 네이버 매물 화면을 사용자 크롬에서 잠깐 열어 읽음 */
 const NVERR={OLDEXT:'네이버 매물을 읽으려면 확장 프로그램을 '+NEED_EXT_NV+' 이상으로 업데이트해야 합니다(크롬 웹 스토어판은 자동 업데이트).',NOTFOUND:'네이버부동산에 노출 중인 매물이 아닙니다. 번호를 확인하세요 (번호 오류·광고 종료·비공개).',GONE:'네이버부동산에서 삭제됐거나 거래완료·노출 종료된 매물입니다.',BLOCKED:'네이버가 잠시 자동 접근을 막았습니다(보안 문자 등). 네이버 창에서 직접 풀고 몇 분 뒤 다시 누르세요.',BUSY:'네이버 화면을 읽는 중입니다. 잠시 뒤 다시 누르세요.',NOPERM:'확장 프로그램에 네이버 읽기 권한이 없습니다. 확장 프로그램을 '+NEED_EXT_NV+' 이상으로 업데이트하세요.',TIMEOUT:'네이버 화면이 늦게 열립니다. 잠시 뒤 다시 누르세요.',CLOSED:'네이버 창이 닫혀 읽지 못했습니다. 다시 누르고, 읽는 동안 창을 닫지 마세요.',NET:'네이버 화면을 열지 못했습니다. 인터넷 연결을 확인하세요.'};
-async function runNv(no){
+async function runNv(no,via){
   if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
   if(!EXT.ready){status('이 PC에 검수기 확장 프로그램이 없어 네이버 매물을 불러올 수 없습니다.',true);return;}
   if(!nvReady()){status(NVERR.OLDEXT,true);return;}
@@ -141,8 +141,9 @@ async function runNv(no){
   $('#go').disabled=true;status('네이버부동산에서 매물 '+no+'을 불러오는 중… 읽는 동안 "검수 중" 창이 뒤에서 잠깐 열렸다 닫힙니다(최대 30초).');
   try{const g=await nvFetchExt(no);
     if(g.realtor&&CO&&CO.regno){try{const x=nvExtract({lines:g.lines});if(x.office&&String(x.office.reg).replace(/\s/g,'')===String(CO.regno).replace(/\s/g,''))LS.set('nvRealtor',g.realtor);}catch(e){}}
-    await runPageData({url:nvViewUrl(no),lines:g.lines,text:(g.lines||[]).join('\n'),fee:g.fee,title:'',full:''});}
-  catch(e){status(NVERR[e&&e.message]||'네이버 매물을 불러오지 못했습니다.',true);}
+    await runPageData({url:nvViewUrl(no),lines:g.lines,text:(g.lines||[]).join('\n'),fee:g.fee,title:'',full:''});
+    if(via==='old'){const w=$('#pageWarn');w.hidden=false;w.insertAdjacentHTML('afterbegin','<b>예전 네이버부동산 화면이라 같은 매물번호('+H(no)+')의 네이버 매물 화면을 다시 읽어 검수했습니다.</b> 예전 화면은 표 배치가 달라 가격·소재지·중개사 칸을 바르게 읽을 수 없습니다.<br>');}}
+  catch(e){status(NVERR[e&&e.message]||'네이버 매물을 불러오지 못했습니다.',true);if(via==='old')status((NVERR[e&&e.message]||'네이버 매물을 불러오지 못했습니다.')+' 예전 네이버부동산 화면은 자동으로 바르게 읽을 수 없어 검수하지 않았습니다. 매물번호('+no+')를 검수 칸에 넣어 다시 눌러 주세요.',true);}
   finally{$('#go').disabled=false;}
 }
 /* 부동산포스·이실장(매경) 매물번호로 검수 — 공개 매물 화면을 받아 읽음 */
@@ -243,6 +244,9 @@ async function runPageData(pg){
   const e=pg.extra||{};const xn=(e.pop||[]).length+(e.hid||[]).length+(e.tip||[]).length;
   status('검수 완료 · '+stamp(new Date())+' · '+x.site.name+' 화면'+(x.generic&&x.from!=='sel'?(e.opened?' · 상세보기·더보기 '+e.opened+'곳을 열어 읽음':'')+(xn?' · 팝업·접힌 내용 '+xn+'줄 포함':''):''));
 }
+function nvOldNo(pg){try{const u=new URL(pg.url||'');if(!/^(?:new|m)\.land\.naver\.com$/.test(u.host))return '';}catch(e){return '';}
+  const t=String(pg.text||'');if(Array.isArray(pg.lines)||/기본 정보[\s\S]*매물번호/.test(t))return '';
+  return (t.match(/매물번호[ \t:：]*(\d{10})(?!\d)/)||[])[1]||'';}
 async function runPage(at){
   if(LICBLOCK){status('사용 코드를 먼저 확인해 주세요.',true);return;}
   if(!EXT.ready){status('이 PC에 검수기 확장 프로그램이 없어 화면을 받아 올 수 없습니다.',true);return;}
@@ -250,6 +254,9 @@ async function runPage(at){
   let pg=null;try{pg=await ext('getPage',{at});}catch(e){}
   if(!pg){status(verLt(EXT.version,NEED_EXT_PAGE)?'확장 프로그램을 '+NEED_EXT_PAGE+' 이상으로 업데이트해야 "이 화면 검수"를 쓸 수 있습니다.':'읽어 온 화면이 없습니다(1시간이 지났거나 다른 화면을 새로 읽음). 매물 화면에서 확장 프로그램 아이콘 → "이 화면 검수"를 다시 눌러 주세요.',true);return;}
   if(pg.error){status(PAGEERR[pg.error]||'이 화면을 읽지 못했습니다.',true);return;}
+  /* 예전 네이버부동산(new.land.naver.com) 매물 패널: 표가 두 칸씩 붙고 가격·소재지는 표 밖에 있어 화면 글로는 바르게 못 읽음
+     → 패널의 매물번호로 새 네이버 매물 화면(fin.land)을 읽어 검수(2026.12.15 대표 제보 2667820022: 중개사무소 주소를 매물 소재지로 읽고 가격·방수·사용승인일을 "없음"으로 지적) */
+  {const no=nvOldNo(pg);if(no){if(nvReady())return runNv(no,'old');status('예전 네이버부동산 화면은 자동으로 바르게 읽을 수 없습니다. 매물번호('+no+')를 검수 칸에 넣어 검수해 주세요.',true);$('#no').value=no;return;}}
   try{await runPageData(pg);}catch(e){status('화면 글을 검수하지 못했습니다. 광고 글을 복사해 "광고 글 붙여넣어 검수"를 쓰세요.',true);}
 }
 $('#f').addEventListener('submit',e=>{e.preventDefault();runAny($('#no').value);});

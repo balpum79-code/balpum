@@ -121,8 +121,12 @@ function parse(text,forceType,S){
   const P={text:t,lines:L,f:{}};
   for(const k of Object.keys(F)){const r=getField(L,F[k]);if(r)P.f[k]=r;}
   const f=P.f;
+  /* 중개사 칸 안의 "소재지"(중개사무소 주소)를 매물 소재지로 읽지 않음 — 예전 네이버부동산 화면 "중개사 / 신두산…톡톡문의길찾기 / 대표…등록번호 / 소재지 / 경기 부천시 …"(2026.12.15 대표 제보) */
+  const OFFBLK=/(?:^|\n)[ \t]*(?:중개사|중개소|중개사무소|중개업소)(?:[ \t]|$)|톡톡\s*문의|길\s*찾기|(?:^|\n)[ \t]*대표[ \t]*[가-힣]{0,5}[ \t]*등록번호[ \t]*(?:\n|$)/m;
+  const inOff=i=>OFFBLK.test(L.slice(Math.max(0,i-4),i).join('\n'));
+  if(f.addr&&inOff(f.addr.line))delete f.addr;
   const AD=/(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)[가-힣]*\s+[가-힣]+(?:시|군|구)\s+[^\n]*(?:동|리|가|로|길)\s*\d/;
-  if(!f.addr||!/(시|군|구)\s/.test(f.addr.v)){const al=L.findIndex((s,i)=>AD.test(s)&&!/중개사무소|사무소|상담문의/.test(s)&&!(OFF&&OFF.test(s))&&!(f.addr&&false));if(al>=0){const prevOk=f.addr&&/\d/.test(f.addr.v)&&/(동|리)/.test(f.addr.v);if(!prevOk)f.addr={v:L[al].replace(/^[^가-힣]+/,'').trim(),line:al,vline:al,label:'주소'};}}
+  if(!f.addr||!/(시|군|구)\s/.test(f.addr.v)){const al=L.findIndex((s,i)=>AD.test(s)&&!/중개사무소|사무소|상담문의/.test(s)&&!(OFF&&OFF.test(s))&&!inOff(i));if(al>=0){const prevOk=f.addr&&/\d/.test(f.addr.v)&&/(동|리)/.test(f.addr.v);if(!prevOk)f.addr={v:L[al].replace(/^[^가-힣]+/,'').trim(),line:al,vline:al,label:'주소'};}}
   P.type=forceType&&forceType!=='auto'?forceType:detectType(P);
   P.kindv=f.kindv?String(f.kindv.v||''):'';
   // 거래형태
