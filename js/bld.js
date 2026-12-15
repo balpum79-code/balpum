@@ -92,7 +92,9 @@ async function bldFetch(x,P,opts){
     if(coll&&mains.length===1&&P.areas&&P.areas.excl&&P.areas.excl.val!=null){d.expos=await bldOp('getBrExposPubuseAreaInfo',Object.assign({},pq,mains[0].dongNm?{dongNm:mains[0].dongNm}:{}),key,6);}
     else if(!coll&&P.floor&&P.floor.cur&&/^(지하)?\d+$/.test(P.floor.cur)){d.flr=await bldOp('getBrFlrOulnInfo',pq,key,2);}
   }
-  BLD_LS.set(pk,{at:Date.now(),d});
+  /* 임시 보관은 대조에 쓰는 칸만, 전유부가 너무 크면(대단지) 빼고 보관 — 이 PC 저장 공간(5MB)을 대장 자료가 다 쓰지 않게 */
+  {const slim=r=>({hoNm:r.hoNm,dongNm:r.dongNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area,mainPurpsCdNm:r.mainPurpsCdNm,etcPurps:r.etcPurps});
+    const dd=Object.assign({},d,{expos:d.expos&&d.expos.length<=250?d.expos.map(slim):null});if(dd.expos!==null||!d.expos)BLD_LS.set(pk,{at:Date.now(),d:dd});}
   return Object.assign({},d,{alt});
 }
 

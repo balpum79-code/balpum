@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.48';
+const APP_VERSION='2.6.49';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -31,7 +31,16 @@ function waitExt(ms){
     window.postMessage({src:'balpum-app',type:'ping'},location.origin);});
 }
 /* 저장소: 확장 프로그램이 있으면 그쪽(PC에 저장), 없으면 이 브라우저 */
-const LS={get:(k,d)=>{try{const v=localStorage.getItem('balpum.'+k);return v?JSON.parse(v):d;}catch(e){return d;}},set:(k,v)=>{try{localStorage.setItem('balpum.'+k,JSON.stringify(v));}catch(e){}}};
+/* 이 PC 저장(localStorage, 사이트당 약 5MB). 건축물대장 임시 보관(bldD2:…)이 대단지 전유부 600줄씩 쌓여 가득 차면
+   검수 기록·월별 보고서·매물상세가 조용히 저장되지 않던 문제(2026.12.15 대표 PC 4.9MB) → 가득 차면 오래된 대장 임시 보관부터 지우고 다시 저장 */
+function lsEvict(all){const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^balpum\.bldD2?:/.test(k))ks.push(k);}
+  let n=0;const now=Date.now();const meta=ks.map(k=>{let at=0;if(/^balpum\.bldD:/.test(k))at=-1;else{try{const v=localStorage.getItem(k)||'';const m=v.match(/"at":(\d{10,})/);at=m?+m[1]:0;}catch(e){}}return {k,at};});
+  for(const o of meta)if(all||o.at<0||now-o.at>864e5){try{localStorage.removeItem(o.k);n++;}catch(e){}}
+  if(!n){meta.sort((a,b)=>a.at-b.at);for(const o of meta.slice(0,Math.max(1,Math.ceil(meta.length/2)))){try{localStorage.removeItem(o.k);n++;}catch(e){}}}
+  return n;}
+const LS={get:(k,d)=>{try{const v=localStorage.getItem('balpum.'+k);return v?JSON.parse(v):d;}catch(e){return d;}},set:(k,v)=>{const s=JSON.stringify(v);
+  for(let i=0;i<3;i++){try{localStorage.setItem('balpum.'+k,s);return true;}catch(e){if(/^bldD2?:/.test(k)&&i>0)return false;if(!lsEvict(i>0))return false;}}return false;}};
+try{lsEvict(false);}catch(e){} /* 시작할 때 하루 지난 대장 임시 보관·예전 형식(bldD:) 정리 */
 const EMPTY_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:''};
 async function loadConfig(){if(EXT.ready){try{return await ext('getConfig');}catch(e){}}return {company:Object.assign({},EMPTY_COMPANY,LS.get('company',{})),me:LS.get('me','')};}
 async function loadHistory(){if(EXT.ready){try{return await ext('getHistory');}catch(e){}}return LS.get('history',[]);}
