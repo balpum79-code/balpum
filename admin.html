@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.66">
+<link rel="stylesheet" href="css/style.css?v=2.6.67">
 <link rel="icon" href="data:,">
 <style>
 .note{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)}
@@ -72,11 +72,12 @@ p,li{word-break:keep-all}
     <div class="note sm" style="line-height:1.8">
       <b>이렇게 쓰세요</b><br>
       · <b>새 사무소에 팔 때:</b> 아래 "새 사무소 추가"에 이름 → 코드 만들기 → <b>변경 저장</b> → 나온 코드를 그 사무소에 알려 주기. 그 사무소는 검수 화면 위 칸에 코드를 넣으면 됩니다.<br>
+      · <b>무료 체험으로 줄 때:</b> "새 사무소 추가"에서 사용 기한을 <b>7일 무료 체험</b>으로 고르고 코드 만들기 → <b>변경 저장</b>. 기한이 지나면 그 사무소 검수가 저절로 막힙니다. 계속 쓰면 그 줄 <b>무기한</b>, 안 쓰면 <b>삭제</b> → <b>변경 저장</b>.<br>
       · <b>입금이 안 되면:</b> 그 줄의 <b>정지</b> → <b>변경 저장</b>. 10분쯤 뒤 그 사무소의 모든 PC에서 검수가 막힙니다. 다시 열 때는 <b>재개</b> → <b>변경 저장</b>.<br>
       · <b>일괄 점검:</b> 새로 만든 코드는 <b>켜짐</b>(일괄 점검·매일 자동 점검 가능)입니다. 일괄 점검을 쓰지 않을 사무소 줄만 <b>끄기</b> → <b>변경 저장</b>. 예전에 꺼 둔 코드는 꺼진 채로 있으니, 쓰게 할 사무소는 <b>켜기</b>를 눌러 주세요.<br>
       · 무엇을 바꾸든 마지막에 <b>변경 저장</b>을 눌러야 반영됩니다.
     </div>
-    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">일괄 점검</th><th style="white-space:nowrap">위반건축물</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">사용 기한</th><th style="white-space:nowrap">일괄 점검</th><th style="white-space:nowrap">위반건축물</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     <h3 style="margin-top:22px">위반건축물 자동 확인 (브이월드 인증키)</h3>
     <p class="sm mut" style="margin:4px 0 0">여기에 브이월드 인증키를 <b>한 번</b> 넣고 <b>변경 저장</b>하면, 위 표에서 위반건축물이 <b>켜짐</b>인 사무소의 모든 PC(직원 PC 포함)가 검수 화면을 열 때 저절로 받아 씁니다. 직원 PC마다 넣을 필요가 없습니다. 키는 사무소마다 그 사무소 사용 코드로 잠가 보관되어, 사용 코드가 있는 PC만 풀 수 있습니다.</p>
     <div class="form2">
@@ -94,14 +95,15 @@ p,li{word-break:keep-all}
     <h3 style="margin-top:22px">새 사무소 추가</h3>
     <div class="form2">
       <div><label for="nName">사무소 이름</label><input id="nName" placeholder="예: OO공인중개사사무소"></div>
+      <div><label for="nExp">사용 기한</label><select id="nExp" style="width:100%"><option value="">무기한</option><option value="7">7일 무료 체험</option><option value="14">14일</option><option value="30">30일</option></select></div>
       <div><button type="button" id="add">코드 만들기</button></div>
     </div>
     <p id="newCode" class="note" hidden></p>
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.66"></script>
-<script src="js/license.js?v=2.6.66"></script>
-<script src="js/admin.js?v=2.6.66"></script>
+<script src="js/bridge.js?v=2.6.67"></script>
+<script src="js/license.js?v=2.6.67"></script>
+<script src="js/admin.js?v=2.6.67"></script>
 </body>
 </html>

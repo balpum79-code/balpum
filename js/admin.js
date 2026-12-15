@@ -38,19 +38,30 @@ async function unlock(pass){   // 돌려주는 값: 풀지 못한 사무소 수
   SHVW=L.vw?((await decS(L.vw))||''):'';
   return bad;
 }
+/* 사용 기한(exp, 'YYYY-MM-DD', 그날까지 사용 가능 — license.js: today>exp면 막힘). 2.3.4에서 뺐다가 2.6.67에 다시 넣음(대표 요청 12.16: 무료 체험 후 계속 쓰면 무기한, 아니면 삭제) */
+const expAdd=n=>{const d=new Date(Date.now()+9*3600*1000);d.setUTCDate(d.getUTCDate()+n-1);return d.toISOString().slice(0,10);};
+function expCell(x,i){const ex=x.e.exp||'';const pick='<input type="date" data-exp="'+i+'" value="'+H(ex)+'" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0"><button type="button" class="sw" data-exd="'+i+'">날짜</button>';
+  if(!ex)return '<span class="on">무기한</span> <button type="button" class="sw" data-ex7="'+i+'">7일 체험</button> '+pick;
+  const left=Math.round((Date.parse(ex)-Date.parse(licToday()))/864e5)+1;
+  const st=left<=0?'<span class="offs">기한 끝남</span>':'<span'+(left<=3?' style="color:var(--amb,#b45309);font-weight:700"':'')+'>'+H(ex.replace(/-/g,'.'))+'까지 · '+left+'일</span>';
+  return st+' <button type="button" class="sw" data-exinf="'+i+'">무기한</button> '+pick;}
 function draw(){
   $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
     '<td class="code">'+(x.code?H(x.code)+' <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</td>'+
     '<td><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></td>'+
+    '<td style="white-space:nowrap;position:relative">'+expCell(x,i)+'</td>'+
     '<td><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></td>'+
     '<td>'+(!SHVW?'<span class="mut">키 없음</span>':!x.code?'<span class="mut">코드 없음</span>':'<span class="'+(x.e.w!==false?'on':'mut')+'">'+(x.e.w!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-vw="'+i+'">'+(x.e.w!==false?'끄기':'켜기')+'</button>')+'</td>'+
     '<td class="sm">'+H(x.e.t||'')+'</td>'+
-    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="7" class="mut">아직 없습니다.</td></tr>';
+    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="8" class="mut">아직 없습니다.</td></tr>';
   vwDraw();
 }
 $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tg!=null){const x=VIEW[+b.dataset.tg];x.e.on=!x.e.on;draw();dirty();}
   else if(b.dataset.bt!=null){const x=VIEW[+b.dataset.bt];x.e.b=x.e.b===false;draw();dirty();}
+  else if(b.dataset.ex7!=null){VIEW[+b.dataset.ex7].e.exp=expAdd(7);draw();dirty();}
+  else if(b.dataset.exinf!=null){VIEW[+b.dataset.exinf].e.exp='';draw();dirty();}
+  else if(b.dataset.exd!=null){const inp=b.parentElement.querySelector('input[data-exp]');try{inp.showPicker();}catch(_){const v=prompt('사용 기한 (예: 2026-12-31, 비우면 무기한)',VIEW[+b.dataset.exd].e.exp||'');if(v!=null){const t=v.trim().replace(/[./]/g,'-');if(!t||/^\d{4}-\d{2}-\d{2}$/.test(t)){VIEW[+b.dataset.exd].e.exp=t;draw();dirty();}}}}
   else if(b.dataset.vw!=null){const x=VIEW[+b.dataset.vw];x.e.w=x.e.w===false;draw();dirty();}
   else if(b.dataset.cp!=null){try{await navigator.clipboard.writeText(VIEW[+b.dataset.cp].code);b.textContent='복사됨';}catch(x){}}
   else if(b.dataset.setc!=null){const x=VIEW[+b.dataset.setc];const v=prompt('이 줄의 사용 코드를 넣으면 관리 화면에 보관됩니다 (맞는 코드인지 확인합니다)','');if(v!=null&&licNorm(v)){if(await licHash(v)===x.h){x.code=licNorm(v);draw();dirty();}else alert('이 줄의 코드와 다릅니다.');}}
@@ -60,11 +71,12 @@ $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button')
 function vwDraw(){const el=$('#vwState');if(!el)return;const n=VIEW.filter(vwOn).length;
   el.innerHTML=SHVW?'넣어 둔 키: <span class="code">'+H(SHVW.slice(0,8))+'-····</span> · 적용 사무소 '+n+'곳'+(VIEW.some(x=>!x.code)?' (코드를 보관하지 않은 줄은 "코드 넣어 두기"를 해야 적용)':''):'아직 넣지 않았습니다.';}
 function dirty(){$('#saveMsg').textContent='저장하지 않은 변경이 있습니다.';}
+$('#rows').addEventListener('change',e=>{const i=e.target.dataset.exp;if(i!=null){VIEW[+i].e.exp=e.target.value||'';draw();dirty();}});
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
-  VIEW.unshift({h,e:{on:true,exp:'',n:'',c:'',t:licToday(),b:true},name,code}); /* 2.6.31부터 새 코드도 일괄 점검·매일 자동 점검 켜짐(대표 결정 12.14) — 끄려면 관리 화면에서 */draw();dirty();
-  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span> — "변경 저장"을 눌러야 쓸 수 있습니다. 이 코드를 그 사무소 대표에게 전달하세요.';
-  $('#nName').value='';});
+  const nd=+($('#nExp').value||0);VIEW.unshift({h,e:{on:true,exp:nd?expAdd(nd):'',n:'',c:'',t:licToday(),b:true},name,code}); /* 2.6.31부터 새 코드도 일괄 점검·매일 자동 점검 켜짐(대표 결정 12.14) — 끄려면 관리 화면에서 */draw();dirty();
+  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 이 코드를 그 사무소 대표에게 전달하세요.';
+  $('#nName').value='';$('#nExp').value='';});
 $('#save').addEventListener('click',async()=>{
   const lost=VIEW.filter(x=>x.lost&&(!x.name||!x.code)).length;
   if(lost&&!confirm('관리 비밀번호가 달라 이름·코드를 풀지 못한 사무소가 '+lost+'곳 있습니다. 이대로 저장하면 그 사무소들의 이름·코드는 지워집니다(정지·재개 상태는 그대로). 계속할까요?'))return;
