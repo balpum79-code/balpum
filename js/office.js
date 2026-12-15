@@ -4,7 +4,7 @@
    - 저장소에는 잠긴 값과 쓰기 확인값의 해시만 들어감. 사무소 id = SHA-256("balpum-office|"+사용 코드) — 코드 자체는 보내지 않음
    - 쓰기는 사무소 설정 비밀번호(처음 저장할 때 정함). 확인값 = SHA-256("balpum-boss|"+코드+"|"+비밀번호)
    - OFFICE_URL이 비어 있으면 이 기능은 꺼져 있고 예전처럼 확장 프로그램 설정(설정 코드)을 씀 */
-let OFFICE_URL='';
+let OFFICE_URL='https://script.google.com/macros/s/AKfycbzWVxJ4t6VaJ52TF-FqVL4Q87ppcAy-Wi6ACvr_3yKR8K9c05Y2rBEygs_0alETUmcJfA/exec'; /* 대표님 구글 시트 "검수기 사무소 설정"의 Apps Script 웹 앱(2026.12.15 배포, 실행 나·액세스 모든 사용자) */
 function officeSetUrl(u){OFFICE_URL=String(u||'');} /* 시험용 */
 const OFFICE_FIELDS=['name','ceo','regno','phones','addr','agents','assistants','cps','daangn','serve','fos','daara','naver','bldKey'];
 const OF_LS='balpum.office';
