@@ -164,8 +164,21 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hdr .sug{margin-left:auto;min-height:40px;padding:0 10px 0 12px;border-radius:12px;border:1px solid var(--box1-line);background:var(--box1);color:var(--vi-ink);font-weight:700;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px}
 .hdr .sug b{min-width:20px;height:20px;border-radius:10px;background:var(--vi);color:#fff;font-size:12px;display:grid;place-items:center;padding:0 6px}
 .hdr .sug:not([hidden])+.gear{margin-left:0}
-.si{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
-.si .st{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.si{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.si .sb{display:grid;gap:6px;min-width:0}
+.si .ck{display:flex;align-items:center;justify-content:center;width:28px;height:30px}
+.si .ck input{width:22px;height:22px;margin:0;accent-color:var(--vi);cursor:pointer}
+.si .st{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer}
+.si.pick .st b{color:var(--vi-ink)}
+.si .stat{margin-left:auto;font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap}
+.si .stat:empty{display:none}
+.si.doing .stat{color:var(--vi)}
+#sug.busy .si .ck,#sug.busy .si .sa{opacity:.45;pointer-events:none}
+.sgtop{display:flex;align-items:center;gap:8px}
+.sgtop .hint{flex:1;min-width:0}
+.sgtop .btn{min-height:36px;font-size:13px;padding:0 12px}
+#sugpf .bf{flex:1}
+#sugpf .prog{flex:1;min-width:0;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .si .st b{font-size:18px}
 .si p{margin:0;font-size:14.5px;color:var(--mute)}
 .si .sa{display:flex;gap:8px}
@@ -231,8 +244,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   <div class="back" data-close></div>
   <div class="pane">
     <div class="ph"><h2>요즘 새로 나온 용어</h2><button type="button" class="x" data-close aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
-    <div class="fb"><p class="hint" style="margin:0" id="sugdate"></p><div id="suglist"></div></div>
-    <div class="pf"><button type="button" class="btn" id="sugmore">다시 찾아보기</button><span class="sp"></span><button type="button" class="btn pri" data-close>닫기</button></div>
+    <div class="fb"><div class="sgtop"><p class="hint" style="margin:0" id="sugdate"></p><button type="button" class="btn" id="sugmore">다시 찾아보기</button></div><div id="suglist"></div></div>
+    <div class="pf" id="sugpf"><button type="button" class="btn bf" id="sugsel" disabled>선택 채우기</button><button type="button" class="btn pri bf" id="sugall">모두 채우기</button><span class="prog" id="sugprog" role="status" hidden></span><button type="button" class="btn" id="sugstop" hidden>멈추기</button></div>
   </div>
 </div>
 
@@ -382,9 +395,54 @@ function load(){
 function loadSettings(){return api('getSettings').then(j=>{settings=JSON.parse(j);paintSettings()}).catch(()=>{})}
 let sugg={at:0,items:[]};
 function paintSug(){$('#sugbtn').hidden=!sugg.items.length;$('#sugn').textContent=sugg.items.length||''}
+const sel=new Set(),sgFail=new Set();let sgBusy=false,sgStop=false;
 function renderSug(){
-  $('#sugdate').textContent=sugg.at?new Date(sugg.at).toLocaleDateString('ko-KR')+' 기준 · 관심 있는 용어만 추가하세요.':'';
-  $('#suglist').innerHTML=sugg.items.length?sugg.items.map((s,i)=>`<div class="si" data-i="${i}"><div class="st"><b>${esc(s.term)}</b>${s.category?`<span class="b cat">${esc(s.category)}</span>`:''}</div>${s.why?`<p>${esc(s.why)}</p>`:''}<div class="sa"><button type="button" class="btn pri" data-act="add">추가</button><button type="button" class="btn" data-act="no">관심 없음</button></div></div>`).join(''):'<p class="empty">지금은 새 추천이 없어요. ‘다시 찾아보기’를 눌러 보세요.</p>';
+  $('#sugdate').textContent=sugg.at?new Date(sugg.at).toLocaleDateString('ko-KR')+' 기준':'';
+  for(const t of [...sel])if(!sugg.items.some(s=>s.term===t))sel.delete(t);
+  $('#suglist').innerHTML=sugg.items.length?sugg.items.map((s,i)=>`<div class="si${sel.has(s.term)?' pick':''}" data-i="${i}"><span class="ck"><input type="checkbox" id="sgck${i}" data-sel${sel.has(s.term)?' checked':''} aria-label="${esc(s.term)} 선택"></span><div class="sb"><label class="st" for="sgck${i}"><b>${esc(s.term)}</b>${s.category?`<span class="b cat">${esc(s.category)}</span>`:''}<span class="stat">${sgFail.has(s.term)?'실패':''}</span></label>${s.why?`<p>${esc(s.why)}</p>`:''}<div class="sa"><button type="button" class="btn pri" data-act="add">추가</button><button type="button" class="btn" data-act="no">관심 없음</button></div></div></div>`).join(''):'<p class="empty">지금은 새 추천이 없어요. ‘다시 찾아보기’를 눌러 보세요.</p>';
+  paintSugFoot();
+}
+function paintSugFoot(){
+  const n=sel.size,m=sugg.items.length,a=$('#sugsel'),b=$('#sugall'),st=$('#sugstop');
+  a.textContent='선택 채우기'+(n?' '+n:'');a.disabled=!n;a.classList.toggle('pri',n>0);
+  b.textContent='모두 채우기'+(m?' '+m:'');b.disabled=!m;b.classList.toggle('pri',!n);
+  a.hidden=b.hidden=sgBusy;$('#sugprog').hidden=st.hidden=!sgBusy;
+  if(!sgBusy){st.disabled=false;st.textContent='멈추기'}
+  $('#sugmore').disabled=sgBusy;$('#sug').classList.toggle('busy',sgBusy);
+}
+function sgRow(s){const i=sugg.items.indexOf(s);return i<0?null:$('#suglist').querySelector(`.si[data-i="${i}"]`)}
+/* 추천 여러 개를 하나씩 자동 채워 바로 저장(선택 채우기·모두 채우기) */
+async function batchFill(list){
+  if(sgBusy||!list.length)return;
+  if(!settings.hasKey){toast('설정에서 Gemini 키를 먼저 넣어 주세요');return}
+  sgBusy=true;sgStop=false;list.forEach(s=>sgFail.delete(s.term));renderSug();
+  let ok=0,skip=0,fail=0,why='';
+  for(let i=0;i<list.length&&!sgStop;i++){
+    const s=list[i];if(!sugg.items.includes(s))continue;
+    $('#sugprog').textContent=`자동 채우는 중 ${i+1}/${list.length} · ${s.term}`;
+    const r=sgRow(s);if(r){r.classList.add('doing');r.querySelector('.stat').textContent='채우는 중…'}
+    try{
+      const v=JSON.parse(await api('autoFill',s.term,''));
+      const term=String(v.term||s.term).trim();
+      if(items.some(x=>norm(x.term)===norm(term)))skip++;
+      else{
+        const d={term,category:v.category||s.category||'',memo:''};
+        for(const f of ['full','pron','ipa','meaning','parts','usage','origin','example','exampleKo'])d[f]=v[f]||'';
+        d.lang=v.lang||(latin(term)?'en':'ko');d.say=v.say||'';
+        items.push(JSON.parse(await api('saveTerm',JSON.stringify(d))));saveCache();ok++;
+      }
+      sel.delete(s.term);sugg.items=sugg.items.filter(x=>x!==s);paintSug();renderSug();render();
+    }catch(e){
+      fail++;sgFail.add(s.term);const c=errCode(e),r2=sgRow(s);
+      if(r2){r2.classList.remove('doing');r2.querySelector('.stat').textContent='실패'}
+      if(/AUTH/.test(c))break;
+      if(/NO_KEY|BAD_KEY/.test(c)){why='Gemini 키를 확인해 주세요';break}
+      if(/QUOTA/.test(c)){why='오늘 무료 사용량을 다 쓴 것 같아요';break}
+    }
+  }
+  sgBusy=false;renderSug();
+  toast([ok?`${ok}개 저장했어요`:'',skip?`${skip}개는 이미 있어요`:'',fail?`${fail}개 실패(다시 누르면 돼요)`:'',why].filter(Boolean).join(' · ')||'멈췄어요');
+  if(!sugg.items.length&&!$('#sug').hidden)closeSug();
 }
 function openSug(){renderSug();$('#sug').hidden=false;lockBody()}
 function closeSug(){$('#sug').hidden=true;lockBody()}
@@ -565,12 +623,20 @@ $('#pinsave').addEventListener('click',()=>{
 $('#sugbtn').addEventListener('click',openSug);
 $('#sug').addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){closeSug();return}
-  const b=e.target.closest('[data-act]');if(!b)return;
+  const b=e.target.closest('[data-act]');if(!b||sgBusy)return;
   const row=b.closest('.si'),s=sugg.items[+row.dataset.i];if(!s)return;
   if(b.dataset.act==='add'){closeSug();openSheet({term:s.term,category:s.category},true)}
   else api('dismissSuggestion',s.term).catch(()=>{});
   sugg.items=sugg.items.filter(x=>x!==s);paintSug();renderSug();
 });
+$('#sug').addEventListener('change',e=>{
+  const c=e.target.closest('[data-sel]');if(!c||sgBusy)return;
+  const row=c.closest('.si'),s=sugg.items[+row.dataset.i];if(!s)return;
+  if(c.checked)sel.add(s.term);else sel.delete(s.term);row.classList.toggle('pick',c.checked);paintSugFoot();
+});
+$('#sugsel').addEventListener('click',()=>batchFill(sugg.items.filter(s=>sel.has(s.term))));
+$('#sugall').addEventListener('click',()=>batchFill(sugg.items.slice()));
+$('#sugstop').addEventListener('click',()=>{sgStop=true;const b=$('#sugstop');b.disabled=true;b.textContent='멈추는 중…'});
 $('#sugmore').addEventListener('click',()=>{
   const b=$('#sugmore');b.disabled=true;b.textContent='찾는 중…';
   loadSug(true).then(s=>{if(s&&s.error&&!s.items.length)toast('추천을 가져오지 못했어요. 잠시 후 다시 해 주세요')}).catch(()=>toast('추천을 가져오지 못했어요')).finally(()=>{b.disabled=false;b.textContent='다시 찾아보기'});
