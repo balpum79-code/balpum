@@ -27,11 +27,11 @@ function vwFetch(pnu,key){
     const fin=d=>{if(done)return;done=true;clearTimeout(t);try{delete window[cb];}catch(e){window[cb]=undefined;}try{s.remove();}catch(e){}if(!d.err)VW_MEM[pnu]={at:Date.now(),d};res(d);};
     window[cb]=j=>{const fs=(j&&Array.isArray(j.features))?j.features:null;fin(fs?{rows:fs.map(f=>vwRow(f&&f.properties)),pnu}:{err:'FORMAT'});};
     /* 키가 틀리면 XML 오류문이 와서 콜백이 불리지 않음 → 불러온 뒤 콜백이 없으면 키 오류로 봄 */
-    s.onload=()=>setTimeout(()=>fin({err:'KEY'}),0);s.onerror=()=>fin({err:'NET'});t=setTimeout(()=>fin({err:'TIMEOUT'}),15000);
+    s.onload=()=>setTimeout(()=>fin({err:'KEY'}),0);s.onerror=()=>fin({err:'FAIL'}); /* 키가 틀리면 브이월드가 오류 상태로 답해 onerror가 남(2026.12.15 확인) — 연결 문제와 구분 안 됨 */t=setTimeout(()=>fin({err:'TIMEOUT'}),15000);
     s.src=VW_API+'?typename=dt_d010&pnu='+pnu+'&maxFeatures=200&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:'+cb+'&key='+encodeURIComponent(key)+'&domain='+encodeURIComponent(VW_DOMAIN);
     document.head.appendChild(s);});
 }
-function vwErrText(e){return e==='KEY'?'브이월드 인증키가 맞지 않습니다(서비스URL https://balpum79-code.github.io, 활용API "국가중점 API"로 발급한 키인지 확인).':e==='NET'||e==='TIMEOUT'?'브이월드에 연결하지 못했습니다(잠시 후 다시).':e==='PNU'?'필지 번호를 만들지 못했습니다.':'브이월드 응답을 읽지 못했습니다.';}
+function vwErrText(e){return e==='FAIL'?'브이월드 조회에 실패했습니다 — 인증키가 맞는지(서비스URL https://balpum79-code.github.io, 활용API "국가중점 API") 확인하거나 잠시 후 다시 해 보세요.':e==='KEY'?'브이월드 인증키가 맞지 않습니다(서비스URL https://balpum79-code.github.io, 활용API "국가중점 API"로 발급한 키인지 확인).':e==='NET'||e==='TIMEOUT'?'브이월드에 연결하지 못했습니다(잠시 후 다시).':e==='PNU'?'필지 번호를 만들지 못했습니다.':'브이월드 응답을 읽지 못했습니다.';}
 
 function bldKeyNorm(k){k=String(k||'').trim().replace(/\s+/g,'');if(/%[0-9A-F]{2}/i.test(k)){try{k=decodeURIComponent(k);}catch(e){}}return k;}
 /* co: 회사 기준값(app.js·batch.js의 CO — 블록 안 변수라 넘겨 받음) */
