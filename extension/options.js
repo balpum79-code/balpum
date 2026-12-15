@@ -3,7 +3,10 @@ const $=s=>document.querySelector(s);
 const CF={coLic:'license',coName:'name',coCeo:'ceo',coReg:'regno',coPh:'phones',coAddr:'addr',coAg:'agents',coAs:'assistants',coDg:'daangn',coCps:'cps',coBld:'bldKey',coVw:'vwKey',coSv:'serve',coFos:'fos',coDa:'daara',coNv:'naver'};
 const APP='https://balpum79-code.github.io/balpum/';
 $('#cpsBox').innerHTML=AD_COMPANIES.map((n,i)=>'<label><input type="checkbox" class="cp" value="'+n+'" id="cp'+i+'"> '+n+'</label>').join('');
-const cpsFill=()=>{const v=companyCps(CO);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!AD_COMPANIES.includes(x)).join(', ');linkDraw();};
+/* 고른 광고업체의 홈 주소 칸만 보임(값이 있으면 그대로 보임) — 설정에는 꼭 필요한 칸만 */
+const homeVis=()=>{const v=[...document.querySelectorAll('.cp:checked')].map(c=>c.value);document.querySelectorAll('[data-cp]').forEach(d=>{const inp=d.querySelector('input');d.hidden=!(v.includes(d.dataset.cp)||(inp&&inp.value.trim()));});};
+document.addEventListener('change',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('cp'))homeVis();});
+const cpsFill=()=>{const v=companyCps(CO);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!AD_COMPANIES.includes(x)).join(', ');linkDraw();homeVis();};
 const cpsRead=()=>{const v=[...document.querySelectorAll('.cp:checked')].map(c=>c.value).concat($('#cpsEtc').value.split(/[,，]/).map(x=>x.trim()).filter(x=>x&&x!=='-'));$('#coCps').value=v.length?[...new Set(v)].join(','):'-';}; /* 하나도 안 고르면 '-'(고른 업체 없음) — 비워 두면 예전 설정처럼 부동산뱅크로 보기 때문 */
 /* 업체 연결(사이트 읽기 허용) — 연결 정보는 웹(adapters.json)에서 받아 재설치 없이 늘어남 */
 let ADP=null;
@@ -65,8 +68,6 @@ $('#coForm').addEventListener('submit',async e=>{e.preventDefault();const msg=t=
   $('#coSave').disabled=false;
   if(r.ok){CO=N;await save(CO);REMOTE='yes';PINV=PINV||pin;$('#pinSave').value='';$('#pinOld').value='';$('#oldRow').hidden=true;fill();ofDraw();msg('저장했습니다. 이 사무소의 모든 PC에 반영됩니다(각 PC에서 검수 화면을 새로 열 때).');}
   else msg(r.err==='AUTH'?'대표 비밀번호가 맞지 않습니다.':r.err==='LOCKED'?'비밀번호를 여러 번 틀려 1시간 동안 저장할 수 없습니다.':r.err==='NET'?'저장소에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.':'저장하지 못했습니다('+r.err+').');});
-const hc=()=>loadHistory().then(h=>{$('#hN').textContent=h.length;});hc();
-armButton($('#hClear'),'기록 전체 삭제','한 번 더 누르면 전부 삭제',()=>clearHistory().then(()=>{hc();$('#hMsg').textContent='검수 기록을 모두 지웠습니다.';}));
 
 /* 다른 플랫폼·블로그 읽기 허용 (2.5.0, optional_host_permissions) */
 const READS=[{n:'직방',o:['https://www.zigbang.com/*']},{n:'다방',o:['https://www.dabangapp.com/*']},{n:'피터팬',o:['https://www.peterpanz.com/*']},{n:'네이버 블로그',o:['https://blog.naver.com/*','https://m.blog.naver.com/*']},{n:'산업부동산',o:['https://land.daara.co.kr/*']}];
