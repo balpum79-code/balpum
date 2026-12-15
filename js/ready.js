@@ -62,7 +62,10 @@ async function go(){
       units=r.rows.filter(e=>(/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1')&&(!e.dongNm||!one.dongNm||bldDongNo(e.dongNm)===bldDongNo(one.dongNm)));more=r.more;}
     else{status('층별 개요 불러오는 중…');const P=Object.assign({},pq,String(one.dongNm||'').trim()?{dongNm:String(one.dongNm).trim()}:{});
       flr=(await cached('f'+pk+'|'+(P.dongNm||''),()=>pages('getBrFlrOulnInfo',P,key,3).catch(()=>({rows:[]})))).rows.filter(r=>!r.dongNm||!one.dongNm||bldDongNo(r.dongNm)===bldDongNo(one.dongNm));}
-    status('');draw({a,one,title,mains,coll,recap,units,more,flr,hoIn});
+    /* 위반건축물 — 브이월드 키가 있으면 필지의 건물 공간정보로 1차 확인(2.6.57, 검수 화면과 같은 키) */
+    let vw=null;const vk=typeof vwKeyGet==='function'?vwKeyGet():'';
+    if(vk){status('위반건축물 여부 확인 중…');vw=await vwFetch(vwPnu(pq,a.san),vk).catch(()=>({err:'FAIL'}));}
+    status('');draw({a,one,title,mains,coll,recap,units,more,flr,hoIn,vw});
   }catch(e){status('건축물대장을 불러오지 못했습니다 — '+bldErrText(String(e&&e.message||e)),true);const m=String(e&&e.message||'');if(/^API(30|31|20)/.test(m)&&bldKeyFrom(CO)==='pc')keyBox('저장된 인증키로 조회되지 않습니다. 키를 다시 넣어 주세요.');}
   finally{$('#go').disabled=false;}
 }
@@ -90,6 +93,11 @@ function draw(D){
   const uUse=unit?useTxt(unit):'';
   if(uUse&&uUse!==use)h+=valRow('호실 용도',uUse,'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
   h+=valRow(uUse&&uUse!==use?'건물 용도':'건축물 용도',use,'명시사항 고시 제6조4호 — 대장 용도대로(대장에 위반사항이 있으면 "위반건축물"도)');
+  /* 위반건축물(브이월드) — 대장 연결 건물 중 이 동 */
+  let vwOk=false;
+  if(D.vw&&D.vw.rows){let fs=D.vw.rows.filter(r=>r.bid||r.viol);if(dongNm){const m=fs.filter(r=>r.dong&&bldDongNo(r.dong)===bldDongNo(dongNm));if(m.length)fs=m;}
+    const yes=fs.some(r=>/^(Y|1)$/.test(r.viol)),no=fs.some(r=>/^(N|0)$/.test(r.viol));
+    if(yes||no){vwOk=true;h+=valRow('위반건축물',yes?'위반건축물로 표시됨 (브이월드)':'표시 없음 (브이월드)',yes?'명시사항 고시 제6조4호 — 대장 열람본 위반사항란을 확인하고, 위반이 있으면 용도에 "위반건축물"을 함께 표시(예: 위반건축물(제2종근린생활시설)). 집합건물은 거래하는 호실에 위반이 없으면 표시하지 않을 수 있음':'참고 — 공간정보 값이라 최종 확인은 대장 열람본 위반사항란',false);}}
   h+=valRow('총 층수',floors,'명시사항 고시 제6조6호 — 대장의 총 층수. 지하층은 건축법상 층수에 넣지 않아 대장에 지상·지하가 따로 적힙니다(건축법 시행령 제119조①9호)'+(under?'. 지상층이 없는 건물이라 "총 0층"이 아니라 "지하 '+u+'층(지상층 없음)"처럼 쓰세요':''),under?'지하 '+u+'층(지상층 없음)':g!=null?g+'층':'');
   h+=valRow('사용승인일',ymd(one.useAprDay),'명시사항 고시 제6조9호 — 연·월·일까지');
   h+=valRow('주차대수',park!=null?(multi?'단지 전체 ':'')+pi.txt:(multi?'단지 합계는 대장 열람본으로 확인':''),'명시사항 고시 제6조10호 — 대장 주차대수(실제 쓸 수 있는 대수가 다르면 함께). 공공데이터 값이 열람본과 다를 수 있으니 열람본 주차장 칸(옥내·옥외 자주식·기계식, 전기차 포함)과 맞춰 보고 쓰세요',park!=null?'총 '+park+'대':false);
@@ -108,7 +116,7 @@ function draw(D){
   /* 일반건축물 층별 */
   if(flr&&flr.length){const rows=flr.slice().sort((x,y)=>(/지하/.test(x.flrGbCdNm||'')?-1:1)*(num(x.flrNo)||0)-(/지하/.test(y.flrGbCdNm||'')?-1:1)*(num(y.flrNo)||0));
     h+='<h2>층별 용도·면적</h2><p class="sm mut" style="margin:0">상가·사무실·주택 일부를 광고할 때: 그 층의 대장 용도와 면적을 확인하세요. 한 층에 호실이 여럿이면 층 면적을 나눠 쓴 실제 호실 면적을 적습니다.</p><div class="scroll"><table class="vals" style="margin-top:8px"><thead><tr><th>층</th><th>용도</th><th>면적</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+H(floorTxt(r))+'</td><td>'+H(useTxt(r))+'</td><td>'+H(m2(r.area))+'</td><td><button type="button" class="sm cp" data-copy="'+H(m2(r.area))+'">복사</button></td></tr>').join('')+'</tbody></table></div>';}
-  h+='<div class="note"><b>대장에 없는 것</b> — 방향(기준 함께)·방 수·욕실 수·입주가능일·관리비는 현장과 의뢰인에게 확인해 적으세요. <b>위반건축물 여부</b>는 이 조회로 나오지 않습니다 — <a href="https://www.eais.go.kr" target="_blank" rel="noopener">세움터</a>나 정부24의 대장 열람본 "위반건축물"란을 보세요.<br><span class="sm mut">출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신). 공공데이터 값은 대장 열람본과 드물게 다를 수 있으니, 열람본과 다르면 열람본을 따르세요. 다 쓴 광고는 <a href="./">검수 화면</a>에서 매물번호나 글 붙여넣기로 검수하세요.</span></div>';
+  h+='<div class="note"><b>대장에 없는 것</b> — 방향(기준 함께)·방 수·욕실 수·입주가능일·관리비는 현장과 의뢰인에게 확인해 적으세요. '+(vwOk?'<b>위반건축물 여부</b>는 브이월드 공간정보로 1차 확인한 값입니다 — 최종은 <a href="https://www.eais.go.kr" target="_blank" rel="noopener">세움터</a>나 정부24의 대장 열람본 "위반건축물"란으로 확인하세요.':'<b>위반건축물 여부</b>는 '+(D.vw&&D.vw.err?'브이월드 조회에 실패해(인증키 확인 또는 잠시 후 다시) 나오지 않았습니다':'이 조회로 나오지 않습니다(브이월드 인증키를 넣으면 1차 확인 — <a href="install.html#vw" target="_blank" rel="noopener">켜는 법</a>)')+' — <a href="https://www.eais.go.kr" target="_blank" rel="noopener">세움터</a>나 정부24의 대장 열람본 "위반건축물"란을 보세요.')+'<br><span class="sm mut">출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(vwOk?' · 브이월드 GIS건물통합정보':'')+'. 공공데이터 값은 대장 열람본과 드물게 다를 수 있으니, 열람본과 다르면 열람본을 따르세요. 다 쓴 광고는 <a href="./">검수 화면</a>에서 매물번호나 글 붙여넣기로 검수하세요.</span></div>';
   $('#out').innerHTML=h;
   const s=$('#hoSel');if(s)s.addEventListener('change',()=>{if(!s.value)return;$('#ho').value=hoKey(s.value);draw(Object.assign({},D,{hoIn:s.value}));});
 }
