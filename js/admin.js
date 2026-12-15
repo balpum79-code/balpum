@@ -43,16 +43,16 @@ const expAdd=n=>{const d=new Date(Date.now()+9*3600*1000);d.setUTCDate(d.getUTCD
 function expCell(x,i){const ex=x.e.exp||'';const pick='<input type="date" data-exp="'+i+'" value="'+H(ex)+'" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0"><button type="button" class="sw" data-exd="'+i+'">날짜</button>';
   if(!ex)return '<span class="on">무기한</span> <button type="button" class="sw" data-ex7="'+i+'">7일 체험</button> '+pick;
   const left=Math.round((Date.parse(ex)-Date.parse(licToday()))/864e5)+1;
-  const st=left<=0?'<span class="offs">기한 끝남</span>':'<span'+(left<=3?' style="color:var(--amb,#b45309);font-weight:700"':'')+'>'+H(ex.replace(/-/g,'.'))+'까지 · '+left+'일</span>';
+  const st=left<=0?'<span class="offs">기한 끝남</span>':'<span'+(left<=3?' style="color:var(--amb,#b45309);font-weight:700"':'')+'>'+H(ex.slice(0,4)===licToday().slice(0,4)?ex.slice(5).replace('-','.'):ex.replace(/-/g,'.'))+'까지 · '+left+'일</span>';
   return st+' <button type="button" class="sw" data-exinf="'+i+'">무기한</button> '+pick;}
 function draw(){
   $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
-    '<td class="code">'+(x.code?H(x.code)+' <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</td>'+
-    '<td><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></td>'+
-    '<td style="white-space:nowrap;position:relative">'+expCell(x,i)+'</td>'+
-    '<td><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></td>'+
-    '<td>'+(!SHVW?'<span class="mut">키 없음</span>':!x.code?'<span class="mut">코드 없음</span>':'<span class="'+(x.e.w!==false?'on':'mut')+'">'+(x.e.w!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-vw="'+i+'">'+(x.e.w!==false?'끄기':'켜기')+'</button>')+'</td>'+
-    '<td class="sm">'+H(x.e.t||'')+'</td>'+
+    '<td class="code" data-l="사용 코드"><span class="cv">'+(x.code?'<span style="white-space:nowrap">'+H(x.code)+'</span> <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</span></td>'+
+    '<td data-l="상태"><span class="cv"><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></span></td>'+
+    '<td data-l="사용 기한" style="white-space:nowrap;position:relative"><span class="cv">'+expCell(x,i)+'</span></td>'+
+    '<td data-l="일괄 점검"><span class="cv"><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></span></td>'+
+    '<td data-l="위반건축물"><span class="cv">'+(!SHVW?'<span class="mut">키 없음</span>':!x.code?'<span class="mut">코드 없음</span>':'<span class="'+(x.e.w!==false?'on':'mut')+'">'+(x.e.w!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-vw="'+i+'">'+(x.e.w!==false?'끄기':'켜기')+'</button>')+'</span></td>'+
+    '<td class="sm" data-l="만든 날"><span class="cv">'+H(x.e.t||'')+'</span></td>'+
     '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="8" class="mut">아직 없습니다.</td></tr>';
   vwDraw();
 }
@@ -141,7 +141,7 @@ async function connect(){
 $('#vwSet').addEventListener('click',()=>{const v=String($('#vwIn').value||'').trim().toUpperCase();if(!VW_RE.test(v)){$('#vwState').textContent='브이월드 인증키 모양(1A2B3C4D-…-…-…-…)이 아닙니다. 다시 확인해 주세요.';return;}SHVW=v;$('#vwIn').value='';draw();dirty();});
 $('#vwDel').addEventListener('click',()=>{if(!SHVW)return;if(!confirm('브이월드 인증키를 지울까요? 변경 저장하면 모든 사무소에서 위반건축물 자동 확인이 꺼집니다(각 PC에 따로 넣은 키는 그대로).'))return;SHVW='';draw();dirty();});
 $('#connect').addEventListener('click',connect);
-$('#forget').addEventListener('click',()=>{try{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);}catch(e){}TOK='';PASS='';KEPT='';VST='';BAD=0;$('#main').hidden=true;$('#keep').hidden=true;$('#setMsg').textContent='이 PC에서 접근 키와 관리 비밀번호를 지웠습니다. GitHub에 보관된 비밀번호는 그대로 있습니다.';});
+$('#forget').addEventListener('click',()=>{try{localStorage.removeItem(K_TOK);localStorage.removeItem(K_PASS);}catch(e){}TOK='';PASS='';KEPT='';VST='';BAD=0;$('#main').hidden=true;$('#keep').hidden=true;$('#setMsg').textContent='이 기기에서 접근 키와 관리 비밀번호를 지웠습니다. GitHub에 보관된 비밀번호는 그대로 있습니다.';});
 window.addEventListener('beforeunload',e=>{if(/저장하지 않은/.test($('#saveMsg').textContent)){e.preventDefault();e.returnValue='';}});
 try{TOK=localStorage.getItem(K_TOK)||'';PASS=localStorage.getItem(K_PASS)||'';}catch(e){}
 (async()=>{if(typeof checkUpdate==='function'&&await checkUpdate())return;if(TOK)connect();})();
