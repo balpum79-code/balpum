@@ -8,6 +8,7 @@ const open=(path)=>{chrome.tabs.create({url:APP+(path||'')});window.close();};
 $('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#no').value.trim();const d=v.replace(/\D/g,'');const link=/https?:\/\//.test(v)||/(land\.naver|daangn|neonet|serve\.co|rfine|mk\.co|zigbang|dabangapp|peterpanz|blog\.naver|daara)\./.test(v);if(!link&&d.length<6){$('#pageMsg').hidden=false;$('#pageMsg').textContent=v?'매물번호는 6자리 이상입니다. 네이버 매물번호는 10자리예요.':'매물번호나 매물 링크를 넣어 주세요.';$('#no').focus();return;}open('?no='+encodeURIComponent(link?v:d));});
 $('#newtab').addEventListener('click',e=>{e.preventDefault();open('');});
 $('#kb').addEventListener('click',e=>{e.preventDefault();open('kb.html');});
+$('#ready').addEventListener('click',e=>{e.preventDefault();open('ready.html');}); /* 광고 올리기 전 — 주소로 건축물대장 값 보기 */
 $('#batch').addEventListener('click',e=>{e.preventDefault();open('batch.html');});
 Promise.all([loadBoss(),loadLicBatch()]).then(([v,lb])=>{$('#batch').hidden=!(v&&lb);}); /* 대표 PC + 일괄 점검이 켜진 사용 코드일 때만 */
 $('#opt').addEventListener('click',e=>{e.preventDefault();chrome.runtime.openOptionsPage();window.close();});
