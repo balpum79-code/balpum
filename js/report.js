@@ -6,7 +6,7 @@ const LOG_MAX=6000;
 const PLATN={bank:'부동산뱅크',nv:'네이버부동산',sv:'부동산써브',fos:'부동산포스',mk:'이실장(매경)',dg:'당근',page:'화면 검수',paste:'붙여넣은 글',zb:'직방',db:'다방',pp:'피터팬',blog:'네이버 블로그',da:'산업부동산'};
 function platOf(site,x){const id=(site&&site.id)||'bank';if(id==='paste')return 'paste';if(/^(zb|db|pp|blog|da)$/.test(id))return id;if(id==='naver')return x&&x.plat==='nv'?'nv':'page';if(id==='serve')return 'sv';if(id==='daangn')return 'dg';if(id==='bank'||id==='fos'||id==='mk')return id;return 'page';}
 function logGet(){const a=LS.get('log',[]);return Array.isArray(a)?a:[];}
-function logAdd(e){try{const a=logGet();const t=Date.now();const it={t,no:String(e.no||''),k:e.k||'bank',ti:String(e.ti||'').slice(0,50),v:+e.v||0,w:+e.w||0,r:+e.r||0,by:String(e.by||'').slice(0,20),s:e.s||'one',top:(e.top||[]).slice(0,3).map(s=>String(s).slice(0,70))};if(+e.f)it.f=+e.f;if(+e.fw)it.fw=+e.fw;if(Array.isArray(e.ids)&&e.ids.length)it.ids=[...new Set(e.ids.map(String))].slice(0,20).join(',');
+function logAdd(e){try{const a=logGet();const t=Date.now();const it={t,no:String(e.no||''),k:e.k||'bank',ti:String(e.ti||'').slice(0,50),v:+e.v||0,w:+e.w||0,r:+e.r||0,by:String(e.by||'').slice(0,20),s:e.s||'one',top:(e.top||[]).slice(0,3).map(s=>String(s).slice(0,70))};if(/^https:\/\/www\.k-apt\.go\.kr\//.test(String(e.kl||'')))it.kl=String(e.kl).slice(0,300);if(+e.f)it.f=+e.f;if(+e.fw)it.fw=+e.fw;if(Array.isArray(e.ids)&&e.ids.length)it.ids=[...new Set(e.ids.map(String))].slice(0,20).join(',');
   /* 같은 매물을 1분 안에 다시 검수하면(새로고침 등) 한 줄로 */
   const last=a[a.length-1];if(last&&last.no===it.no&&last.k===it.k&&t-last.t<60000)a.pop();
   a.push(it);while(a.length>LOG_MAX)a.shift();LS.set('log',a);}catch(x){}}
@@ -77,9 +77,9 @@ function reportXlsx(ym,office){const R=reportRows(ym);const [y,m]=ym.split('-');
   const TI=topIssues(logGet().filter(e=>ymOf(e.t)===ym));
   const s2=[[{v:'자주 나온 지적 '+y+'년 '+(+m)+'월',s:'head'}],['같은 실수가 반복되는 항목부터 사무소 안에서 함께 고치면 좋습니다(위반·확인만 셈).'],[],['순위','규칙','지적 내용','나온 횟수','매물 수'].map(h=>({v:h,s:'head'}))].concat(TI.map((x,i)=>[{v:i+1,s:'num'},x.id,{v:x.t,s:'wrap'},{v:x.n,s:'num'},{v:x.m,s:'num'}]));
   const OI=openItems(ym);
-  const s3=[[{v:'아직 고칠 매물 (가장 최근 점검 기준)',s:'head'}],['이 달에 점검한 매물 중 마지막 점검에서도 위반·확인이 남은 매물입니다. 고친 뒤 다시 검수하면 빠집니다.'],[],['매물번호','플랫폼','매물','마지막 점검','결과','위반','확인','주요 지적'].map(h=>({v:h,s:'head'}))].concat(OI.map(e=>[{v:+e.no||e.no,s:'num'},PLATN[e.k]||e.k,e.ti||'',dt(e.t),{v:e.v?'위반':'확인 필요',s:e.v?'v':'w'},{v:e.v,s:'num'},{v:e.w,s:'num'},{v:(e.top||[]).join('\n'),s:'wrap'}]));
+  const s3=[[{v:'아직 고칠 매물 (가장 최근 점검 기준)',s:'head'}],['이 달에 점검한 매물 중 마지막 점검에서도 위반·확인이 남은 매물입니다. 고친 뒤 다시 검수하면 빠집니다.'],[],['매물번호','플랫폼','매물','마지막 점검','결과','위반','확인','주요 지적','K-apt'].map(h=>({v:h,s:'head'}))].concat(OI.map(e=>[{v:+e.no||e.no,s:'num'},PLATN[e.k]||e.k,e.ti||'',dt(e.t),{v:e.v?'위반':'확인 필요',s:e.v?'v':'w'},{v:e.v,s:'num'},{v:e.w,s:'num'},{v:(e.top||[]).join('\n'),s:'wrap'},e.kl?{v:'K-apt 관리비',link:e.kl}:'']));
   return makeXlsx({sheets:[{sheet:y+'년 '+(+m)+'월',title:'매물광고 점검 기록 '+ym,rows:top.concat(R.rows),cols:[17,10,13,13,30,10,7,9,7,60,10],freeze:0,filter:false},
-    {sheet:'자주 나온 지적',rows:s2,cols:[7,9,70,11,9],freeze:0,filter:false},{sheet:'아직 고칠 매물',rows:s3,cols:[13,13,30,17,10,7,7,60],freeze:0,filter:false}]});}
+    {sheet:'자주 나온 지적',rows:s2,cols:[7,9,70,11,9],freeze:0,filter:false},{sheet:'아직 고칠 매물',rows:s3,cols:[13,13,30,17,10,7,7,60,13],freeze:0,filter:false}]});}
 function reportDownload(ym,office){const blob=reportXlsx(ym,office);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='매물광고_점검기록_'+ym+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 /* 보고서 칸 그리기: <select id=repYm> <button id=repGo> <span id=repMsg> */
 function reportUI(getOffice){const sel=document.getElementById('repYm'),go=document.getElementById('repGo'),msg=document.getElementById('repMsg');if(!sel||!go)return;

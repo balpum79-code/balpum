@@ -275,7 +275,7 @@ function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.o
   /* 대장상 건물에 주택 용도가 있으면(상가주택·다세대 1층 근생 등) "주택·빌라" 같은 약한 표현은 건물 설명일 수 있어 C6을 뺌 */
   let base=r.out.filter(o=>!/^(R\d|KP\d)$/.test(o.id)&&!(dropC6&&o.id==='C6'&&o.weak));let add=J.out||[];
   /* K-apt상 세대 사용료를 관리비로 받는데 광고에 포함 비목이 아예 없음 → 관리비 지적(B11g·B11c)을 위반으로 올리고 KP1은 뺌(명시사항 고시 제6조11호 나목) */
-  if(J.kaptUp&&base.some(o=>o.id==='B11g'||o.id==='B11c')){const U=J.kaptUp;base=base.map(o=>(o.id==='B11g'||o.id==='B11c')?Object.assign({},o,{lv:'v',fine:50,t:'관리비에 포함된 비목이 없습니다 — K-apt상 이 단지는 '+U.list.join('·')+'를 관리비로 함께 부과합니다',d:String(o.d||'')+' / K-apt('+U.name+', '+U.ym+'): '+U.list.join('·')+' 관리비로 부과',b:String(o.b||'')+' · K-apt 개별사용료(전용 사용료를 관리비로 부과)'}):o);add=add.filter(o=>!o.up);}
+  if(J.kaptUp&&base.some(o=>o.id==='B11g'||o.id==='B11c')){const U=J.kaptUp;base=base.map(o=>(o.id==='B11g'||o.id==='B11c')?Object.assign({},o,{lv:'v',fine:50,t:'관리비에 포함된 비목이 없습니다 — K-apt상 이 단지는 '+U.list.join('·')+'를 관리비로 함께 부과합니다',d:String(o.d||'')+' / K-apt('+U.name+', '+U.ym+'): '+U.list.join('·')+' 관리비로 부과',b:String(o.b||'')+' · K-apt 개별사용료(전용 사용료를 관리비로 부과)',kl:U.kl||'',fix:'"관리비 월평균 ○○만원(최근 3개월 평균, 관리규약에 따라 부과) — '+U.list.join('·')+' 포함"처럼 포함 비목을 적으세요.'+(typeof kaptHow==='function'?' 확인: '+kaptHow(U.name,U.ym,U.list):'')}):o);add=add.filter(o=>!o.up);}
   const out=base.concat(add).sort((a,b)=>O[a.lv]-O[b.lv]);
   const cnt={v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length};
   return Object.assign({},r,{out,cnt,maxV:Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine)),maxW:Math.max(0,...out.filter(o=>o.lv!=='r'&&o.fine).map(o=>o.fine))});}

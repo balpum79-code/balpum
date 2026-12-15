@@ -50,7 +50,7 @@ async function kaptFetch(o,key){
     await Promise.all(KAPT_OPS.slice(1).map(async([n,op])=>{try{const jj=await kaptGet(KAPT_IND+op+'?kaptCode='+code+'&searchDate='+y,key);d[n]=kaptSum(bldItems(jj,v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).some(k=>/[CP]$/.test(k)))[0]);}catch(err){d[n]={known:false,err:String(err&&err.message||err)};}}));
     ym=y;items=d;KAPT_LS.set(ck,{at:Date.now(),d});KAPT_LS.set(mk,{at:Date.now(),ym:y});break;}
   if(!items)return {err:'NODATA',code,name:pick.kaptName};
-  return {code,name:pick.kaptName,ym,items};
+  return {code,name:pick.kaptName,ym,items,bjd:String(o.bjd)};
 }
 /* 세대 사용료를 관리비로 받는지: 전용(P)이 있으면 P, 없으면 합계 */
 function kaptCharge(s){if(!s||!s.known)return null;const v=s.hasP?s.p:(s.c+s.p+s.o);return v>0;}
@@ -58,6 +58,11 @@ function kaptErrText(e){if(!e)return '';if(e==='NOMATCH')return '이 동의 K-ap
   const m=String(e).match(/^API(\d+)/);if(m&&/^(20|30)$/.test(m[1]))return '공공데이터포털에서 "공동주택 단지 목록제공 서비스"와 "공동주택관리비(개별사용료)정보제공서비스"를 활용신청하세요(건축물대장과 같은 인증키).';
   return (typeof bldErrText==='function')?bldErrText(e):String(e);}
 
+/* 중개사가 직접 확인하는 길 — K-apt는 단지별 바로가기 주소가 없음(직접 열면 "허용되지 않는 요청") → 메뉴 경로로 안내 (2026.12.15 실제 화면 확인) */
+/* K-apt 바로가기 — 그 단지·그 달의 "우리단지 관리비등 조회" 화면을 바로 연다(selectKapt.do가 단지를 고른 뒤 조회 화면으로 넘김, 2026.12.15 확인) */
+function kaptLink(K){if(!K||!/^A\d{8}$/.test(String(K.code||''))||!/^\d{10}$/.test(String(K.bjd||'')))return '';const ym=String(K.ym||'').replace(/\D/g,'').slice(0,6);
+  return 'https://www.k-apt.go.kr/cmmn/selectKapt.do?go_url=/apiinfo/goApiInfoSearch.do&bjd_code='+K.bjd+'&kapt_code='+K.code+(/^\d{6}$/.test(ym)?'&search_date='+ym:'');}
+function kaptHow(name,ymT,items){const m=String(ymT||'').match(/(\d{4})\D?(\d{1,2})/);const ym=m?m[1]+'년 '+(+m[2])+'월':'해당 월';return 'K-apt(www.k-apt.go.kr) [관리비] → [우리단지 관리비등 조회] → 단지명 "'+name+'" 조회·선택 → 오른쪽 위 '+ym+' 고르고 [발생월 기준 조회] → "관리비(금액)" 표에서 [+ 개별사용료] → '+items.map(n=>({전기:'전기료',수도:'수도료',가스:'가스사용료',난방:'난방비·급탕비'})[n]||n).join('·')+'. 금액이 있으면 관리비에 들어가고, 0원이면 세대가 따로 냅니다.';}
 /* 광고(P.fee)와 K-apt(K)를 대조 → 대조 표 줄(rows)과 지적(out) */
 function kaptJudge(P,K){
   const k='관리비 포함 비목(K-apt)';if(!K||K.off)return null;
@@ -72,11 +77,11 @@ function kaptJudge(P,K){
   const out=[];const B='명시사항 고시 제6조11호 나목(가목의 비목이 포함되면 그 내용을 표시) · K-apt(공동주택관리정보시스템) 개별사용료 '+ymT+' — 전용(세대) 사용료를 관리비로 함께 부과하는지';
   let up=null;
   if(F&&F.won>0&&on.length){
-    if(!inc.length){up={list:on,ym:ymT,name:K.name};out.push({id:'KP1',lv:'w',cat:'명시사항',up:true,t:'관리비 포함 비목이 없습니다 — K-apt상 이 단지는 '+on.join('·')+'를 관리비로 함께 부과합니다',d:'광고 '+(F.raw||'')+' / K-apt '+reg,b:B,fine:50,fix:'"관리비 월평균 ○○만원(최근 3개월 평균, 관리규약에 따라 부과) — '+on.join('·')+' 포함'+(off.length?', '+off.join('·')+' 별도':'')+'"처럼 포함 비목을 적으세요. 그 세대 고지서와 다르면 고지서대로 쓰세요.'});}
-    else{const miss=on.filter(n=>!inc.includes(n));if(miss.length)out.push({id:'KP1',lv:'w',cat:'명시사항',t:'포함 비목에 '+miss.join('·')+'가 빠졌습니다 — K-apt상 이 단지는 관리비로 함께 부과합니다',d:'광고 '+ad+' / K-apt '+reg,b:B,fine:50,fix:'그 세대 고지서에서 '+miss.join('·')+'가 관리비에 들어 있으면 포함 비목에 추가하세요. 세대가 따로 내면(한전·수도사업소 직접 납부 등) "'+miss.join('·')+' 별도"라고 쓰세요.'});}}
-  if(F&&inc.length){const wrong=inc.filter(n=>off.includes(n));if(wrong.length)out.push({id:'KP2',lv:'w',cat:'명시사항',t:'광고는 '+wrong.join('·')+'를 관리비 포함으로 적었지만 K-apt상 이 단지는 세대가 따로 냅니다',d:'광고 '+ad+' / K-apt '+reg,b:B+' · 부당광고 고시 제4조(사실과 다른 표시)',fix:'그 세대 고지서를 확인하세요. 관리비에 없으면 포함 비목에서 빼고 "'+wrong.join('·')+' 별도(사용량에 따라 직접 납부)"라고 쓰세요.'});}
+    if(!inc.length){up={list:on,ym:ymT,name:K.name,kl:kaptLink(K)};out.push({id:'KP1',lv:'w',kl:kaptLink(K),cat:'명시사항',up:true,t:'관리비 포함 비목이 없습니다 — K-apt상 이 단지는 '+on.join('·')+'를 관리비로 함께 부과합니다',d:'광고 '+(F.raw||'')+' / K-apt '+reg,b:B,fine:50,fix:'"관리비 월평균 ○○만원(최근 3개월 평균, 관리규약에 따라 부과) — '+on.join('·')+' 포함'+(off.length?', '+off.join('·')+' 별도':'')+'"처럼 포함 비목을 적으세요. 확인: '+kaptHow(K.name,ymT,on.concat(off))});}
+    else{const miss=on.filter(n=>!inc.includes(n));if(miss.length)out.push({id:'KP1',lv:'w',kl:kaptLink(K),cat:'명시사항',t:'포함 비목에 '+miss.join('·')+'가 빠졌습니다 — K-apt상 이 단지는 관리비로 함께 부과합니다',d:'광고 '+ad+' / K-apt '+reg,b:B,fine:50,fix:'포함 비목에 '+miss.join('·')+'를 추가하세요. 확인: '+kaptHow(K.name,ymT,miss)+' 이 세대만 따로 낸다면(한전 직접 납부 등) "'+miss.join('·')+' 별도"로 쓰세요.'});}}
+  if(F&&inc.length){const wrong=inc.filter(n=>off.includes(n));if(wrong.length)out.push({id:'KP2',lv:'w',kl:kaptLink(K),cat:'명시사항',t:'광고는 '+wrong.join('·')+'를 관리비 포함으로 적었지만 K-apt상 이 단지는 세대가 따로 냅니다',d:'광고 '+ad+' / K-apt '+reg,b:B+' · 부당광고 고시 제4조(사실과 다른 표시)',fix:'포함 비목에서 '+wrong.join('·')+'를 빼고 "'+wrong.join('·')+' 별도(사용량에 따라 직접 납부)"라고 쓰세요. 확인: '+kaptHow(K.name,ymT,wrong)});}
   const bad=out.length>0;
-  return {rows:[{k,ad,reg,j:!F?'참고':bad?'다름':'같음'}],out,up};
+  return {rows:[{k,ad,reg,u:kaptLink(K),j:!F?'참고':bad?'다름':'같음'}],out,up};
 }
 /* 대장 조회(D)에 이어 K-apt를 볼 매물인지: 아파트·주상복합(광고 매물종류, 네이버 국토부 관리비, 대장 용도) */
 function kaptWant(x,P,D){if(P&&P.type&&P.type==='biz')return false;const kv=String((P&&P.kindv)||'');if(/아파트|주상복합/.test(kv))return true;if(x&&x.kapt)return true;
@@ -88,4 +93,4 @@ async function kaptFor(x,P,D,key){
   try{return await kaptFetch({bjd:D.pq.sigunguCd+D.pq.bjdongCd,names:kaptNames(x,P,D),ym:x&&x.kapt&&x.kapt.ym},key);}
   catch(e){return {err:String(e&&e.message||e)};}
 }
-if(typeof module!=='undefined')module.exports={kaptNorm,kaptLcs,kaptPick,kaptYms,kaptSum,kaptCharge,kaptFetch,kaptJudge,kaptWant,kaptNames,kaptFor,kaptErrText};
+if(typeof module!=='undefined')module.exports={kaptLink,kaptHow,kaptNorm,kaptLcs,kaptPick,kaptYms,kaptSum,kaptCharge,kaptFetch,kaptJudge,kaptWant,kaptNames,kaptFor,kaptErrText};
