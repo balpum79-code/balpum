@@ -11,7 +11,8 @@
 const BLD_API='https://apis.data.go.kr/1613000/BldRgstHubService/';
 const BLD_REG='https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList';
 const BLD_SIDO={서울:'서울특별시',부산:'부산광역시',대구:'대구광역시',인천:'인천광역시',광주:'광주광역시',대전:'대전광역시',울산:'울산광역시',세종:'세종특별자치시',경기:'경기도',강원:'강원특별자치도',충북:'충청북도',충남:'충청남도',전북:'전북특별자치도',전남:'전라남도',경북:'경상북도',경남:'경상남도',제주:'제주특별자치도'};
-const BLD_ERR={'30':'인증키가 등록되지 않았습니다. 공공데이터포털에서 활용신청이 끝났는지, 키를 정확히 넣었는지 확인하세요.','31':'인증키 사용 기간이 끝났습니다. 공공데이터포털에서 기간을 연장하세요.','22':'오늘 조회 한도를 넘었습니다. 내일 다시 조회됩니다.','20':'이 서비스의 활용신청이 안 되어 있습니다. 공공데이터포털에서 활용신청하세요.','32':'등록되지 않은 도메인·IP입니다.','12':'서비스 주소가 바뀌었습니다. 검수기 업데이트가 필요합니다.'};
+const BLD_BUSY='공공데이터포털(국토교통부 건축물대장) 서버가 지금 응답을 제대로 못 하고 있습니다. 이 PC 문제가 아니니 1~2분 뒤 다시 눌러 주세요.';
+const BLD_ERR={'05':BLD_BUSY,'01':BLD_BUSY,'04':BLD_BUSY,'99':BLD_BUSY,'30':'인증키가 등록되지 않았습니다. 공공데이터포털에서 활용신청이 끝났는지, 키를 정확히 넣었는지 확인하세요.','31':'인증키 사용 기간이 끝났습니다. 공공데이터포털에서 기간을 연장하세요.','22':'오늘 조회 한도를 넘었습니다. 내일 다시 조회됩니다.','20':'이 서비스의 활용신청이 안 되어 있습니다. 공공데이터포털에서 활용신청하세요.','32':'등록되지 않은 도메인·IP입니다.','12':'서비스 주소가 바뀌었습니다. 검수기 업데이트가 필요합니다.'};
 const BLD_LS=(typeof LS!=='undefined')?LS:{get:(k,d)=>d,set:()=>{}};
 const BLD_IDB=()=>(typeof IDBC!=='undefined'&&IDBC)?IDBC:null; /* 대장 임시 보관은 IndexedDB 먼저(bridge.js, 2.6.55) */
 /* 브이월드 GIS건물통합정보 — 필지(PNU 19자리)의 건물들: 대장 연결 건물은 buld_idntfc_no·사용승인일·위반건축물여부(Y/N)가 있음 */
@@ -54,10 +55,22 @@ function bldAddr(s){
 /* 부동산뱅크 상세 주소의 region_cd(10자리 법정동코드) */
 function bldRegionFromUrl(u){try{const v=new URL(String(u||'')).searchParams.get('region_cd')||'';return /^\d{10}$/.test(v)?v:'';}catch(e){return '';}}
 
+/* 공공데이터포털이 잠깐 응답을 못 하면(연결 실패·서버 오류·시간 초과) 조금 쉬었다 두 번 더 해 봄 (2.6.77)
+   - 다시 해도 안 되면 1분 동안은 한 번만 해 봄(서버가 아예 멈췄을 때 일괄 점검이 매물마다 오래 기다리지 않게)
+   - 인증키·활용신청·한도 같은 오류는 다시 해도 같으니 바로 알림 */
+const BLD_RETRY=/^(NET|BUSY|FORMAT|API0[1245]|API99)$/;let BLD_DOWN_AT=0;
 async function bldGetJson(url,ms){
+  const tries=Date.now()-BLD_DOWN_AT<60*1000?1:3;let last=null;
+  for(let i=0;i<tries;i++){if(i)await new Promise(r=>setTimeout(r,800*i));
+    try{const j=await bldGetJson1(url,ms);BLD_DOWN_AT=0;return j;}
+    catch(e){last=e;if(!BLD_RETRY.test(String(e&&e.message||'')))throw e;}}
+  BLD_DOWN_AT=Date.now();throw last;
+}
+async function bldGetJson1(url,ms){
   const ac=typeof AbortController!=='undefined'?new AbortController():null;const t=ac?setTimeout(()=>ac.abort(),ms||8000):null;
   let r;try{r=await fetch(url,ac?{signal:ac.signal}:{});}catch(e){throw new Error('NET');}finally{if(t)clearTimeout(t);}
   const tx=await r.text();let j=null;try{j=JSON.parse(tx);}catch(e){}
+  if(!j&&r.status>=500&&!/<returnReasonCode>/.test(tx))throw new Error('BUSY');
   const code=j?((j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader&&j.OpenAPI_ServiceResponse.cmmMsgHeader.returnReasonCode)||''):((tx.match(/<returnReasonCode>(\d+)</)||[])[1]||'');
   if(code&&code!=='00')throw new Error('API'+code);
   const rc=j&&j.response&&j.response.header&&j.response.header.resultCode;if(rc&&rc!=='00'&&rc!=='0'&&rc!=='INFO-0')throw new Error('API'+rc);
@@ -292,6 +305,6 @@ async function bldFor(x,P,opts){
     return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
-function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 소재지에 지번이 없어 대장을 찾을 수 없습니다. 부동산뱅크 매물은 일괄 점검(관리자 목록)을 한 번 돌리면 매물상세의 지번으로 찾습니다.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다(잠시 후 다시).';if(e==='FORMAT')return '공공데이터포털 응답을 읽지 못했습니다.';const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
+function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 소재지에 지번이 없어 대장을 찾을 수 없습니다. 부동산뱅크 매물은 일괄 점검(관리자 목록)을 한 번 돌리면 매물상세의 지번으로 찾습니다.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
 if(typeof module!=="undefined")module.exports={bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
