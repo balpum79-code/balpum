@@ -161,12 +161,12 @@ function parse(text,forceType,S){
   if(f.wfloor){const v=f.wfloor.v.replace(/\s/g,'');const m=v.match(/^(-?\d*)\/(-?\d*)/);if(m){const a=m[1]===''?null:Math.abs(+m[1]),b=m[2]===''?null:Math.abs(+m[2]);if(/^지상/.test(f.wfloor.label)){P.floor.total=a;P.floor.under=b;}else{P.floor.under=a;P.floor.total=b;}}P.floor.wholeRaw=f.wfloor.v;}
   if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
   if(P.floor.cur&&/^-\d+$/.test(P.floor.cur))P.floor.cur='지하'+P.floor.cur.slice(1);
-  if(!P.floor.total&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
+  if(P.floor.total==null&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
   /* 블로그·문자 글: 소재지 줄의 "102동 12층"도 해당 층으로 */
   if(!P.floor.cur&&!f.floor&&f.addr){const m=String(f.addr.v).match(/(?:^|\s)(지하\s*\d+|B\s*\d+|\d{1,3})\s*층(?![\d가-힣/])/);if(m)P.floor.cur=m[1].replace(/\s/g,'');}
-  if(!P.floor.total){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
+  if(P.floor.total==null){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(?<!지하\s*)(?<!\d)(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
   /* 건물 전체 광고의 "지상 2층" — 플랫폼에 총 층수 칸이 없어(당근 "건물 전체") 설명에 쓴 경우 */
-  if(!P.floor.total&&/건물\s*전체|전체\s*(?:매매|임대)|통\s*(?:매매|임대)|단독\s*주택\s*전부/.test(t)){const m=t.match(/지상\s*(\d+)\s*층/);if(m)P.floor.total=+m[1];}
+  if(P.floor.total==null&&/건물\s*전체|전체\s*(?:매매|임대)|통\s*(?:매매|임대)|단독\s*주택\s*전부/.test(t)){const m=t.match(/지상\s*(\d+)\s*층/);if(m)P.floor.total=+m[1];}
   /* 지상층 없는 지하 건물(대장 지상 0층·지하 N층 — 지하층은 건축법 시행령 제119조①9호상 층수에 안 들어감): 해당층 지하 + 총층 0, 또는 글에 "지상층 없음" → 총 층수를 적은 것으로 봄(2.6.35) */
   if(!P.floor.total&&(P.floor.total===0||/지상\s*층\s*(?:이\s*)?없|지상\s*0\s*층/.test(t))&&/^(?:반?지하|B|-)/i.test(String(P.floor.cur||''))){P.floor.total=0;P.floor.noAbove=true;}
   // 방/욕실
