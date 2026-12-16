@@ -77,6 +77,21 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ai .at .ap{flex:none;font-size:12.5px;color:var(--mute);white-space:nowrap}
 .ai .at .ad{margin-left:auto;flex:none;font-size:12px;color:var(--mute)}
 .ai .am{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vbar .vc{flex:1;min-width:0}
+.lis{flex:none;min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--box1-line);background:var(--box1);color:var(--vi-ink);font-weight:700;font-size:13.5px;white-space:nowrap}
+.card.reading{border-color:var(--vi);box-shadow:0 0 0 3px var(--vi-soft)}
+.rd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;width:calc(100% - 20px);max-width:600px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(20,10,60,.22);padding:10px 10px 8px 14px;display:grid;gap:6px}
+.rdi{display:flex;align-items:baseline;gap:8px;min-width:0}
+.rdi .rdk{flex:none;font-size:12px;font-weight:800;color:var(--vi)}
+.rdi b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rdi span#rdn{margin-left:auto;flex:none;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.rdc{display:flex;align-items:center;gap:6px}
+.rdc button{min-width:44px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink);padding:0 10px;font-size:13.5px;font-weight:700;white-space:nowrap}
+.rdc .pp{background:var(--vi);border-color:var(--vi);color:#fff;min-width:56px}
+@media (prefers-color-scheme:dark){.rdc .pp{color:#160b33}}
+.rdc [aria-pressed=true]{background:var(--box1);border-color:var(--vi);color:var(--vi-ink)}
+.rdc .rx{margin-left:auto}
+body.rding #list{padding-bottom:150px}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:10px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:14px;display:flex;align-items:center;gap:5px}
@@ -217,7 +232,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   <header class="hdr"><h1>내 용어장</h1><span class="cnt" id="count"></span>
     <button class="sug" id="sugbtn" type="button" hidden>✨ 추천<b id="sugn"></b></button>
     <button class="gear" id="menubtn" type="button" aria-label="메뉴" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <div class="menu" id="menu" role="menu" hidden><button type="button" role="menuitem" data-m="all"><span>📋 전체 단어 보기</span><b id="mcnt"></b></button><button type="button" role="menuitem" data-m="set"><span>⚙️ 설정</span></button></div>
+    <div class="menu" id="menu" role="menu" hidden><button type="button" role="menuitem" data-m="all"><span>📋 전체 단어 보기</span><b id="mcnt"></b></button><button type="button" role="menuitem" data-m="listen"><span>🎧 전체 듣기</span></button><button type="button" role="menuitem" data-m="set"><span>⚙️ 설정</span></button></div>
   </header>
 </div>
 <div class="bar"><div class="wrap">
@@ -227,7 +242,11 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   </div>
   <div class="chips" id="chips" role="group" aria-label="분류" hidden></div>
 </div></div>
-<main class="wrap"><p class="empty" id="status" role="status">불러오는 중…</p><div class="vbar" id="vbar" hidden><span class="vc" id="vcnt"></span><div class="vseg" role="group" aria-label="카드 크기"><button type="button" data-view="s" aria-pressed="true">간단히</button><button type="button" data-view="l" aria-pressed="false">크게</button></div></div><div id="list"></div></main>
+<main class="wrap"><p class="empty" id="status" role="status">불러오는 중…</p><div class="vbar" id="vbar" hidden><button type="button" class="lis" id="lisbtn">🎧 듣기</button><span class="vc" id="vcnt"></span><div class="vseg" role="group" aria-label="카드 크기"><button type="button" data-view="s" aria-pressed="true">간단히</button><button type="button" data-view="l" aria-pressed="false">크게</button></div></div><div id="list"></div></main>
+<div class="rd" id="rd" role="region" aria-label="전체 듣기" hidden>
+  <div class="rdi"><span class="rdk">🎧 듣는 중</span><b id="rdt"></b><span id="rdn"></span></div>
+  <div class="rdc"><button type="button" data-rd="prev" aria-label="이전 단어"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5 9 12l10 7z" fill="currentColor"/></svg></button><button type="button" class="pp" data-rd="play" aria-label="일시정지"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></button><button type="button" data-rd="next" aria-label="다음 단어"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5l10 7-10 7z" fill="currentColor"/></svg></button><button type="button" data-rd="rate" aria-label="읽는 빠르기">1.0x</button><button type="button" data-rd="loop" aria-pressed="false">반복</button><button type="button" class="rx" data-rd="stop" aria-label="그만 듣기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+</div>
 
 <div class="sheet" id="sheet" hidden>
   <div class="back" data-close></div>
@@ -352,6 +371,7 @@ const LMAP={ja:'ja-JP',zh:'zh-CN',fr:'fr-FR',de:'de-DE',es:'es-ES',it:'it-IT',ru
 function mark(b){if(speakingBtn)speakingBtn.classList.remove('on');speakingBtn=b||null;if(b)b.classList.add('on')}
 function speak(text,lang,rate,btn){
   text=String(text||'').trim();if(!text)return;
+  if(RD.on&&!RD.paused)rdPause();
   if(!S||typeof SpeechSynthesisUtterance==='undefined'){toast('이 기기에서는 발음 재생이 안 돼요');return}
   try{
     S.cancel();
@@ -369,6 +389,61 @@ function speak(text,lang,rate,btn){
 }
 
 
+/* 전체 듣기: 단어마다 '이름 → 뜻 → 예문'만 차례로 읽음. 재생 중에는 화면이 꺼지지 않게 함 */
+const IC_PLAY='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',IC_PAUSE='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>',RATES=[1,1.2,0.8];
+const RD={on:false,paused:false,list:[],i:0,rate:1,loop:false,run:0,lock:null};
+const rdWait=ms=>new Promise(r=>setTimeout(r,ms));
+const hasKo=t=>/[가-힣]/.test(t||'');
+function pickVoice(L){const nl=v=>String(v.lang||'').replace('_','-'),good=/google|samantha|daniel|natural|enhanced|premium|neural|siri|yuna|sora/i;
+  if(!voices.length)loadVoices();
+  return voices.find(v=>nl(v)===L&&good.test(v.name))||voices.find(v=>nl(v)===L)||voices.find(v=>nl(v).toLowerCase().startsWith(L.slice(0,2).toLowerCase()))}
+function utter(text,lang,rate){return new Promise(res=>{
+  text=String(text||'').trim();if(!text||!S)return res();
+  const L=lang==='ko'?'ko-KR':(!lang||lang==='en')?accent:(LMAP[lang]||lang);
+  let done=false,t;const fin=()=>{if(!done){done=true;clearTimeout(t);res()}};
+  try{const u=new SpeechSynthesisUtterance(text);u.lang=L;u.rate=rate;const v=pickVoice(L);if(v)u.voice=v;u.onend=u.onerror=fin;
+    t=setTimeout(fin,3000+text.length*350/rate);S.speak(u)}catch(e){fin()}})}
+function rdSegs(it){
+  const fr=foreign(it),s=[];
+  s.push(fr&&!hasKo(it.pron)?[it.term,langOf(it)]:[fr?it.pron:it.term,'ko']);
+  if(it.meaning)s.push([it.meaning,'ko']);
+  const exK=it.exampleKo||(hasKo(it.example)?it.example:'');
+  if(exK)s.push(['예를 들면, '+exK,'ko']);else if(it.example)s.push([it.example,langOf(it)]);
+  return s;
+}
+function markReading(it){
+  list.querySelectorAll('.card.reading').forEach(c=>c.classList.remove('reading'));
+  if(!it)return;const el=list.querySelector('.card[data-id="'+CSS.escape(it.id)+'"]');if(!el)return;
+  el.classList.add('reading');const r=el.getBoundingClientRect(),bar=document.querySelector('.bar'),top=bar?bar.getBoundingClientRect().bottom:0;
+  if(document.visibilityState==='visible'&&(r.top<top||r.bottom>innerHeight-150))el.scrollIntoView({block:'center',behavior:'smooth'});
+}
+function paintRd(){
+  const it=RD.list[RD.i],n=RD.list.length,pp=$('#rd [data-rd="play"]');
+  $('#rdt').textContent=it?it.term:'';
+  $('#rdn').textContent=n?`${Math.min(RD.i+1,n)} / ${n}${RD.paused?' · 멈춤':''}`:'';
+  pp.innerHTML=RD.paused?IC_PLAY:IC_PAUSE;pp.setAttribute('aria-label',RD.paused?'계속 듣기':'일시정지');
+  $('#rd [data-rd="rate"]').textContent=RD.rate.toFixed(1)+'x';
+  $('#rd [data-rd="loop"]').setAttribute('aria-pressed',String(RD.loop));
+}
+async function wake(on){try{if(on){if(!RD.lock&&'wakeLock' in navigator){RD.lock=await navigator.wakeLock.request('screen');RD.lock.addEventListener('release',()=>{RD.lock=null})}}else if(RD.lock){const l=RD.lock;RD.lock=null;await l.release()}}catch(e){}}
+async function rdPlay(){
+  const run=++RD.run;RD.paused=false;paintRd();wake(true);
+  while(RD.on&&run===RD.run){
+    if(RD.i>=RD.list.length){if(RD.loop&&RD.list.length)RD.i=0;else{rdStop('다 들었어요');return}}
+    const it=RD.list[RD.i];markReading(it);paintRd();
+    for(const [t,l] of rdSegs(it)){await utter(t,l,RD.rate);if(run!==RD.run)return;await rdWait(350);if(run!==RD.run)return}
+    await rdWait(1100);if(run!==RD.run)return;RD.i++;
+  }
+}
+function rdStart(){
+  if(!S||typeof SpeechSynthesisUtterance==='undefined'){toast('이 기기에서는 음성 읽기가 안 돼요');return}
+  const a=filtered();if(!a.length){toast('들을 단어가 없어요');return}
+  try{S.cancel();const p=new SpeechSynthesisUtterance(' ');p.volume=0;S.speak(p)}catch(e){}
+  RD.list=a.slice();RD.i=0;RD.on=true;$('#rd').hidden=false;document.body.classList.add('rding');rdPlay();
+}
+function rdPause(){RD.paused=true;RD.run++;try{S.cancel()}catch(e){}paintRd();wake(false)}
+function rdSkip(d){RD.i=Math.max(0,Math.min(RD.list.length-1,RD.i+d));RD.run++;try{S.cancel()}catch(e){}if(RD.paused){markReading(RD.list[RD.i]);paintRd()}else rdPlay()}
+function rdStop(msg){RD.on=false;RD.paused=false;RD.run++;try{S.cancel()}catch(e){}$('#rd').hidden=true;document.body.classList.remove('rding');markReading(null);wake(false);if(msg)toast(msg)}
 function filtered(){
   const k=norm(q.value);
   const a=items.filter(it=>cat==='전체'||it.category===cat);
@@ -576,8 +651,17 @@ $('#add').addEventListener('click',()=>openSheet({term:loaded&&!filtered().lengt
 const menu=$('#menu'),menuBtn=$('#menubtn');
 function setMenu(on){menu.hidden=!on;menuBtn.setAttribute('aria-expanded',String(on));if(on){$('#mcnt').textContent=items.length?items.length+'개':'';const f=menu.querySelector('button');if(f)f.focus()}}
 menuBtn.addEventListener('click',e=>{e.stopPropagation();setMenu(menu.hidden)});
-menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;setMenu(false);if(b.dataset.m==='set')openSet();else openAll()});
+menu.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;setMenu(false);const m=b.dataset.m;if(m==='set')openSet();else if(m==='listen')rdStart();else openAll()});
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menu,#menubtn'))setMenu(false)});
+$('#lisbtn').addEventListener('click',rdStart);
+$('#rd').addEventListener('click',e=>{const b=e.target.closest('[data-rd]');if(!b)return;const a=b.dataset.rd;
+  if(a==='play'){if(RD.paused)rdPlay();else rdPause()}
+  else if(a==='prev')rdSkip(-1);else if(a==='next')rdSkip(1);
+  else if(a==='rate'){RD.rate=RATES[(RATES.indexOf(RD.rate)+1)%RATES.length];KV.set('gl-rd-rate',String(RD.rate));paintRd();if(!RD.paused){RD.run++;try{S.cancel()}catch(x){}rdPlay()}}
+  else if(a==='loop'){RD.loop=!RD.loop;KV.set('gl-rd-loop',RD.loop?'1':'');paintRd()}
+  else if(a==='stop')rdStop();
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&RD.on&&!RD.paused)wake(true)});
 $('#vbar').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b||b.dataset.view===view)return;view=b.dataset.view;KV.set('gl-view',view);open.clear();paintView();render()});
 /* 전체 단어: 가나다순(초성별 묶음)·최근순, 누르면 그 카드로 이동 */
 let allSort='abc';
@@ -731,7 +815,7 @@ function start(){
     setTimeout(()=>{loadSug(false).catch(()=>{})},800);
   }).catch(e=>{if(!loaded){stat.hidden=false;stat.textContent=errCode(e)==='NO_GAS'?'인터넷 연결을 확인해 주세요.':'앱을 불러오지 못했어요. 새로고침해 주세요.'}});
 }
-render();KV.load().then(()=>{accent=KV.get('gl-accent')||'en-US';token=KV.get('gl-token')||'';view=KV.get('gl-view')==='l'?'l':'s';paintView();start()});
+render();KV.load().then(()=>{accent=KV.get('gl-accent')||'en-US';token=KV.get('gl-token')||'';view=KV.get('gl-view')==='l'?'l':'s';paintView();RD.rate=RATES.includes(+KV.get('gl-rd-rate'))?+KV.get('gl-rd-rate'):1;RD.loop=KV.get('gl-rd-loop')==='1';start()});
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!re){re=true;location.reload()}});window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})})}
 }
 </script>
