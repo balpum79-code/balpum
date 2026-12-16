@@ -396,7 +396,7 @@ const RD={on:false,paused:false,list:[],i:0,rate:1,loop:false,run:0,lock:null,vo
 /* AI 음성: 서버가 단어마다 한 번 만들어 둔 음성(16kHz μ-law)을 받아 WAV로 바꿔 이 기기에도 저장(IndexedDB 'au') */
 const AU=new Audio();AU.preload='auto';
 const auMem={},auPend={};let auFin=null;
-const auKey=it=>it.id+'|'+(it.updated||it.created||0);
+const auKey=it=>'v2|'+it.id+'|'+(it.updated||it.created||0);
 function mulawToWav(b64,rate){
   const bin=atob(b64),n=bin.length,pad=Math.round(rate*0.7),N=n+pad,buf=new ArrayBuffer(44+N*2),v=new DataView(buf);
   const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
