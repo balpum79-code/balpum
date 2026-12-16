@@ -8,11 +8,11 @@ const BASIS={
 };
 function esc(s){return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 function digits(s){return String(s||'').replace(/\D/g,'');}
-/* 화면 글(innerText)에서 전화번호 두 개가 띄어쓰기 없이 붙어 오는 경우(네이버 중개사 칸 "032-665-0777010-4207-3003") → 사이를 띄움 */
+/* 화면 글(innerText)에서 전화번호 두 개가 띄어쓰기 없이 붙어 오는 경우(네이버 중개사 칸 "032-123-4567010-1234-5678") → 사이를 띄움 */
 function telSplit(t){return String(t||'').replace(/(0\d{1,2}-\d{3,4}-\d{4})(?=0\d{1,2}-\d{3,4}-\d{4}(?!\d))/g,'$1 ');}
 function norm(t){return telSplit(String(t||'').replace(/\r/g,'').replace(/ /g,' ').replace(/[️​]/g,''));}
 /* 중개사무소 등록번호: 앞 5자리는 등록관청(시·군·구) 코드라 시·도 코드(11 서울 … 50 제주, 51 강원·52 전북 특별자치도)로 시작.
-   전화번호(0으로 시작)나 붙은 전화번호 조각("…0777010-4207-3003" → "77010-4207-3003")을 등록번호로 읽지 않게 숫자 경계와 시·도 코드를 함께 봄(2026.12.15 대표 제보) */
+   전화번호(0으로 시작)나 붙은 전화번호 조각("…4567010-1234-5678" → "67010-1234-5678")을 등록번호로 읽지 않게 숫자 경계와 시·도 코드를 함께 봄(2026.12.15 대표 제보) */
 const REG_SRC='(?<![\\d-])(?:11|2[6-9]|3[0-6]|4[1-8]|5[0-2])\\d{3}-\\d{3,4}-\\d{4,5}(?![\\d-])';
 const regFind=t=>String(t||'').match(new RegExp(REG_SRC,'g'))||[];
 const regOk=v=>new RegExp('^'+REG_SRC+'$').test(String(v||'').replace(/\s/g,''));
@@ -121,7 +121,7 @@ function parse(text,forceType,S){
   const P={text:t,lines:L,f:{}};
   for(const k of Object.keys(F)){const r=getField(L,F[k]);if(r)P.f[k]=r;}
   const f=P.f;
-  /* 중개사 칸 안의 "소재지"(중개사무소 주소)를 매물 소재지로 읽지 않음 — 예전 네이버부동산 화면 "중개사 / 신두산…톡톡문의길찾기 / 대표…등록번호 / 소재지 / 경기 부천시 …"(2026.12.15 대표 제보) */
+  /* 중개사 칸 안의 "소재지"(중개사무소 주소)를 매물 소재지로 읽지 않음 — 예전 네이버부동산 화면 "중개사 / ○○공인중개사사무소…톡톡문의길찾기 / 대표…등록번호 / 소재지 / 경기 부천시 …"(2026.12.15 대표 제보) */
   const OFFBLK=/(?:^|\n)[ \t]*(?:중개사|중개소|중개사무소|중개업소)(?:[ \t]|$)|톡톡\s*문의|길\s*찾기|(?:^|\n)[ \t]*대표[ \t]*[가-힣]{0,5}[ \t]*등록번호[ \t]*(?:\n|$)/m;
   const inOff=i=>OFFBLK.test(L.slice(Math.max(0,i-4),i).join('\n'));
   if(f.addr&&inOff(f.addr.line))delete f.addr;

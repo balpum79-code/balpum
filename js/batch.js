@@ -160,7 +160,7 @@ async function checkCp(it){
     top:xs.slice(0,4).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),kl:(xs.find(o=>o.kl)||{}).kl||'',more:Math.max(0,xs.length-4),ids:xs.map(o=>o.id).slice(0,30),f:r.maxV||0,fw:r.maxW||0,at:Date.now(),
     bld:J?(J.ok?(J.out.length?'diff':'same'):J.none?'none':'err:'+String(J.err||'').slice(0,20)):''};
 }
-/* 네이버 중개사무소 매물 목록에는 "동일매물"로 묶인 다른 사무소 매물 번호도 섞여 들어옴(2026.12.15 대표 제보: 자동 점검 33건 중 이안 온누리·신두산 매물을
+/* 네이버 중개사무소 매물 목록에는 "동일매물"로 묶인 다른 사무소 매물 번호도 섞여 들어옴(2026.12.15 대표 제보: 자동 점검 33건 중 다른 두 사무소 매물을
    우리 회사 기준값으로 검수해 A1~A4 위반 8건) → 매물 화면 중개사 칸의 등록번호(없으면 사무소 이름)가 우리 회사와 다르면 점검에서 뺌. 번호는 이 PC에 기억해 다음부터 읽지도 않음 */
 function nvNotMine(x){const o=(x&&x.office)||{};const ns=v=>String(v||'').replace(/\s/g,'');const mine=ns(CO&&CO.regno),reg=ns(o.reg);
   const nn=v=>ns(v).replace(/(공인중개사)?(사무소|중개법인|부동산)$/,'');
