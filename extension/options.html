@@ -73,12 +73,21 @@ label{white-space:nowrap}
   <div class="form">
     <div class="full row" style="gap:12px;flex-wrap:wrap;align-items:center"><label style="display:flex;gap:8px;align-items:center;font-weight:600;white-space:nowrap"><input type="checkbox" id="autoOn" style="width:auto;min-height:0"> 매일 자동 점검</label><label for="autoAt" class="sm" style="white-space:nowrap">시각</label><select id="autoAt" style="width:auto"></select><label style="display:flex;gap:8px;align-items:center;white-space:nowrap"><input type="checkbox" id="autoNoti" style="width:auto;min-height:0"> 끝나면 알림 받기</label></div>
     <div class="full"><p class="sm" id="autoMsg" style="margin:0"></p><p class="sm mut" id="autoLast" style="margin:4px 0 0"></p></div>
+    <div class="full" id="ntBox" style="border-top:1px solid var(--line,#e2e2e2);padding-top:12px">
+      <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><b style="white-space:nowrap">휴대폰으로 결과 받기</b><label style="display:flex;gap:8px;align-items:center;white-space:nowrap;margin:0"><input type="checkbox" id="ntMail" style="width:auto;min-height:0"> 메일</label><label style="display:flex;gap:8px;align-items:center;white-space:nowrap;margin:0"><input type="checkbox" id="ntKakao" style="width:auto;min-height:0"> 카카오톡</label></div>
+      <p class="sm mut" style="margin:4px 0 0">둘 다 고르면 둘 다 옵니다. 위반 건수와 위반 매물 목록이 옵니다.</p>
+      <div id="ntMailRow" style="margin-top:10px" hidden><label for="ntAddr" style="white-space:nowrap">받을 메일 주소</label><input id="ntAddr" type="email" placeholder="예: office@gmail.com" style="max-width:420px"></div>
+      <div id="ntKakaoRow" class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap;align-items:center" hidden><span style="white-space:nowrap">카카오톡</span><b id="ntKst" style="white-space:nowrap"></b><button type="button" id="ntKgo" style="white-space:nowrap">카카오톡 연결</button><button type="button" id="ntKdel" class="x" style="white-space:nowrap" hidden>연결 끊기</button></div>
+      <div class="row" style="margin-top:12px;gap:10px;flex-wrap:wrap;align-items:center"><button type="button" id="ntSave" style="white-space:nowrap">저장</button><button type="button" id="ntTest" style="white-space:nowrap">시험으로 보내기</button></div>
+      <p class="sm" id="ntMsg" style="margin:6px 0 0"></p>
+    </div>
   </div>
   </section>
 
 </div></main>
 <script src="config.js"></script>
 <script src="office.js"></script>
+<script src="notify.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

@@ -83,12 +83,49 @@ const autoGet=()=>new Promise(r=>chrome.storage.local.get(['auto'],x=>r((x&&x.au
 const autoPut=a=>new Promise(r=>chrome.storage.local.set({auto:a},r));
 async function autoDraw(){const [boss,lb]=await Promise.all([loadBoss(),loadLicBatch()]);const sec=$('#auto');sec.hidden=!(boss&&lb);if(sec.hidden)return;
   const a=await autoGet();$('#autoOn').checked=!!a.on;if(a.at)$('#autoAt').value=a.at;$('#autoNoti').checked=await chrome.permissions.contains({permissions:['notifications']}).catch(()=>false);
-  const ed=canEdit();['#autoOn','#autoAt','#autoNoti'].forEach(id=>{$(id).disabled=!ed;});$('#autoMsg').textContent=ed?'':'바꾸려면 위 "대표 비밀번호"에서 잠금을 해제하세요.';
+  const ed=canEdit();['#autoOn','#autoAt','#autoNoti'].forEach(id=>{$(id).disabled=!ed;});if(typeof ntLoad==='function')ntLoad();$('#autoMsg').textContent=ed?'':'바꾸려면 위 "대표 비밀번호"에서 잠금을 해제하세요.';
   const r=a.result;const p=n=>String(n).padStart(2,'0');const dt=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+p(d.getHours())+':'+p(d.getMinutes());};
   $('#autoLast').textContent=r?'마지막 자동 점검: '+dt(r.at)+' — '+(r.err?'멈춤('+(r.msg||r.err)+')':'매물 '+r.n+'건 · 위반 '+r.v+'건(새로 생김 '+r.nv+'건) · 확인 '+r.w+'건'):(a.on?'아직 자동 점검을 하지 않았습니다.':'');}
 const autoSave=async()=>{if(!canEdit())return autoDraw();const a=await autoGet();a.on=$('#autoOn').checked;a.at=$('#autoAt').value;if(!a.on)delete a.last;else{const d=new Date(Date.now()+9*3600*1000);if(d.toISOString().slice(11,16)>=a.at)a.last=d.toISOString().slice(0,10);}await autoPut(a);
   $('#autoMsg').textContent=a.on?'켰습니다. 매일 '+$('#autoAt').selectedOptions[0].textContent+'부터 크롬이 켜져 있을 때 한 번 점검합니다(오늘 시각이 이미 지났으면 내일부터).':'껐습니다.';};
-$('#autoOn').addEventListener('change',autoSave);$('#autoAt').addEventListener('change',autoSave);
+$('#autoOn').addEventListener('change',autoSave);
+/* 휴대폰으로 결과 받기(메일·카카오톡, 2.5.7) — 저장소(대표님 구글 Apps Script)에 사무소별로 보관, 대표 비밀번호(잠금 해제한 값)로 바꿈 */
+let NT=null;const ntMsg=(t,err)=>{const m=$('#ntMsg');m.textContent=t||'';m.style.color=err?'var(--red,#c62828)':'';};
+const ntPick=()=>({mail:$('#ntMail').checked,kakao:$('#ntKakao').checked});
+function ntVis(){const p=ntPick();$('#ntMailRow').hidden=!p.mail;$('#ntKakaoRow').hidden=!p.kakao&&!(NT&&NT.kakao);}
+function ntShow(v){NT=v;$('#ntMail').checked=!!v.mail_on;$('#ntKakao').checked=!!v.kakao_on;$('#ntAddr').value=v.mail||'';
+  $('#ntKst').textContent=v.kakao?'✓ 연결됨':(v.kgone?'연결이 풀렸습니다':'연결 안 됨');$('#ntKst').style.color=v.kakao?'#1b7f3b':v.kgone?'#c62828':'';
+  $('#ntKgo').textContent=v.kakao?'다시 연결':'카카오톡 연결';$('#ntKgo').disabled=!v.kready;$('#ntKdel').hidden=!v.kakao;$('#ntKakao').disabled=!v.kready&&!v.kakao_on;ntVis();}
+function ntReady(){const code=ofNorm(CO.license||'');
+  if(typeof nfBoss!=='function'||!officeOn()||!code){ntMsg('사용 코드를 넣으면 쓸 수 있습니다.');return '';}
+  if(!PINV){ntMsg(LOCK?'바꾸려면 위 "대표 비밀번호"에서 잠금을 해제하세요.':'먼저 위 "대표 비밀번호"를 정하고 회사 기준값을 저장해 주세요.');return '';}
+  return code;}
+async function ntLoad(){const box=$('#ntBox');if(!box||$('#auto').hidden)return;const ed=!!PINV;
+  ['#ntMail','#ntKakao','#ntAddr','#ntKgo','#ntKdel','#ntSave','#ntTest'].forEach(id=>{$(id).disabled=!ed;});
+  const code=ntReady();if(!code)return;ntMsg('불러오는 중…');
+  const r=await nfBoss('nget',code,PINV);if(!r||!r.ok){ntMsg(nfErrText(r&&r.err),true);return;}ntShow(r);ntMsg('');}
+$('#ntMail').addEventListener('change',ntVis);$('#ntKakao').addEventListener('change',ntVis);
+$('#ntSave').addEventListener('click',async()=>{const code=ntReady();if(!code||!NT)return;const p=ntPick(),mail=$('#ntAddr').value.trim();
+  if(p.mail&&!mail){$('#ntAddr').focus();ntMsg('메일 주소를 넣어 주세요.',true);return;}
+  if(p.kakao&&!NT.kakao){ntMsg('카카오톡은 먼저 "카카오톡 연결"을 눌러 연결해 주세요.',true);return;}
+  $('#ntSave').disabled=true;ntMsg('저장하는 중…');
+  const r=await nfBoss('nset',code,PINV,{mail_on:p.mail,kakao_on:p.kakao,mail});$('#ntSave').disabled=false;
+  if(!r||!r.ok){ntMsg(nfErrText(r&&r.err),true);return;}ntShow(r);
+  ntMsg(!p.mail&&!p.kakao?'저장했습니다 — 휴대폰으로 받지 않습니다.':'저장했습니다 — 자동 점검이 끝나면 '+(p.mail&&p.kakao?'메일과 카카오톡으로':p.mail?'메일로':'카카오톡으로')+' 보냅니다.');});
+$('#ntTest').addEventListener('click',async()=>{const code=ntReady();if(!code||!NT)return;$('#ntTest').disabled=true;ntMsg('보내는 중…');
+  const r=await nfBoss('ntest',code,PINV);$('#ntTest').disabled=false;
+  if(r&&r.ok)ntMsg('보냈습니다. '+(r.via||[]).map(v=>v==='kakao'?'카카오톡 "나와의 채팅"':'메일함').join('과 ')+'을 확인해 주세요.'+(r.part?' (일부는 보내지 못했습니다 — '+nfErrText(r.part)+')':''),!!r.part);
+  else ntMsg(nfErrText(r&&r.err),true);});
+$('#ntKgo').addEventListener('click',async()=>{const code=ntReady();if(!code||!NT)return;const p=ntPick(),mail=$('#ntAddr').value.trim();
+  if(p.mail&&!mail){$('#ntAddr').focus();ntMsg('메일도 받으려면 메일 주소를 넣어 주세요.',true);return;}
+  $('#ntKgo').disabled=true;ntMsg('카카오 로그인 창을 여는 중…');
+  if(p.mail!==!!NT.mail_on||mail!==(NT.mail||'')){const s=await nfBoss('nset',code,PINV,{mail_on:p.mail,kakao_on:!!(NT.kakao&&NT.kakao_on),mail});if(!s||!s.ok){$('#ntKgo').disabled=false;ntMsg(nfErrText(s&&s.err),true);return;}ntShow(s);}
+  const r=await nfBoss('kstart',code,PINV);$('#ntKgo').disabled=false;
+  if(r&&r.ok&&/^https:\/\/kauth\.kakao\.com\//.test(r.url||'')){chrome.tabs.create({url:r.url});ntMsg('새 탭에서 카카오 로그인 → "카카오톡 메시지 전송" 동의를 하고, "연결했습니다"가 나오면 이 화면으로 돌아오세요.');}
+  else ntMsg(nfErrText(r&&r.err),true);});
+$('#ntKdel').addEventListener('click',async()=>{const code=ntReady();if(!code||!confirm('카카오톡 연결을 끊을까요?'))return;
+  const r=await nfBoss('kdel',code,PINV);if(r&&r.ok){ntShow(r);ntMsg('카카오톡 연결을 끊었습니다.');}else ntMsg(nfErrText(r&&r.err),true);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NT&&PINV)ntLoad();});$('#autoAt').addEventListener('change',autoSave);
 $('#autoNoti').addEventListener('change',()=>{if(!canEdit())return autoDraw();if($('#autoNoti').checked)chrome.permissions.request({permissions:['notifications']},ok=>{$('#autoNoti').checked=!!ok;});else chrome.permissions.remove({permissions:['notifications']},()=>{});});
 autoDraw();
 }

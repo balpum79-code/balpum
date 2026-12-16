@@ -127,15 +127,22 @@ function ksend_(id, n, text, link) {
   if (r.getResponseCode() === 401) { n.ka = ''; n.kx = 0; nsave_(id, n); }
   return 'KAKAO_' + r.getResponseCode();
 }
+/* 받는 방법은 메일·카카오톡 각각 켜고 끔(둘 다 가능). 예전 값(n.m)도 읽음 */
+function flags_(n) { return { mail: n.mm != null ? !!n.mm : (n.m === 'mail' || n.m === 'both'), kakao: n.mk != null ? !!n.mk : (n.m === 'kakao' || n.m === 'both') }; }
+function setFlags_(n, mail, kakao) { n.mm = !!mail; n.mk = !!kakao; n.m = n.mm && n.mk ? 'both' : n.mm ? 'mail' : n.mk ? 'kakao' : 'off'; }
+/* → {sent: 보낸 곳 수, errs: [실패 사유], via: ['kakao','mail']} — 카카오만 켰는데 실패하면 메일 주소가 있을 때 메일로 대신 */
 function deliver_(id, n, title, lines, link) {
-  if (n.m === 'mail' && n.e) return msend_(n, title, lines, link);
-  if (n.m === 'kakao') {
-    const r = ksend_(id, n, kshort_(title, lines), link);
-    if (r && n.e) { const m = msend_(n, title + (r === 'KAKAO_RELOGIN' ? ' (카카오 연결이 풀려 메일로 보냅니다)' : ' (카카오톡 실패로 메일로 보냅니다)'), lines, link); return m ? r : ''; }
-    return r;
+  const f = flags_(n), out = { sent: 0, errs: [], via: [] };
+  let kfail = '';
+  if (f.kakao) { kfail = ksend_(id, n, kshort_(title, lines), link); if (kfail) out.errs.push(kfail); else { out.sent++; out.via.push('kakao'); } }
+  if ((f.mail || (kfail && n.e)) && n.e) {
+    const note = kfail ? (kfail === 'KAKAO_RELOGIN' ? ' (카카오 연결이 풀려 메일로도 보냅니다)' : ' (카카오톡을 보내지 못해 메일로 보냅니다)') : '';
+    const m = msend_(n, title + note, lines, link); if (m) out.errs.push(m); else { out.sent++; out.via.push('mail'); }
   }
-  return 'OFF';
+  if (!f.kakao && !f.mail) out.errs.push('OFF');
+  return out;
 }
+function dres_(d) { return { ok: d.sent > 0, err: d.sent ? '' : (d.errs[0] || 'OFF'), part: d.sent && d.errs.length ? d.errs[0] : '', via: d.via }; }
 function notifyPost_(b) {
   const op = String(b.op || ''), id = String(b.id || ''), auth = String(b.auth || '');
   if (op === 'kdone') return kdone_(b);
@@ -144,23 +151,25 @@ function notifyPost_(b) {
   if (!HEX64.test(auth)) return json_({ ok: false, err: 'BAD' });
   const bad = boss_(id, auth); if (bad) return json_({ ok: false, err: bad });
   const n = nload_(id);
-  const view = function () { return { ok: true, mode: n.m || 'off', mail: n.e || '', kakao: !!n.kr, kgone: n.kgone || '', kready: !!kkey_() }; };
+  const view = function () { const f = flags_(n); return { ok: true, mode: n.m || 'off', mail_on: f.mail, kakao_on: f.kakao, mail: n.e || '', kakao: !!n.kr, kgone: n.kgone || '', kready: !!kkey_() }; };
   if (op === 'nget') return json_(view());
   if (op === 'nset') {
-    const m = String(b.mode || 'off'); if (['off', 'mail', 'kakao'].indexOf(m) < 0) return json_({ ok: false, err: 'BAD' });
+    let mo, ko;
+    if (b.mail_on != null || b.kakao_on != null) { mo = !!b.mail_on; ko = !!b.kakao_on; }
+    else { const m = String(b.mode || 'off'); if (['off', 'mail', 'kakao', 'both'].indexOf(m) < 0) return json_({ ok: false, err: 'BAD' }); mo = m === 'mail' || m === 'both'; ko = m === 'kakao' || m === 'both'; }
     const mail = String(b.mail || '').trim();
-    if ((mail && !MAIL_RE.test(mail)) || (m === 'mail' && !mail)) return json_({ ok: false, err: 'MAIL_BAD' });
-    if (m === 'kakao' && !n.kr) return json_({ ok: false, err: 'NOKAKAO' });
-    n.m = m; n.e = mail; n.t = new Date().toISOString(); nsave_(id, n);
+    if ((mail && !MAIL_RE.test(mail)) || (mo && !mail)) return json_({ ok: false, err: 'MAIL_BAD' });
+    if (ko && !n.kr) return json_({ ok: false, err: 'NOKAKAO' });
+    setFlags_(n, mo, ko); n.e = mail; n.t = new Date().toISOString(); nsave_(id, n);
     return json_(view());
   }
-  if (op === 'ntest') { const r = deliver_(id, n, '시험 알림 — 자동 점검이 끝나면 이렇게 결과가 옵니다', [], SITE + 'batch.html'); return json_({ ok: !r, err: r }); }
+  if (op === 'ntest') return json_(dres_(deliver_(id, n, '시험 알림 — 자동 점검이 끝나면 이렇게 결과가 옵니다', [], SITE + 'batch.html')));
   if (op === 'kstart') {
     const key = kkey_(); if (!key) return json_({ ok: false, err: 'NOKEY' });
     const st = Utilities.getUuid(); CacheService.getScriptCache().put('ks' + st, id, 900);
     return json_({ ok: true, url: 'https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=' + encodeURIComponent(key) + '&redirect_uri=' + encodeURIComponent(NOTIFY_REDIRECT) + '&scope=talk_message&state=' + st });
   }
-  if (op === 'kdel') { n.kr = ''; n.ka = ''; n.kx = 0; if (n.m === 'kakao') n.m = n.e ? 'mail' : 'off'; nsave_(id, n); return json_(view()); }
+  if (op === 'kdel') { const f = flags_(n); n.kr = ''; n.ka = ''; n.kx = 0; setFlags_(n, f.mail || (f.kakao && !!n.e), false); nsave_(id, n); return json_(view()); }
   return json_({ ok: false, err: 'BAD' });
 }
 function kdone_(b) {
@@ -172,18 +181,18 @@ function kdone_(b) {
   const t = ktoken_({ grant_type: 'authorization_code', client_id: kkey_(), redirect_uri: NOTIFY_REDIRECT, code: code });
   if (t.code !== 200 || !t.j.refresh_token) return json_({ ok: false, err: 'KAKAO_TOKEN', why: String((t.j && (t.j.error_code || t.j.error)) || t.code).slice(0, 40) });
   const n = nload_(id);
-  n.kr = t.j.refresh_token; n.ka = t.j.access_token || ''; n.kx = Date.now() + (Number(t.j.expires_in) || 3600) * 1000; n.kgone = ''; n.m = 'kakao'; n.t = new Date().toISOString(); nsave_(id, n);
+  const f0 = flags_(n);
+  n.kr = t.j.refresh_token; n.ka = t.j.access_token || ''; n.kx = Date.now() + (Number(t.j.expires_in) || 3600) * 1000; n.kgone = ''; setFlags_(n, f0.mail, true); n.t = new Date().toISOString(); nsave_(id, n);
   const r = ksend_(id, n, '카카오톡 연결됐습니다 — 자동 점검이 끝나면 여기로 결과가 옵니다.', SITE + 'batch.html');
-  return json_({ ok: true, sent: !r, err: r });
+  return json_({ ok: true, sent: !r, err: r, mail_on: f0.mail });
 }
 function notify_(id, b) {
-  const n = nload_(id); if (!n.m || n.m === 'off') return json_({ ok: true, off: true });
+  const n = nload_(id); const f = flags_(n); if (!f.mail && !f.kakao) return json_({ ok: true, off: true });
   const title = String(b.title || '').replace(/\s+/g, ' ').slice(0, 120); if (!title) return json_({ ok: false, err: 'BAD' });
   const cache = CacheService.getScriptCache(); const ck = 'nl' + id; const cnt = Number(cache.get(ck) || 0);
   if (cnt >= 6) return json_({ ok: false, err: 'LIMIT' });
   cache.put(ck, String(cnt + 1), 21600);
-  const r = deliver_(id, n, title, clean_(b.lines), SITE + 'batch.html');
-  return json_({ ok: !r, err: r, mode: n.m });
+  return json_(dres_(deliver_(id, n, title, clean_(b.lines), SITE + 'batch.html')));
 }
 /* 편집기에서 한 번 실행 → 메일 보내기·외부 연결(카카오) 권한 허용 창이 뜸 */
 function setup() { MailApp.getRemainingDailyQuota(); PropertiesService.getScriptProperties().getKeys(); UrlFetchApp.getRequest('https://kauth.kakao.com/oauth/token'); }
