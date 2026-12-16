@@ -121,6 +121,7 @@ function draw(D){
   const s=$('#hoSel');if(s)s.addEventListener('change',()=>{if(!s.value)return;$('#ho').value=hoKey(s.value);draw(Object.assign({},D,{hoIn:s.value}));});
 }
 $('#f').addEventListener('submit',e=>{e.preventDefault();go();});
+BLD_ONRETRY=()=>status('공공데이터포털 서버 응답이 늦어 다시 시도하는 중…');
 (async()=>{
   if(await checkUpdate())return;
   await waitExt(1500);

@@ -55,13 +55,14 @@ function bldAddr(s){
 /* 부동산뱅크 상세 주소의 region_cd(10자리 법정동코드) */
 function bldRegionFromUrl(u){try{const v=new URL(String(u||'')).searchParams.get('region_cd')||'';return /^\d{10}$/.test(v)?v:'';}catch(e){return '';}}
 
-/* 공공데이터포털이 잠깐 응답을 못 하면(연결 실패·서버 오류·시간 초과) 조금 쉬었다 두 번 더 해 봄 (2.6.77)
+/* 공공데이터포털이 잠깐 응답을 못 하면(연결 실패·서버 오류·시간 초과) 조금 쉬었다 다시 해 봄 (2.6.77)
+   - 1·2·3초 쉬며 세 번 더(서버가 몇 초씩 끊겼다 붙었다 함). 화면에는 "다시 시도하는 중"
    - 다시 해도 안 되면 1분 동안은 한 번만 해 봄(서버가 아예 멈췄을 때 일괄 점검이 매물마다 오래 기다리지 않게)
    - 인증키·활용신청·한도 같은 오류는 다시 해도 같으니 바로 알림 */
-const BLD_RETRY=/^(NET|BUSY|FORMAT|API0[1245]|API99)$/;let BLD_DOWN_AT=0;
+const BLD_RETRY=/^(NET|BUSY|FORMAT|API0[1245]|API99)$/;let BLD_DOWN_AT=0;let BLD_ONRETRY=null;
 async function bldGetJson(url,ms){
-  const tries=Date.now()-BLD_DOWN_AT<60*1000?1:3;let last=null;
-  for(let i=0;i<tries;i++){if(i)await new Promise(r=>setTimeout(r,800*i));
+  const tries=Date.now()-BLD_DOWN_AT<60*1000?1:4;let last=null;
+  for(let i=0;i<tries;i++){if(i){if(typeof BLD_ONRETRY==='function')try{BLD_ONRETRY(i);}catch(x){}await new Promise(r=>setTimeout(r,1000*i));}
     try{const j=await bldGetJson1(url,ms);BLD_DOWN_AT=0;return j;}
     catch(e){last=e;if(!BLD_RETRY.test(String(e&&e.message||'')))throw e;}}
   BLD_DOWN_AT=Date.now();throw last;
