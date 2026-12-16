@@ -215,6 +215,9 @@ function bldJudge(P,D,x){
   {const g=mains.map(t=>({g:bldNum(t.grndFlrCnt),u:bldNum(t.ugrndFlrCnt)}));const tot=P.floor&&(P.floor.total||P.floor.noAbove)?P.floor.total:null;
     const regTxt=[...new Set(g.filter(v=>v.g!=null).map(v=>v.g===0&&v.u?'지하 '+v.u+'층(지상층 없음)':'지상 '+v.g+'층'+(v.u?' · 지하 '+v.u+'층':'')))].join(' / ');
     if(regTxt){const ok=tot!=null?g.some(v=>v.g===tot||(v.u&&v.g+v.u===tot)):null;rows.push({k:'총 층수',ad:tot!=null?(tot===0?'0층(지상층 없음)':tot+'층'):'—',reg:regTxt,j:ok==null?'참고':ok?'같음':'다름',id:'R2',bk:BK,av:String(tot)});
+      /* 지상층 없는 지하 건물을 등록 화면이 총층 0을 받지 않아 지하 층수로 적은 경우(대표 12.16) — 대장과 같음으로 보되 상세설명에 함께 쓰라고 권함 */
+      {const und=g.find(v=>v.g===0&&v.u);const cur=String((P.floor&&P.floor.cur)||'');
+        if(und&&tot&&tot===und.u&&(!cur||/^(?:반?지하|B|-)/i.test(cur))&&!/지상\s*층\s*(?:이\s*)?없|지상\s*0\s*층/.test(String(P.text||'')))out.push({id:'R2u',lv:'r',cat:'대장 대조',t:'지상층 없는 지하 건물 — 상세설명에 함께 쓰세요',d:'광고 총 '+tot+'층 / 대장 지하 '+und.u+'층(지상층 없음)',b:'명시사항 고시 제6조6호 (건축물대장에 기재된 총 층수) · 건축법 시행령 제119조①9호 (지하층은 층수에 넣지 않음)',fix:'총 층수 칸의 '+tot+'은 지하 층수입니다. 지상 '+tot+'층 건물로 알지 않게 상세설명에 "지상층 없는 지하 '+und.u+'층 건물(건축물대장 지상 0층·지하 '+und.u+'층)"을 함께 쓰세요.',bk:BK,av:String(tot)});}
       if(ok===false)out.push({id:'R2',lv,cat:'대장 대조',t:'총 층수가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+tot+'층 / 대장 '+regTxt,b:'명시사항 고시 제6조6호 (건축물대장에 기재된 총 층수) · 부당광고 고시 제6조',fine:300,fix:'건축물대장의 층수('+regTxt+')로 고치세요.'+CHK,bk:BK,av:String(tot)});}}
   // 주차대수 — 단지(집합·여러 동)는 총괄표제부 또는 전 동 합계와 비교. 공공데이터의 어느 값과든 같으면 같음
   {const ad=P.park&&P.park.total;const cx=D.title.length>1&&D.title.some(bldColl);
