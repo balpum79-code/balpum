@@ -443,7 +443,23 @@ async function load(){
 /* 매일 자동 점검(확장 프로그램 2.5.0) — 확장 프로그램이 정한 시각에 이 화면을 작은 창으로 열면(?auto=1)
    대표 비밀번호 없이 네이버 중개사무소 매물 전체(+당근)를 점검하고, 끝나면 결과를 확장 프로그램에 알림(아이콘 숫자·알림) */
 const AUTO=new URLSearchParams(location.search).get('auto')==='1';
-async function autoDone(o){try{await ext('autoDone',o,10000);}catch(e){}}
+async function autoDone(o){try{await autoNotify(o);}catch(e){}try{await ext('autoDone',o,10000);}catch(e){}}
+/* 결과 알림(2.6.74): 사무소가 "결과 알림"에서 메일·카카오톡을 골랐으면 저장소가 보냄 — 받지 않음이면 저장소가 바로 끝냄 */
+async function autoNotify(o){
+  if(typeof notifySend!=='function')return;const code=(typeof licCode==='function')?licCode(CO):'';if(!code)return;
+  const d=new Date(),p2=n=>String(n).padStart(2,'0'),when=(d.getMonth()+1)+'.'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+  let title,lines=[];
+  if(o&&o.err&&o.err!=='STOP')title='자동 점검 멈춤 '+when+' — '+String(o.msg||o.err).slice(0,80);
+  else{
+    title='자동 점검 끝 '+when+' · 위반 '+(+o.v||0)+'건'+(o.newV?'(새로 '+o.newV+'건)':'')+' · 확인 '+(+o.w||0)+'건 · 매물 '+(+o.n||0)+'건'+(o&&o.err==='STOP'?' · 중간에 멈춤':'');
+    const isNew=x=>x.pv==null||x.v>x.pv;
+    const vs=B.items.map(it=>[it,RES[it.no]]).filter(([it,x])=>x&&x.st==='ok'&&x.v>0).sort((a,b)=>(isNew(b[1])?1:0)-(isNew(a[1])?1:0));
+    lines=vs.slice(0,40).map(([it,x])=>{const tp=(x.top||[]).find(t=>t.lv==='v')||(x.top||[])[0]||{};
+      return {t:(isNew(x)?'[새] ':'')+it.no+' '+String(x.title||'').slice(0,28)+' — '+String(tp.t||('위반 '+x.v+'건')).slice(0,70),u:/^\d{8,12}$/.test(String(it.no))?'https://fin.land.naver.com/articles/'+it.no:''};});
+  }
+  const r=await notifySend(code,title,lines);
+  try{LS.set('notifyLast',{at:Date.now(),ok:!!(r&&r.ok),off:!!(r&&r.off),err:String((r&&r.err)||'')});}catch(e){}
+}
 async function autoRun(){
   try{await ext('autoStart',{},10000);}catch(e){status('자동 점검으로 열린 화면이 아닙니다.',true);return;}
   document.title='자동 점검 중 · 매물광고 검수';

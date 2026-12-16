@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>결과 알림 · 매물광고 검수</title>
+<link rel="stylesheet" href="css/style.css?v=2.6.74">
+<link rel="icon" href="data:,">
+<style>
+.top{border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(26px,3.4vw,36px);margin:8px 0}
+.note{background:var(--pan);border-radius:12px;padding:12px 16px;font-size:15px;margin-top:14px;word-break:keep-all}
+.hint,.status{word-break:keep-all}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16em,100%),1fr));gap:14px 20px;max-width:760px;margin-top:16px}
+.form label,.lab{display:block;font-weight:700;margin-bottom:4px;white-space:nowrap}
+.form input{width:100%;box-sizing:border-box}
+.hint{margin:6px 0 0}
+h2{font-size:22px;margin:28px 0 8px}
+.modes{display:flex;flex-wrap:wrap;gap:10px}
+.modes label{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:700;white-space:nowrap;cursor:pointer;margin:0}
+.modes label:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.modes label:has(input:disabled){opacity:.45;cursor:default}
+.modes input{width:auto;min-height:0;margin:0}
+.box{margin-top:14px;max-width:760px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.status{margin:14px 0 0;font-weight:600}.status.err{color:var(--red)}
+.kst{font-weight:700;white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1 style="white-space:nowrap">결과 알림</h1>
+  <div class="row" style="gap:16px"><a href="./" class="sm" style="white-space:nowrap">검수 화면</a><a href="batch.html" class="sm" style="white-space:nowrap">일괄 점검</a></div>
+</div></header>
+<main class="band" style="padding-top:8px"><div class="wrap">
+  <p class="note">매일 자동 점검이 끝나면 결과(위반·확인 건수와 위반 매물 목록)를 휴대폰으로 받습니다. <b>메일</b>이나 <b>카카오톡</b> 중에서 고르세요. 사무소마다 따로 정하고, 대표 비밀번호가 있어야 바꿀 수 있습니다.</p>
+  <p class="status" id="status" aria-live="polite"></p>
+  <form id="who" class="form" autocomplete="off">
+    <div><label for="code">사용 코드</label><input id="code" placeholder="BP-XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false"></div>
+    <div><label for="pin">대표 비밀번호</label><input id="pin" type="password" autocomplete="off"><p class="sm mut hint">검수기 설정에서 "모든 PC에 저장"할 때 쓰는 비밀번호</p></div>
+    <div style="align-self:start;padding-top:26px"><button type="submit" id="load" class="pri">불러오기</button></div>
+  </form>
+  <section id="set" hidden>
+    <h2>받는 방법</h2>
+    <div class="modes" role="radiogroup" aria-label="받는 방법">
+      <label><input type="radio" name="mode" value="off"> 받지 않음</label>
+      <label><input type="radio" name="mode" value="mail"> 메일</label>
+      <label><input type="radio" name="mode" value="kakao" id="mKakao"> 카카오톡</label>
+    </div>
+    <div class="box" id="mailBox">
+      <label class="lab" for="mail">받을 메일 주소</label><input id="mail" type="email" inputmode="email" autocomplete="email" placeholder="예: office@gmail.com" style="width:100%;box-sizing:border-box">
+      <p class="sm mut hint">휴대폰 Gmail·네이버 메일 앱에 알림이 옵니다. 카카오톡으로 받을 때도 적어 두면, 카카오 연결이 풀렸을 때 메일로 대신 보냅니다.</p>
+    </div>
+    <div class="box" id="kakaoBox">
+      <p style="margin:0"><span class="lab" style="display:inline">카카오톡</span> <span class="kst" id="kst"></span></p>
+      <p class="sm mut hint" id="khint">결과가 카카오톡 "나와의 채팅"으로 옵니다. 알림 받을 사람이 자기 카카오 계정으로 로그인하고 "카카오톡 메시지 전송"에 동의하면 됩니다.</p>
+      <div class="btns" style="margin-top:10px"><button type="button" id="kgo">카카오톡 연결</button><button type="button" id="kdel" hidden>연결 끊기</button></div>
+    </div>
+    <div class="btns"><button type="button" id="save" class="pri">저장</button><button type="button" id="test">시험으로 보내기</button></div>
+    <p class="sm mut hint">"시험으로 보내기"는 저장한 방법으로 보냅니다.</p>
+  </section>
+</div></main>
+<script src="js/bridge.js?v=2.6.74"></script>
+<script src="js/office.js?v=2.6.74"></script>
+<script src="js/license.js?v=2.6.74"></script>
+<script src="js/notify.js?v=2.6.74"></script>
+<script src="js/notifypage.js?v=2.6.74"></script>
+</body>
+</html>

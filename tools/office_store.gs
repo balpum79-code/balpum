@@ -3,7 +3,8 @@
    - 시트에는 사무소별로 잠긴 값(그 사무소 사용 코드로 잠김)과 쓰기 확인값의 해시만 저장됩니다. 이 시트에서는 내용을 읽을 수 없습니다.
    - 사무소 설정 비밀번호를 잊은 사무소는 시트에서 그 줄을 지우면, 다음 저장 때 새 비밀번호를 정할 수 있습니다.
    - 비밀번호를 10번 틀리면 1시간 동안 그 사무소 저장을 막습니다.
-   배포: 배포 → 새 배포 → 유형 "웹 앱" → 다음 사용자로 실행 "나", 액세스 권한 "모든 사용자" */
+   배포: 배포 → 새 배포 → 유형 "웹 앱" → 다음 사용자로 실행 "나", 액세스 권한 "모든 사용자"
+   코드를 고친 뒤: 편집기에서 setup 함수를 한 번 실행(권한 허용) → 배포 → 배포 관리 → 연필 → 버전 "새 버전" → 배포(주소 그대로) */
 const SHEET = 'offices';
 const HEX64 = /^[0-9a-f]{64}$/;
 const BLOB = /^[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+$/;
@@ -36,6 +37,7 @@ function doGet(e) {
 }
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return json_({ ok: false, err: 'BODY' }); }
+  if (b.op && b.op !== 'put') return notifyPost_(b);
   const id = String(b.id || ''), auth = String(b.auth || ''), blob = String(b.blob || ''), na = b.newAuth ? String(b.newAuth) : '';
   if (b.op !== 'put' || !HEX64.test(id) || !HEX64.test(auth) || (na && !HEX64.test(na))) return json_({ ok: false, err: 'BAD' });
   if (blob.length > 45000 || !BLOB.test(blob)) return json_({ ok: false, err: 'BLOB' });
@@ -53,3 +55,135 @@ function doPost(e) {
     return json_({ ok: true, ver: ver });
   } finally { lock.releaseLock(); }
 }
+
+/* ── 자동 점검 결과 알림 (검수기 2.6.74) ─────────────────────────────
+   자동 점검이 끝나면 그 사무소가 고른 방법으로 결과를 보냄: 메일(이 계정 Gmail로 발송) 또는 카카오톡 "나에게 보내기"
+   - 알림 설정·카카오 연결은 스크립트 속성 'n:'+사무소id 에 보관(시트에는 남기지 않음)
+   - 설정 보기·바꾸기·시험·카카오 연결은 그 사무소 대표 비밀번호(사무소 설정 저장과 같은 확인값)가 있어야 함
+   - 결과 보내기(notify)는 사용 코드만 있으면 됨(자동 점검 PC) — 6시간에 6번까지
+   - 카카오: 스크립트 속성 KAKAO_REST_KEY(카카오 앱 REST API 키), KAKAO_SECRET(클라이언트 시크릿을 켰으면)을 대표가 직접 넣음
+     카카오 앱 설정: 카카오 로그인 켜기, Redirect URI = NOTIFY_REDIRECT, 동의항목 "카카오톡 메시지 전송", 플랫폼 Web 사이트 도메인 = https://balpum79-code.github.io */
+const NOTIFY_REDIRECT = 'https://balpum79-code.github.io/balpum/notify.html';
+const SITE = 'https://balpum79-code.github.io/balpum/';
+const MAIL_RE = /^[^\s@<>"',;]{1,64}@[^\s@<>"',;]{1,190}\.[A-Za-z]{2,24}$/;
+const LINK_OK = /^https:\/\/(fin\.land\.naver\.com|m\.land\.naver\.com|new\.land\.naver\.com|balpum79-code\.github\.io)\/[^\s"<>]*$/;
+function props_() { return PropertiesService.getScriptProperties(); }
+function nload_(id) { try { return JSON.parse(props_().getProperty('n:' + id) || '{}'); } catch (x) { return {}; } }
+function nsave_(id, o) { props_().setProperty('n:' + id, JSON.stringify(o)); }
+function boss_(id, auth) {
+  const cache = CacheService.getScriptCache(); const fk = 'f' + id; const fails = Number(cache.get(fk) || 0);
+  if (fails >= 10) return 'LOCKED';
+  const s = sheet_(); const r = find_(s, id); if (!r) return 'NOOFFICE';
+  const v = s.getRange(r, 1, 1, 2).getValues()[0];
+  if (String(v[1]) !== 'h' + hex_(auth)) { cache.put(fk, String(fails + 1), 3600); return 'AUTH'; }
+  cache.remove(fk); return '';
+}
+function esc_(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function clean_(lines) {
+  return (Array.isArray(lines) ? lines : []).slice(0, 60).map(function (l) {
+    const u = String((l && l.u) || ''); return { t: String((l && l.t) || '').replace(/\s+/g, ' ').slice(0, 160), u: LINK_OK.test(u) ? u : '' };
+  }).filter(function (l) { return l.t; });
+}
+/* 메일 */
+function msend_(n, title, lines, link) {
+  const foot = '매물광고 검수기 — 자동 점검이 끝나면 보내는 알림입니다. 그만 받으려면 검수기 "결과 알림"에서 받지 않음으로 바꾸세요.';
+  const body = title + '\n\n' + lines.map(function (x) { return '· ' + x.t + (x.u ? '\n  ' + x.u : ''); }).join('\n') + (lines.length ? '\n\n' : '') + '결과 보기(PC): ' + link + '\n\n' + foot;
+  const html = '<div style="font-family:sans-serif;font-size:15px;line-height:1.6"><p style="font-size:16px"><b>' + esc_(title) + '</b></p>'
+    + (lines.length ? '<ul style="padding-left:18px;margin:0 0 12px">' + lines.map(function (x) { return '<li>' + esc_(x.t) + (x.u ? ' <a href="' + esc_(x.u) + '">매물 보기</a>' : '') + '</li>'; }).join('') + '</ul>' : '')
+    + '<p><a href="' + esc_(link) + '">결과 보기(PC)</a></p><p style="color:#666;font-size:13px">' + esc_(foot) + '</p></div>';
+  try { MailApp.sendEmail({ to: n.e, subject: '[매물광고 검수기] ' + title, body: body, htmlBody: html, name: '매물광고 검수기' }); return ''; }
+  catch (x) { return 'MAIL'; }
+}
+/* 카카오톡 나에게 보내기 */
+function kkey_() { return String(props_().getProperty('KAKAO_REST_KEY') || '').trim(); }
+function ktoken_(payload) {
+  const sec = String(props_().getProperty('KAKAO_SECRET') || '').trim(); if (sec) payload.client_secret = sec;
+  const r = UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token', { method: 'post', payload: payload, muteHttpExceptions: true });
+  let j = {}; try { j = JSON.parse(r.getContentText()); } catch (x) {}
+  return { code: r.getResponseCode(), j: j };
+}
+function kaccess_(id, n) {
+  if (!n.kr) return '';
+  if (n.ka && Number(n.kx || 0) > Date.now() + 60000) return n.ka;
+  const t = ktoken_({ grant_type: 'refresh_token', client_id: kkey_(), refresh_token: n.kr });
+  if (t.code !== 200 || !t.j.access_token) {
+    if (t.code === 400 || t.code === 401) { n.kr = ''; n.ka = ''; n.kgone = new Date().toISOString(); nsave_(id, n); }
+    return '';
+  }
+  n.ka = t.j.access_token; n.kx = Date.now() + (Number(t.j.expires_in) || 3600) * 1000; if (t.j.refresh_token) n.kr = t.j.refresh_token; nsave_(id, n);
+  return n.ka;
+}
+function kshort_(title, lines) {
+  let t = title, k = 0;
+  for (let i = 0; i < lines.length; i++) { const add = '\n· ' + lines[i].t; if ((t + add).length > 180) break; t += add; k++; }
+  if (k < lines.length) t += '\n외 ' + (lines.length - k) + '건';
+  return t.slice(0, 200);
+}
+function ksend_(id, n, text, link) {
+  const at = kaccess_(id, n); if (!at) return 'KAKAO_RELOGIN';
+  const tpl = { object_type: 'text', text: text, link: { web_url: link, mobile_web_url: link }, button_title: '결과 보기' };
+  const r = UrlFetchApp.fetch('https://kapi.kakao.com/v2/api/talk/memo/default/send', { method: 'post', headers: { Authorization: 'Bearer ' + at }, payload: { template_object: JSON.stringify(tpl) }, muteHttpExceptions: true });
+  if (r.getResponseCode() === 200) return '';
+  if (r.getResponseCode() === 401) { n.ka = ''; n.kx = 0; nsave_(id, n); }
+  return 'KAKAO_' + r.getResponseCode();
+}
+function deliver_(id, n, title, lines, link) {
+  if (n.m === 'mail' && n.e) return msend_(n, title, lines, link);
+  if (n.m === 'kakao') {
+    const r = ksend_(id, n, kshort_(title, lines), link);
+    if (r && n.e) { const m = msend_(n, title + (r === 'KAKAO_RELOGIN' ? ' (카카오 연결이 풀려 메일로 보냅니다)' : ' (카카오톡 실패로 메일로 보냅니다)'), lines, link); return m ? r : ''; }
+    return r;
+  }
+  return 'OFF';
+}
+function notifyPost_(b) {
+  const op = String(b.op || ''), id = String(b.id || ''), auth = String(b.auth || '');
+  if (op === 'kdone') return kdone_(b);
+  if (!HEX64.test(id)) return json_({ ok: false, err: 'BAD' });
+  if (op === 'notify') return notify_(id, b);
+  if (!HEX64.test(auth)) return json_({ ok: false, err: 'BAD' });
+  const bad = boss_(id, auth); if (bad) return json_({ ok: false, err: bad });
+  const n = nload_(id);
+  const view = function () { return { ok: true, mode: n.m || 'off', mail: n.e || '', kakao: !!n.kr, kgone: n.kgone || '', kready: !!kkey_() }; };
+  if (op === 'nget') return json_(view());
+  if (op === 'nset') {
+    const m = String(b.mode || 'off'); if (['off', 'mail', 'kakao'].indexOf(m) < 0) return json_({ ok: false, err: 'BAD' });
+    const mail = String(b.mail || '').trim();
+    if ((mail && !MAIL_RE.test(mail)) || (m === 'mail' && !mail)) return json_({ ok: false, err: 'MAIL_BAD' });
+    if (m === 'kakao' && !n.kr) return json_({ ok: false, err: 'NOKAKAO' });
+    n.m = m; n.e = mail; n.t = new Date().toISOString(); nsave_(id, n);
+    return json_(view());
+  }
+  if (op === 'ntest') { const r = deliver_(id, n, '시험 알림 — 자동 점검이 끝나면 이렇게 결과가 옵니다', [], SITE + 'batch.html'); return json_({ ok: !r, err: r }); }
+  if (op === 'kstart') {
+    const key = kkey_(); if (!key) return json_({ ok: false, err: 'NOKEY' });
+    const st = Utilities.getUuid(); CacheService.getScriptCache().put('ks' + st, id, 900);
+    return json_({ ok: true, url: 'https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=' + encodeURIComponent(key) + '&redirect_uri=' + encodeURIComponent(NOTIFY_REDIRECT) + '&scope=talk_message&state=' + st });
+  }
+  if (op === 'kdel') { n.kr = ''; n.ka = ''; n.kx = 0; if (n.m === 'kakao') n.m = n.e ? 'mail' : 'off'; nsave_(id, n); return json_(view()); }
+  return json_({ ok: false, err: 'BAD' });
+}
+function kdone_(b) {
+  const st = String(b.state || ''), code = String(b.code || '');
+  if (!/^[0-9a-f-]{36}$/.test(st) || !code || code.length > 600) return json_({ ok: false, err: 'BAD' });
+  const cache = CacheService.getScriptCache(); const id = cache.get('ks' + st); if (!id) return json_({ ok: false, err: 'STATE' });
+  cache.remove('ks' + st);
+  if (!kkey_()) return json_({ ok: false, err: 'NOKEY' });
+  const t = ktoken_({ grant_type: 'authorization_code', client_id: kkey_(), redirect_uri: NOTIFY_REDIRECT, code: code });
+  if (t.code !== 200 || !t.j.refresh_token) return json_({ ok: false, err: 'KAKAO_TOKEN', why: String((t.j && (t.j.error_code || t.j.error)) || t.code).slice(0, 40) });
+  const n = nload_(id);
+  n.kr = t.j.refresh_token; n.ka = t.j.access_token || ''; n.kx = Date.now() + (Number(t.j.expires_in) || 3600) * 1000; n.kgone = ''; n.m = 'kakao'; n.t = new Date().toISOString(); nsave_(id, n);
+  const r = ksend_(id, n, '카카오톡 연결됐습니다 — 자동 점검이 끝나면 여기로 결과가 옵니다.', SITE + 'batch.html');
+  return json_({ ok: true, sent: !r, err: r });
+}
+function notify_(id, b) {
+  const n = nload_(id); if (!n.m || n.m === 'off') return json_({ ok: true, off: true });
+  const title = String(b.title || '').replace(/\s+/g, ' ').slice(0, 120); if (!title) return json_({ ok: false, err: 'BAD' });
+  const cache = CacheService.getScriptCache(); const ck = 'nl' + id; const cnt = Number(cache.get(ck) || 0);
+  if (cnt >= 6) return json_({ ok: false, err: 'LIMIT' });
+  cache.put(ck, String(cnt + 1), 21600);
+  const r = deliver_(id, n, title, clean_(b.lines), SITE + 'batch.html');
+  return json_({ ok: !r, err: r, mode: n.m });
+}
+/* 편집기에서 한 번 실행 → 메일 보내기·외부 연결(카카오) 권한 허용 창이 뜸 */
+function setup() { MailApp.getRemainingDailyQuota(); PropertiesService.getScriptProperties().getKeys(); UrlFetchApp.getRequest('https://kauth.kakao.com/oauth/token'); }
