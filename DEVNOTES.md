@@ -496,3 +496,8 @@
 - 조회: `ned/data/getLandUseAttr`(JSONP callback) + `ned/wfs/getLandUseWFS`(typename dt_d154, 확인서와 같은 긴 이름). 키·결과는 저장하지 않음, 저장소에 키 없음(키는 「발품 업무」 스크립트 속성 VWORLD_KEY).
 - 칸 나누기(용도지역·지구·구역, 도시·군계획시설, 지구단위계획 등, 허가구역, 그 밖의)는 「발품 업무」 쪽 코드(luse.js)에서 한다.
 - 메시지에 `ext:true, dong, ho`가 있으면 공적장부 추가 조회도 함(`r.ext`): 토지특성 getLandCharacteristics(지목·면적), 개별공시지가 getIndvdLandPriceAttr(가장 최근 stdrYear·stdrMt), 공동주택가격 getApartHousingPriceAttr(hoNm, dongNm '102동' 모양 — 같은 호가 여러 줄이라 가격이 하나로 모일 때만), 개별주택가격 getIndvdHousingPriceAttr(housePc), 위반건축물 getBldgisSpceWFS(violt_bild). 올해 자료가 없으면(공시 전) 작년 것.
+
+## 별도 앱: 발품 업무 설치 껍데기 (`work/`, 2026-12-17)
+- 대표 업무용 웹앱(구글 앱스 스크립트, 접속 코드·대표 승인 필요)을 휴대폰에 '앱 설치'할 수 있게 화면 가득 iframe으로 띄우는 껍데기. 범위는 `work/`만, 업무 자료는 이 저장소·캐시에 두지 않는다.
+- 앱스 스크립트 쪽 `doGet`에 `setXFrameOptionsMode(ALLOWALL)`이 있어야 들어간다. 초대 주소 `work/?k=코드`의 `k`는 iframe 주소로 넘기고 이 페이지 주소창에서는 지운다.
+- 안드로이드는 [앱 설치](beforeinstallprompt), 아이폰은 공유 → 홈 화면에 추가 안내만. 화면을 고치면 `work/sw.js`의 캐시 이름(`work-v1`) 숫자를 올린다.

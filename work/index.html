@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2126">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="발품 업무">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>발품 업무</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;background:#1f2126;font:15px/1.5 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+#app{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top,0px);width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;background:#f3f2ee}
+#inst{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9;display:none;background:#1f2126;color:#fff;border-radius:16px;padding:14px 14px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:520px;margin:0 auto}
+#inst b{display:block;font-size:16px;margin-bottom:4px;white-space:nowrap}
+#inst p{margin:0 0 10px;color:#d6d7db;font-size:13.5px;word-break:keep-all}
+#inst .row{display:flex;gap:8px}
+#inst button{flex:none;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:800;white-space:nowrap;cursor:pointer}
+#inst .go{background:#ffc21a;color:#1f2126}
+#inst .no{background:transparent;color:#fff;border:1px solid #555}
+</style>
+</head>
+<body>
+<iframe id="app" title="발품 업무" allow="clipboard-read; clipboard-write; camera; geolocation; fullscreen"></iframe>
+<div id="inst" role="dialog" aria-label="앱 설치"><b id="it">휴대폰에 앱으로 설치</b><p id="ip"></p><div class="row"><button class="go" id="ig">앱 설치</button><button class="no" id="in">나중에</button></div></div>
+<script>
+(function(){
+ // 「발품 업무」(구글 앱스 스크립트)를 화면 가득 띄우는 껍데기. 접속 코드·승인은 앱 안에서 그대로.
+ var APP='https://script.google.com/macros/s/AKfycbySAcFISut_mV-KkUalZnNvPvfOO96_7q3TscioN656F798UjCHKU1kV27m8KqgiWM/exec';
+ var q=new URLSearchParams(location.search),k=(q.get('k')||'').replace(/[^A-Za-z0-9]/g,'');
+ document.getElementById('app').src=APP+(k?'?k='+k:'');
+ if(k){try{history.replaceState(null,'',location.pathname)}catch(e){}}
+ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+ var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document);
+ var box=document.getElementById('inst'),ev=null,KEY='work-inst-later';
+ function later(){try{return Number(localStorage.getItem(KEY)||0)>Date.now()}catch(e){return false}}
+ function show(kind){if(standalone||later())return;
+  if(kind==='ios'){document.getElementById('ip').innerHTML='아이폰은 애플 정책상 이 방법으로만 설치됩니다: 아래 <b style="display:inline">공유 단추(□↑)</b> → <b style="display:inline">홈 화면에 추가</b>. 그러면 주소창 없이 앱처럼 열립니다.';document.getElementById('ig').style.display='none';document.getElementById('in').textContent='닫기'}
+  else document.getElementById('ip').textContent='설치하면 앱 목록에 「발품 업무」가 생기고, 주소창 없이 앱처럼 바로 열립니다.';
+  box.style.display='block'}
+ addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;show('android')});
+ addEventListener('appinstalled',function(){box.style.display='none'});
+ if(ios)setTimeout(function(){show('ios')},1500);
+ document.getElementById('ig').onclick=function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;box.style.display='none'})};
+ document.getElementById('in').onclick=function(){box.style.display='none';try{localStorage.setItem(KEY,String(Date.now()+3*86400000))}catch(e){}};
+})();
+</script>
+</body>
+</html>
