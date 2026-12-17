@@ -493,3 +493,4 @@
 - 받는 메시지: `{t:'luse', id, pnu(19자리), key}` — *.googleusercontent.com · script.google.com · localhost 에서 온 것만. 돌려주는 것: `{t:'luse', id, rows:[[코드,이름,포함1/저촉2/접함3,등록일,...]], total, wfs:{codes,names,cf}}` 또는 `{err:'KEY'|'FAIL'|'TIMEOUT'|'PNU'|'NOKEY'}`.
 - 조회: `ned/data/getLandUseAttr`(JSONP callback) + `ned/wfs/getLandUseWFS`(typename dt_d154, 확인서와 같은 긴 이름). 키·결과는 저장하지 않음, 저장소에 키 없음(키는 「발품 업무」 스크립트 속성 VWORLD_KEY).
 - 칸 나누기(용도지역·지구·구역, 도시·군계획시설, 지구단위계획 등, 허가구역, 그 밖의)는 「발품 업무」 쪽 코드(luse.js)에서 한다.
+- 메시지에 `ext:true, dong, ho`가 있으면 공적장부 추가 조회도 함(`r.ext`): 토지특성 getLandCharacteristics(지목·면적), 개별공시지가 getIndvdLandPriceAttr(가장 최근 stdrYear·stdrMt), 공동주택가격 getApartHousingPriceAttr(hoNm, dongNm '102동' 모양 — 같은 호가 여러 줄이라 가격이 하나로 모일 때만), 개별주택가격 getIndvdHousingPriceAttr(housePc), 위반건축물 getBldgisSpceWFS(violt_bild). 올해 자료가 없으면(공시 전) 작년 것.

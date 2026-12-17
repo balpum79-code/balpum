@@ -7,7 +7,8 @@
    - 「발품 업무」(구글 Apps Script 웹 앱)가 이 페이지를 숨은 창으로 열고, 필지 번호(PNU)와 브이월드 인증키를 메시지로 보냄.
    - 브이월드 인증키는 서비스 URL https://balpum79-code.github.io 로 등록돼 있어 이 주소에서만 조회됨 → 여기서 대신 조회해 돌려줌.
    - 키·결과는 이 페이지에 저장하지 않음(저장소에도 키 없음). 구글 Apps Script 화면과 이 컴퓨터(localhost 시험)에서 온 요청만 받음.
-   - 조회: 토지이용계획 속성(getLandUseAttr: 코드·포함/저촉/접함·등록일) + 토지이용계획 WFS(getLandUseWFS: 확인서와 같은 긴 이름) */
+   - 조회: 토지이용계획 속성(getLandUseAttr: 코드·포함/저촉/접함·등록일) + 토지이용계획 WFS(getLandUseWFS: 확인서와 같은 긴 이름)
+   - ext가 있으면 공적장부 추가: 토지특성(지목·면적) · 개별공시지가 · 공동주택가격(동·호) / 개별주택가격 · 위반건축물(GIS건물통합정보 violt_bild) */
 (function(){
  var DOMAIN='https://balpum79-code.github.io';
  function allowed(o){return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o)||o==='https://script.google.com'||/^http:\/\/localhost(:\d+)?$/.test(o)}
@@ -36,13 +37,49 @@
   if(w.ok&&w.ok.features&&w.ok.features[0]){var p=w.ok.features[0].properties||{};wfs={codes:p.prpos_area_dstrc_code_list||'',names:p.prpos_area_dstrc_nm_list||'',cf:p.cnflc_at_list||''}}
   return {rows:rows,total:total,wfs:wfs,wfsErr:w.err||''};
  }
+ // 공적장부 추가 조회(2026-12-17): 토지특성(지목·면적) · 개별공시지가 · 공동주택가격 · 개별주택가격 · 위반건축물(GIS건물통합정보)
+ // 올해 자료가 아직 없으면(공시 전) 작년 것
+ async function ext(pnu,key,dong,ho){
+  var k=encodeURIComponent(key),d=encodeURIComponent(DOMAIN),Y=new Date().getFullYear(),out={};
+  async function data(op,extra){
+   for(var y=Y;y>=Y-1;y--){
+    var r=await jp('https://api.vworld.kr/ned/data/'+op+'?pnu='+pnu+'&format=json&numOfRows=100&pageNo=1&stdrYear='+y+(extra||'')+'&callback=__CB__&key='+k+'&domain='+d);
+    if(r.err)return {err:r.err};
+    var o=r.ok||{},key0=Object.keys(o)[0],f=((o[key0]||{}).field)||[];if(!Array.isArray(f))f=[f];
+    if(f.length)return {rows:f,year:y};
+   }
+   return {rows:[]};
+  }
+  var lc=await data('getLandCharacteristics');
+  if(lc.rows&&lc.rows.length){var a=lc.rows[0];out.land={jimok:a.lndcgrCodeNm||'',area:a.lndpclAr||'',year:a.stdrYear||lc.year}}
+  var lp=await data('getIndvdLandPriceAttr');
+  if(lp.rows&&lp.rows.length){var b=lp.rows.slice().sort(function(x,y){return (String(y.stdrYear)+String(y.stdrMt).padStart(2,'0')).localeCompare(String(x.stdrYear)+String(x.stdrMt).padStart(2,'0'))})[0];out.jiga={price:b.pblntfPclnd||'',year:b.stdrYear||'',mt:b.stdrMt||'',de:b.pblntfDe||''}}
+  if(ho){
+   var hn=String(ho).replace(/[^0-9A-Za-z]/g,''),dn=String(dong||'').replace(/\s/g,'');
+   var ap=await data('getApartHousingPriceAttr','&hoNm='+encodeURIComponent(hn));
+   if(ap.rows&&ap.rows.length){var dd=dn.replace(/동$/,'');
+    var m=ap.rows.filter(function(x){var xd=String(x.dongNm||'').replace(/\s/g,'').replace(/동$/,'');return !dd||!xd||xd===dd});
+    // 같은 호가 여러 번 나오기도 함 → 가격이 하나로 모이면 그 값, 동을 몰라 값이 갈리면 비움
+    var pcs={};m.forEach(function(x){if(x.pblntfPc)pcs[x.pblntfPc]=x});var ks=Object.keys(pcs);
+    if(ks.length===1){var x=pcs[ks[0]];out.apt={price:ks[0],year:x.stdrYear||ap.year,dong:x.dongNm||'',ho:x.hoNm||'',area:x.prvuseAr||''}}
+    else if(ks.length>1)out.aptMany=ks.length}
+  }else{
+   var ih=await data('getIndvdHousingPriceAttr');
+   if(ih.rows&&ih.rows.length){var c=ih.rows[0];out.house={price:c.housePc||c.pblntfPc||'',year:c.stdrYear||ih.year}}
+  }
+  var v=await jp('https://api.vworld.kr/ned/wfs/getBldgisSpceWFS?typename=dt_d010&pnu='+pnu+'&maxFeatures=200&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:__CB__&key='+k+'&domain='+d);
+  if(v.ok&&Array.isArray(v.ok.features))out.bld=v.ok.features.map(function(f){var p=f.properties||{};return {dong:String(p.dong_nm||'').trim(),nm:String(p.buld_nm||'').trim(),viol:p.violt_bild==null?'':String(p.violt_bild).trim().toUpperCase(),bid:String(p.buld_idntfc_no||'')}});
+  return out;
+ }
  addEventListener('message',function(e){
   if(!allowed(e.origin))return;
   var m=e.data||{};if(m.t!=='luse')return;
   var reply=function(o){o.t='luse';o.id=m.id;try{e.source.postMessage(o,e.origin)}catch(err){}};
   if(!/^\d{19}$/.test(String(m.pnu||'')))return reply({err:'PNU'});
   if(!/^[A-Za-z0-9-]{20,64}$/.test(String(m.key||'')))return reply({err:'NOKEY'});
-  lookup(String(m.pnu),String(m.key)).then(reply,function(err){reply({err:'FAIL',msg:String(err&&err.message||err).slice(0,200)})});
+  lookup(String(m.pnu),String(m.key)).then(async function(r){
+   if(!r.err&&m.ext){try{r.ext=await ext(String(m.pnu),String(m.key),String(m.dong||'').slice(0,20),String(m.ho||'').slice(0,10))}catch(err){r.ext={err:String(err&&err.message||err).slice(0,200)}}}
+   reply(r)},function(err){reply({err:'FAIL',msg:String(err&&err.message||err).slice(0,200)})});
  });
  if(window.parent&&window.parent!==window)window.parent.postMessage({t:'luse-ready'},'*');
 })();
