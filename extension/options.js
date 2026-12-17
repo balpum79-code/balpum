@@ -111,7 +111,7 @@ $('#ntSave').addEventListener('click',async()=>{const code=ntReady();if(!code||!
   $('#ntSave').disabled=true;ntMsg('저장하는 중…');
   const r=await nfBoss('nset',code,PINV,{mail_on:p.mail,kakao_on:p.kakao,mail});$('#ntSave').disabled=false;
   if(!r||!r.ok){ntMsg(nfErrText(r&&r.err),true);return;}ntShow(r);
-  ntMsg(!p.mail&&!p.kakao?'저장했습니다 — 휴대폰으로 받지 않습니다.':'저장했습니다 — 자동 점검이 끝나면 '+(p.mail&&p.kakao?'메일과 카카오톡으로':p.mail?'메일로':'카카오톡으로')+' 보냅니다.');});
+  ntMsg(!p.mail&&!p.kakao?'저장했습니다 — 휴대폰으로 받지 않습니다.':'저장했습니다 — 자동 점검이 끝나면 '+(p.mail&&p.kakao?'메일과 카카오톡으로':p.mail?'메일로':'카카오톡으로')+' 보냅니다.'+(p.kakao&&!p.mail?' 카카오톡은 나와의 채팅이라 알림이 울리지 않습니다.':''));});
 $('#ntTest').addEventListener('click',async()=>{const code=ntReady();if(!code||!NT)return;$('#ntTest').disabled=true;ntMsg('보내는 중…');
   const r=await nfBoss('ntest',code,PINV);$('#ntTest').disabled=false;
   if(r&&r.ok)ntMsg('보냈습니다. '+(r.via||[]).map(v=>v==='kakao'?'카카오톡 "나와의 채팅"':'메일함').join('과 ')+'을 확인해 주세요.'+(r.part?' (일부는 보내지 못했습니다 — '+nfErrText(r.part)+')':''),!!r.part);
