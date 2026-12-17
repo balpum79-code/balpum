@@ -487,3 +487,9 @@
 - 검수기와 무관한 대표 업무용 앱(중개대상물 확인·설명서 ⑤ 대중교통·교육시설 자동 찾기). 설치형(PWA): `ipji/manifest.webmanifest`·`ipji/sw.js`·아이콘을 자체로 가지며 범위는 `ipji/`만.
 - 서버: 대표 계정 Apps Script 「발품 입지조건」 웹 앱(액세스 '모든 사용자', 접속 코드 APP_TOKEN 필수 — 코드 없으면 아무것도 조회 안 됨). 키·접속 코드는 저장소에 없고, 접속 코드는 각 기기에서 처음 한 번 입력.
 - 화면(`ipji/index.html`)을 고치면 `ipji/sw.js`의 캐시 이름(`ipji-v1`) 숫자를 올린다.
+
+## 별도: 토지이용계획 조회 중계 (`tools/luse.html`, 2026-12-17)
+- 「발품 업무」(대표 계정 Apps Script 웹 앱) 확인설명서 ③ 자동 채우기용. 브이월드 인증키가 서비스 URL https://balpum79-code.github.io 로 등록돼 있어 그 주소에서만 조회되므로, 이 페이지를 숨은 창(iframe)으로 열어 대신 조회한다.
+- 받는 메시지: `{t:'luse', id, pnu(19자리), key}` — *.googleusercontent.com · script.google.com · localhost 에서 온 것만. 돌려주는 것: `{t:'luse', id, rows:[[코드,이름,포함1/저촉2/접함3,등록일,...]], total, wfs:{codes,names,cf}}` 또는 `{err:'KEY'|'FAIL'|'TIMEOUT'|'PNU'|'NOKEY'}`.
+- 조회: `ned/data/getLandUseAttr`(JSONP callback) + `ned/wfs/getLandUseWFS`(typename dt_d154, 확인서와 같은 긴 이름). 키·결과는 저장하지 않음, 저장소에 키 없음(키는 「발품 업무」 스크립트 속성 VWORLD_KEY).
+- 칸 나누기(용도지역·지구·구역, 도시·군계획시설, 지구단위계획 등, 허가구역, 그 밖의)는 「발품 업무」 쪽 코드(luse.js)에서 한다.

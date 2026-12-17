@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>토지이용계획 조회 중계</title></head>
+<body>
+<p style="font:14px sans-serif;color:#666">「발품 업무」가 숨은 창으로 쓰는 토지이용계획 조회 중계 페이지입니다.</p>
+<script>
+/* 토지이용계획 조회 중계 (2026-12-17)
+   - 「발품 업무」(구글 Apps Script 웹 앱)가 이 페이지를 숨은 창으로 열고, 필지 번호(PNU)와 브이월드 인증키를 메시지로 보냄.
+   - 브이월드 인증키는 서비스 URL https://balpum79-code.github.io 로 등록돼 있어 이 주소에서만 조회됨 → 여기서 대신 조회해 돌려줌.
+   - 키·결과는 이 페이지에 저장하지 않음(저장소에도 키 없음). 구글 Apps Script 화면과 이 컴퓨터(localhost 시험)에서 온 요청만 받음.
+   - 조회: 토지이용계획 속성(getLandUseAttr: 코드·포함/저촉/접함·등록일) + 토지이용계획 WFS(getLandUseWFS: 확인서와 같은 긴 이름) */
+(function(){
+ var DOMAIN='https://balpum79-code.github.io';
+ function allowed(o){return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o)||o==='https://script.google.com'||/^http:\/\/localhost(:\d+)?$/.test(o)}
+ function jp(url,ms){return new Promise(function(res){
+  var cb='__l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),s=document.createElement('script'),done=false,t;
+  function fin(d){if(done)return;done=true;clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove();res(d)}
+  window[cb]=function(j){fin({ok:j})};
+  // 키가 틀리면 브이월드가 콜백 없이 오류만 돌려줌 → 불러온 뒤 콜백이 안 불리면 키 문제로 봄
+  s.onload=function(){setTimeout(function(){fin({err:'KEY'})},0)};s.onerror=function(){fin({err:'FAIL'})};
+  t=setTimeout(function(){fin({err:'TIMEOUT'})},ms||15000);
+  s.src=url.replace('__CB__',cb);document.head.appendChild(s)})}
+ async function lookup(pnu,key){
+  var k=encodeURIComponent(key),d=encodeURIComponent(DOMAIN),rows=[],total=0;
+  for(var pg=1;pg<=5;pg++){
+   var r=await jp('https://api.vworld.kr/ned/data/getLandUseAttr?pnu='+pnu+'&format=json&numOfRows=100&pageNo='+pg+'&callback=__CB__&key='+k+'&domain='+d);
+   if(r.err)return {err:r.err};
+   var L=(r.ok&&r.ok.landUses)||null;
+   if(!L){var msg=JSON.stringify(r.ok||{}).slice(0,200);return {err:'FORMAT',msg:msg}}
+   var f=L.field||[];if(!Array.isArray(f))f=[f];
+   total=Number(L.totalCount)||0;
+   f.forEach(function(x){rows.push([x.prposAreaDstrcCode||'',x.prposAreaDstrcCodeNm||'',String(x.cnflcAt||''),x.registDt||'',x.ldCodeNm||'',x.mnnmSlno||'',String(x.regstrSeCode||'')])});
+   if(rows.length>=total||!f.length)break;
+  }
+  var w=await jp('https://api.vworld.kr/ned/wfs/getLandUseWFS?typename=dt_d154&pnu='+pnu+'&maxFeatures=5&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:__CB__&key='+k+'&domain='+d);
+  var wfs=null;
+  if(w.ok&&w.ok.features&&w.ok.features[0]){var p=w.ok.features[0].properties||{};wfs={codes:p.prpos_area_dstrc_code_list||'',names:p.prpos_area_dstrc_nm_list||'',cf:p.cnflc_at_list||''}}
+  return {rows:rows,total:total,wfs:wfs,wfsErr:w.err||''};
+ }
+ addEventListener('message',function(e){
+  if(!allowed(e.origin))return;
+  var m=e.data||{};if(m.t!=='luse')return;
+  var reply=function(o){o.t='luse';o.id=m.id;try{e.source.postMessage(o,e.origin)}catch(err){}};
+  if(!/^\d{19}$/.test(String(m.pnu||'')))return reply({err:'PNU'});
+  if(!/^[A-Za-z0-9-]{20,64}$/.test(String(m.key||'')))return reply({err:'NOKEY'});
+  lookup(String(m.pnu),String(m.key)).then(reply,function(err){reply({err:'FAIL',msg:String(err&&err.message||err).slice(0,200)})});
+ });
+ if(window.parent&&window.parent!==window)window.parent.postMessage({t:'luse-ready'},'*');
+})();
+</script>
+</body></html>
