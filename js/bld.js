@@ -153,6 +153,8 @@ function bldMains(title,adDong,P){let c=title.filter(t=>!/부속/.test(t.mainAtc
   if(c.length>1&&P&&/^(biz|office)$/.test(String(P.type||''))){const nr=c.filter(t=>!/공동주택|아파트|연립|다세대|오피스텔|단독주택|다가구/.test([t.mainPurpsCdNm,t.etcPurps].join(' ')));if(nr.length===1)return nr;}
   return c;}
 function bldUseCls(s){s=String(s||'');const c=new Set();
+  /* 공공데이터의 "기타제1종근린생활시설" 등은 종을 정하지 않은 코드 — 대장 열람본에는 "근린생활시설"로만 나옴(2.6.98 이안더부천 단지내상가 4호). 종을 가리지 않는 근린생활시설로 봄 */
+  s=s.replace(/기타\s*제?\s*[12]\s*종\s*근린\s*생활\s*시설/g,'근린생활시설');
   if(/아파트|연립|다세대|기숙사|공동주택/.test(s))c.add('공동');if(/단독주택|다가구|다중주택|공관/.test(s))c.add('단독');
   if(/오피스텔|업무시설/.test(s))c.add('업무');
   if(/제\s*1\s*종\s*근린|1종\s*근(?:린|생)/.test(s))c.add('근생1');if(/제\s*2\s*종\s*근린|2종\s*근(?:린|생)/.test(s))c.add('근생2');
