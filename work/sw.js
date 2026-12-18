@@ -1,5 +1,5 @@
 // 「발품 업무」 앱 껍데기: 이 폴더 파일만 저장(업무 자료는 저장하지 않음)
-const C = 'work-v1';
+const C = 'work-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-mask-192.png', './icon-mask-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));

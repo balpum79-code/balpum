@@ -8,7 +8,8 @@
    - 브이월드 인증키는 서비스 URL https://balpum79-code.github.io 로 등록돼 있어 이 주소에서만 조회됨 → 여기서 대신 조회해 돌려줌.
    - 키·결과는 이 페이지에 저장하지 않음(저장소에도 키 없음). 구글 Apps Script 화면과 이 컴퓨터(localhost 시험)에서 온 요청만 받음.
    - 조회: 토지이용계획 속성(getLandUseAttr: 코드·포함/저촉/접함·등록일) + 토지이용계획 WFS(getLandUseWFS: 확인서와 같은 긴 이름)
-   - ext가 있으면 공적장부 추가: 토지특성(지목·면적) · 개별공시지가 · 공동주택가격(동·호) / 개별주택가격 · 위반건축물(GIS건물통합정보 violt_bild) */
+   - ext가 있으면 공적장부 추가: 토지특성(지목·면적) · 개별공시지가 · 공동주택가격(동·호) / 개별주택가격 · 위반건축물(GIS건물통합정보 violt_bild)
+   - op:'broker' = 공동중개 상대 사무소 찾기(부동산중개업사무소정보조회, 2026-12-18) */
 (function(){
  var DOMAIN='https://balpum79-code.github.io';
  function allowed(o){return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o)||o==='https://script.google.com'||/^http:\/\/localhost(:\d+)?$/.test(o)}
@@ -71,10 +72,30 @@
   if(v.ok&&Array.isArray(v.ok.features))out.bld=v.ok.features.map(function(f){var p=f.properties||{};return {dong:String(p.dong_nm||'').trim(),nm:String(p.buld_nm||'').trim(),viol:p.violt_bild==null?'':String(p.violt_bild).trim().toUpperCase(),bid:String(p.buld_idntfc_no||'')}});
   return out;
  }
+ // 공동중개 상대 사무소 찾기(2026-12-18): 부동산중개업사무소정보조회(getEBOfficeInfo) — 시군구 코드 + 상호 또는 대표자 이름. 결과는 저장하지 않음
+ async function broker(m){
+  var k=encodeURIComponent(m.key),d=encodeURIComponent(DOMAIN),rows=[],raw='';
+  var lds=String(m.ld||'').split(',').filter(function(x){return /^\d{5}$/.test(x)}).slice(0,6);
+  if(!lds.length)return {err:'LD'};
+  var nm=String(m.name||'').trim().slice(0,40),ceo=String(m.ceo||'').trim().slice(0,20),reg=String(m.reg||'').trim().slice(0,30);
+  for(var i=0;i<lds.length;i++){
+   var q='ldCode='+lds[i]+(nm?'&bsnmCmpnm='+encodeURIComponent(nm):'')+(ceo?'&brkrNm='+encodeURIComponent(ceo):'')+(reg?'&jurirno='+encodeURIComponent(reg):'');
+   var r=await jp('https://api.vworld.kr/ned/data/getEBOfficeInfo?'+q+'&format=json&numOfRows=50&pageNo=1&callback=__CB__&key='+k+'&domain='+d);
+   if(r.err)return {err:r.err};
+   var o=r.ok||{},k0=Object.keys(o)[0],b=(k0&&o[k0])||{},f=b.field||[];if(!Array.isArray(f))f=[f];
+   if(!b.field&&!raw)raw=JSON.stringify(o).slice(0,400);
+   f.slice(0,50).forEach(function(x){var y={};Object.keys(x||{}).forEach(function(kk){y[kk]=String(x[kk]==null?'':x[kk]).slice(0,200)});rows.push(y)});
+  }
+  return {rows:rows,raw:raw};
+ }
  addEventListener('message',function(e){
   if(!allowed(e.origin))return;
   var m=e.data||{};if(m.t!=='luse')return;
   var reply=function(o){o.t='luse';o.id=m.id;try{e.source.postMessage(o,e.origin)}catch(err){}};
+  if(m.op==='broker'){
+   if(!/^[A-Za-z0-9-]{20,64}$/.test(String(m.key||'')))return reply({err:'NOKEY'});
+   broker(m).then(reply,function(err){reply({err:'FAIL',msg:String(err&&err.message||err).slice(0,200)})});return;
+  }
   if(!/^\d{19}$/.test(String(m.pnu||'')))return reply({err:'PNU'});
   if(!/^[A-Za-z0-9-]{20,64}$/.test(String(m.key||'')))return reply({err:'NOKEY'});
   lookup(String(m.pnu),String(m.key)).then(async function(r){
