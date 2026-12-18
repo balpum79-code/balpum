@@ -241,9 +241,9 @@ function bldJudge(P,D,x){
     let ex=D.expos.filter(e=>/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1');if(adDong)ex=ex.filter(e=>!e.dongNm||bldDongNo(e.dongNm)===adDong);
     /* 호수를 알면 그 호실과 바로 대조(제프로 비교 12.14 — 같은 층 다른 호실 면적과 맞아 통과되던 것) */
     const hoAd=bldHoOf(x);const hu=hoAd?ex.filter(e=>bldHoSame(e.hoNm,hoAd)):[];
+    /* "일부" 임대(예: "1층 107호 일부", "단지내상가 6호 일부")는 그 호실보다 작게 쓰는 게 맞음 — 호수를 대장에서 못 찾아도 같은 층 호실보다 작으면 통과(2.6.94) */
+    const part=/일부/.test([(x&&x.ho)||'',(x&&x.fields&&x.fields['소재지'])||'',(x&&x.title)||'',(x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''].join(' '));
     if(hu.length){const hv=[...new Set(hu.map(e=>bldNum(e.area)).filter(v=>v))];
-      /* "일부" 임대(예: "1층 107호 일부")는 그 호실보다 작게 쓰는 게 맞음 */
-      const part=/일부/.test([(x&&x.ho)||'',(x&&x.fields&&x.fields['소재지'])||'',(x&&x.title)||'',(x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''].join(' '));
       const okPart=part&&hv.some(v=>av<v-0.1);const ok=okPart||hv.some(v=>Math.abs(v-av)<=0.1);
       rows.push({k:'전용면적('+hoAd+'호)',ad:av+'㎡',reg:hv.map(v=>v+'㎡').join(', ')+' (전유부 '+hoAd+'호)'+(okPart?' — "일부" 임대':''),j:okPart?'참고':ok?'같음':'다름',id:'R8',bk:BK+'#'+hoAd,av:String(av)});
       /* 공급·계약면적: 전유 + 공용(그 호실 몫). 대장 공용에는 지하주차장 등 기타공용까지 들어 있어 "주차장 뺀 공용"과 "공용 전체" 둘 다와 비교 (제프로 비교 12.15) */
@@ -256,7 +256,7 @@ function bldJudge(P,D,x){
     else{
     const onFl=fl!=null?ex.filter(e=>bldNum(e.flrNo)===fl&&!/지하/.test(e.flrGbCdNm||'')):ex;const pool=onFl.length?onFl:ex;
     const vals=[...new Set(pool.map(e=>bldNum(e.area)).filter(v=>v))].sort((a,b)=>a-b);
-    if(vals.length){const ok=vals.some(v=>Math.abs(v-av)<=0.05);rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':''),j:ok?'같음':'다름',id:'R8',bk:BK+'#f'+(fl==null?'':fl),av:String(av)});
+    if(vals.length){const okPart=part&&vals.some(v=>av<v-0.1);const ok=okPart||vals.some(v=>Math.abs(v-av)<=0.05);rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':'')+(okPart?' — "일부" 임대':''),j:okPart?'참고':ok?'같음':'다름',id:'R8',bk:BK+'#f'+(fl==null?'':fl),av:String(av)});
       if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'광고한 전용면적과 같은 호실이 대장 데이터에 없습니다'+(onFl.length&&fl!=null?' ('+fl+'층)':''),d:'광고 '+av+'㎡ / 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적)',fine:300,fix:'집합건축물대장(전유부)의 해당 호실 전용면적으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지도 확인하세요.'+CHK,bk:BK+'#f'+(fl==null?'':fl),av:String(av)});}
     }
   }
