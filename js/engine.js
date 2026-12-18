@@ -692,8 +692,12 @@ function check(text,S,forceType){
   // 위반건축물 항목 비어 있음 (부동산뱅크 형식)
   const isVilla=T==='apt'&&/연립|다세대|빌라/.test((P.f.kindv?P.f.kindv.v:'')+' '+uv+' '+t.slice(0,200));
   if((T==='house'||T==='multi'||T==='biz'||isVilla)&&/^(거래유형|매매가|보증금)\t/m.test(t)&&!/위반\s*건축물/.test(t))add({id:'B4w',lv:'r',cat:'명시사항',t:'위반건축물 여부를 선택하지 않았습니다',b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시) — 2026 국토부 점검: 위반건축물 누락 다수 적발',fix:'건축물대장 위반사항란을 확인하고 부동산뱅크 "위반 건축물 여부"를 선택하세요. 해당되면 반드시 "해당됨".'});
+  /* 분양권(2.6.91): 건축물대장이 아직 없어 대장의 지번이 없음 — 분양계약서·입주자 모집공고의 대지위치(○○동 68-4, ○○지구 B2블록)를 어디든 적었으면 통과 */
+  if(P.presale){const av0=P.f.addr?String(P.f.addr.v||''):'';const dn=(av0.match(/([가-힣0-9]+(?:동|리|가))\s*$/)||[])[1];
+    const site=/\d+\s*(?:번지\s*)?일원|(?:지구|택지)\s*[A-Za-z]?\s*-?\s*\d+\s*(?:블록|BL)|[A-Za-z]\s*-?\s*\d+\s*(?:블록|BL)\b|\d+\s*블록|대지\s*위치/i.test(t)||(dn&&new RegExp(esc(dn)+'\\s*\\d+(?:-\\d+)?').test(t));
+    if(site){for(let k=out.length-1;k>=0;k--)if(out[k].id==='B1b')out.splice(k,1);}}
   if(P.presale||P.redev)for(const o of out){
-    if(P.presale&&o.id==='B1b'){o.lv='w';o.t+=' (분양권 — 대지 지번 확인)';}
+    if(P.presale&&o.id==='B1b'){o.lv='w';o.t='분양권 — 대지위치(지번이나 블록)를 적으세요';o.b='명시사항 고시 제6조1호 (주택은 지번·동·층수 — 고시는 건축물대장 소재지 기준이고, 분양권은 대장이 아직 없음)';o.fix='분양권은 건축물대장이 없어 대장 지번이 없습니다. 분양계약서나 입주자 모집공고의 "대지위치"(예: ○○동 68-4, ○○지구 B2블록)를 단지명·동·층과 함께 매물 브리핑(상세설명)에 적으세요. 그러면 이 지적은 사라집니다.';}
     if(P.redev&&o.lv==='v'&&/^(B1b|B1e|B2|B6|B8|B9|B10|B12)$/.test(o.id)){o.lv='w';o.t='재개발 물건 — '+o.t;o.fix=(o.fix||'')+' 멸실 전 건물이면 지금 건물 기준으로 쓰고, 멸실됐으면 토지(지목·면적)로 쓰세요.';}
   }
   out.sort((a,b)=>LVO[a.lv]-LVO[b.lv]);
