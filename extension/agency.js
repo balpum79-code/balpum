@@ -3,6 +3,23 @@
   if(document.getElementById('balpum-batch'))return;
   const st=await new Promise(r=>{try{chrome.storage.local.get(['boss','lock','licBatch'],x=>r(x||{}));}catch(e){r({});}});
   if(!st.boss||!st.lock||!st.licBatch)return; /* 대표 PC + 일괄 점검이 켜진 사용 코드일 때만 상자를 띄움 */
+  /* 일괄 점검 중 확장 프로그램이 물으면, 그 매물의 수정 화면을 읽기만 해서(GET, 저장·수정 단추는 누르지 않음) 공개 화면에 안 나오는 칸을 돌려줌 (2.6.0) */
+  let lastRead=0;
+  chrome.runtime.onMessage.addListener((m,sender,send)=>{
+    if(!m||!m.readEdit||sender.tab)return;const no=String(m.readEdit.no||'').replace(/\D/g,''),gbn=String(m.readEdit.gbn||'');
+    if(!/^\d{6,12}$/.test(no)||!/^[A-Z]{2}$/.test(gbn)){send({ok:false});return;}
+    (async()=>{const wait=1500-(Date.now()-lastRead);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastRead=Date.now();
+      const doc=await fetchDoc('/novo-agency/view/offerings/OfferingsRegister.neo?offerings_cd='+no+'&offerings_gbn='+gbn+'&page=1&call_gbn=naver_list&write_gbn=MOD');
+      const f={};
+      for(const th of doc.querySelectorAll('th')){const lab=th.textContent.replace(/필수/g,'').replace(/\s+/g,' ').trim();const k=/욕실|화장실/.test(lab)?'bath':/주차\s*가능/.test(lab)?'parkOk':/세대\s*당\s*주차/.test(lab)?'parkPer':/주차/.test(lab)?'park':/위반\s*건축물/.test(lab)?'viol':'';if(!k||f[k])continue;
+        const td=th.nextElementSibling;if(!td)continue;const vs=[];
+        for(const el of td.querySelectorAll('input,select')){
+          if(el.tagName==='SELECT'){const o=[...el.options].find(o=>o.selected||o.hasAttribute('selected'));if(o&&o.value)vs.push(o.textContent.trim());continue;}
+          if(/radio|checkbox/.test(el.type)){if(el.checked||el.hasAttribute('checked')){const lb=(el.id&&doc.querySelector('label[for="'+el.id+'"]'))||el.nextSibling;const tx=String((lb&&lb.textContent)||'').trim();if(tx)vs.push(tx.slice(0,20));}continue;}
+          if(el.type==='text'||el.type==='number'){const v=String(el.getAttribute('value')||'').trim();if(v){const u=String((el.nextSibling&&el.nextSibling.textContent)||'').trim().slice(0,2);vs.push(v+(/^[대개]/.test(u)?u[0]:''));}}}
+        if(vs.length)f[k]=vs.join(' ').slice(0,40);}
+      return f;})().then(f=>send({ok:true,f})).catch(()=>send({ok:false}));
+    return true;});
   const findTable=doc=>[...doc.querySelectorAll('table')].find(t=>/매물번호/.test(t.textContent)&&/진행상황/.test(t.textContent));
   function parseRows(doc){
     const tbl=findTable(doc);if(!tbl)return [];

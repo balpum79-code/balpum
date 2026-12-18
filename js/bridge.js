@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.99';
+const APP_VERSION='2.6.100';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -60,6 +60,8 @@ async function saveHistory(item){if(EXT.ready){try{return await ext('saveHistory
 async function deleteHistory(no){if(EXT.ready){try{return await ext('deleteHistory',{no});}catch(e){}}LS.set('history',LS.get('history',[]).filter(x=>x.no!==no));}
 async function clearHistory(){if(EXT.ready){try{return await ext('clearHistory');}catch(e){}}LS.set('history',[]);}
 async function bankFetch(no){if(!EXT.ready)throw new Error('NOEXT');return await ext('fetchBank',{no});}
+/* 일괄 점검: 점검을 시작한 관리자 목록 탭에서 그 매물의 수정 화면 값을 읽어 옴(확장 2.6.0, 읽기만) — 없거나 옛 버전이면 null */
+async function readAgencyEdit(no,gbn){if(!EXT.ready||verLt(EXT.version,'2.6.0')||!/^[A-Z]{2}$/.test(gbn||''))return null;try{return await ext('readAgencyEdit',{no:String(no),gbn});}catch(e){return null;}}
 async function getStash(no){if(!EXT.ready)return null;try{return await ext('getStash',{no});}catch(e){return null;}}
 /* 대표 일괄 점검 (확장 프로그램 2.1.0 이상) */
 async function getLockState(){if(!EXT.ready)return null;try{return await ext('getLockState');}catch(e){return null;}}

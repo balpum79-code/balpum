@@ -40,4 +40,16 @@ function bankExtract(html){
   const kindEl=doc.querySelector('#atclType');const kind=kindEl?(kindEl.getAttribute('value')||'').trim():'';
   return {text:lines.join('\n'),no:noM?noM[1]:null,title,fields,kind,type:kindToType(kind,fields['건축물대장상용도']||fields['건축물용도']||'',fields['주택구분']||''),ok:rows.length>0};
 }
+/* 부동산뱅크 수정 화면에서 읽은 값(일괄 점검 · 확장 프로그램 2.6.0 이상) — 공개 화면에 안 나오는 칸(화장실 수, 주차 0대·불가능, 위반건축물 여부)만 채워 검수
+   대표 12.18: "입력됐다면 뱅크 화면에 안 나와도 굳이 알릴 필요 없음 — 검수 통과로" */
+function bankFormLines(f,text){if(!f||typeof parse!=='function')return '';let P=null;try{P=parse(String(text||''));}catch(e){return '';}const L=[];
+  if(f.bath&&/\d/.test(f.bath)&&P.rooms&&P.rooms.b==null)L.push('화장실 수\t'+f.bath);
+  if(f.park&&!(P.f&&P.f.park))L.push('총주차대수\t'+f.park+(f.parkOk?' (주차 '+f.parkOk+')':''));
+  if(f.parkPer&&!/세대\s*당\s*주차/.test(text))L.push('세대당 주차대수\t'+f.parkPer);
+  if(f.viol&&!/위반\s*건축물/.test(text))L.push('위반건축물\t'+f.viol);
+  return L.join('\n');}
+function bankFormInsert(text,add){text=String(text||'');if(!add)return text;const i=text.search(/^매물\s*브리핑\s*$/m);return i>=0?text.slice(0,i)+add+'\n'+text.slice(i):text+'\n'+add;}
+function bankFormGet(no){try{const m=(typeof LS!=='undefined'?LS.get('bankForm',{}):{})||{};const e=m[String(no)];return e&&Date.now()-e.at<3*864e5?e.f:null;}catch(e){return null;}}
+function bankFormPut(no,f){try{if(typeof LS==='undefined'||!f)return;const m=LS.get('bankForm',{})||{};m[String(no)]={f,at:Date.now()};const ks=Object.keys(m);if(ks.length>400)ks.sort((a,b)=>m[a].at-m[b].at).slice(0,ks.length-400).forEach(k=>delete m[k]);LS.set('bankForm',m);}catch(e){}}
+
 if(typeof module!=='undefined')module.exports={bankExtract,kindToType};

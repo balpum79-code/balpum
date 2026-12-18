@@ -200,6 +200,7 @@ async function run(no){
     const x=bankExtract(html);
     if(!x.ok)throw new Error('PARSE');
     x.no=x.no||String(no);x.ho=x.ho||((LS.get('bankDetail',{})||{})[String(no)]||''); /* 관리자 목록의 동·층·호 → 전유부 호수 대조 */
+    {const bf=typeof bankFormGet==='function'?bankFormGet(no):null;if(bf){const add=bankFormLines(bf,x.text);if(add)x.text=bankFormInsert(x.text,add);}} /* 일괄 점검 때 읽은 수정 화면 값(3일) */
     const sel=$('#type').value;let r=check(x.text,CO,sel==='auto'?x.type:sel);
     let J=null;const bk=bldKeyGet(CO);if(bk){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(url),force:FORCE_BLD,key:bk});r=bldPost(r,J);}FORCE_BLD=false;
     render(no,x,r,url);CUR.bld=J;drawBld(J);

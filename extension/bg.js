@@ -403,6 +403,10 @@ async function handle(type,p,sender){
     case 'autoStart':{if(!(await isAutoTab(sender)))throw new Error('NOAUTO');const a=(await getLocal('auto'))||{};return {on:!!a.on,at:a.at||''};}
     case 'autoDone':{if(!(await isAutoTab(sender)))throw new Error('NOAUTO');await autoFinish(p||{},sender);return true;}
     case 'autoState':{const a=(await getLocal('auto'))||{};return {on:!!a.on,at:a.at||'',last:a.last||'',result:a.result||null};}
+    /* 일괄 점검(2.6.0): 부동산뱅크 공개 화면에 안 나오는 칸(화장실 수·주차대수 0·위반건축물 여부)을, 점검을 시작한 관리자 목록 탭에서 그 매물의 수정 화면을 읽어(GET만, 저장 안 함) 채움 */
+    case 'readAgencyEdit':{const no=String(p.no||'').replace(/\D/g,''),gbn=String(p.gbn||'');if(!/^\d{6,12}$/.test(no)||!/^[A-Z]{2}$/.test(gbn))throw new Error('BADNO');
+      const t=await getLocal('agencyTab');if(!t||!t.id||Date.now()-t.at>12*3600*1000)return null;
+      return await new Promise(res=>{try{chrome.tabs.sendMessage(t.id,{readEdit:{no,gbn}},r=>{if(chrome.runtime.lastError)return res(null);res(r&&r.ok?r.f:null);});}catch(e){res(null);}});}
     case 'autoSeen':{const a=(await getLocal('auto'))||{};if(a.result){a.result.seen=true;await setLocal({auto:a});}try{await chrome.action.setBadgeText({text:''});}catch(e){}return true;}
   }
   throw new Error('UNKNOWN');
@@ -411,7 +415,7 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
   if(m&&m.open&&sender.tab&&/^https:\/\/www\.neonet\.co\.kr\//.test(sender.url||'')){chrome.tabs.create({url:APP+'?no='+encodeURIComponent(m.open)+'&from=page'});return;}
   if(m&&m.batchStart&&sender.tab&&/^https:\/\/agency\.neonet\.co\.kr\//.test(sender.url||'')){
     (async()=>{await needPin(m.pin);const items=cleanItems(m.batchStart.items);if(!items.length)throw new Error('EMPTY');
-      await setLocal({batch:{items,at:Date.now(),results:{}}});chrome.tabs.create({url:APP+'batch.html'});return items.length;})()
+      await setLocal({batch:{items,at:Date.now(),results:{}},agencyTab:{id:sender.tab.id,at:Date.now()}});chrome.tabs.create({url:APP+'batch.html'});return items.length;})()
       .then(n=>send({ok:true,n})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));
     return true;}
   if(m&&m.grabActive&&!sender.tab){chrome.tabs.query({active:true,currentWindow:true},ts=>{grabTab(ts&&ts[0]).then(()=>send({ok:true})).catch(e=>send({ok:false,error:(e&&e.message)||'ERR'}));});return true;}
