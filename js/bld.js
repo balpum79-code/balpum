@@ -120,20 +120,24 @@ async function bldFetch(x,P,opts){
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
   const pk='bldD2:'+Object.values(pq).join('-');const IDB=BLD_IDB();let hit=null;if(IDB&&!opts.force)hit=(await IDB.get(pk).catch(()=>null))||null;if(!hit)hit=BLD_LS.get(pk,null);
   const pnu=vwPnu(pq,a.san);
-  if(hit&&Date.now()-hit.at<864e5&&!opts.force)return Object.assign({},hit.d,{cached:true,alt,pnu});
-  const title=await bldOp('getBrTitleInfo',pq,key,3);
-  const d={pq,addr:a.raw,title,expos:null,flr:null,recap:null};
-  /* 아파트 등 단지: 주차대수는 동별 표제부가 아니라 총괄표제부(단지 전체)에 있음 */
-  if(title.length>1&&title.some(bldColl))d.recap=await bldOp('getBrRecapTitleInfo',pq,key,1).catch(()=>null);
+  /* 같은 지번의 다른 매물(예: 아파트 101동)로 받아 둔 호실 목록을 이 매물(예: 단지내상가)에 쓰지 않도록, 호실 목록은 받은 동(exposDong)이 맞을 때만 다시 씀(2.6.95 — 이안더부천 단지내상가가 아파트 호실과 비교돼 R8) */
+  const cached=hit&&Date.now()-hit.at<864e5&&!opts.force;
+  const title=cached?(hit.d.title||[]):await bldOp('getBrTitleInfo',pq,key,3);
+  const d=cached?Object.assign({},hit.d,{expos:null,flr:null}):{pq,addr:a.raw,title,expos:null,flr:null,recap:null};
+  if(!cached&&title.length>1&&title.some(bldColl))d.recap=await bldOp('getBrRecapTitleInfo',pq,key,1).catch(()=>null);
+  let got=false;
   if(title.length&&P&&!P.whole){
-    const adDong=bldAdDong(x,P);const mains=bldMains(title,adDong);
+    const adDong=bldAdDong(x,P);const mains=bldMains(title,adDong,P);
     const coll=title.some(bldColl);
-    if(coll&&mains.length===1&&((P.areas&&P.areas.excl&&P.areas.excl.val!=null)||bldHoOf(x))){d.expos=await bldOp('getBrExposPubuseAreaInfo',Object.assign({},pq,mains[0].dongNm?{dongNm:mains[0].dongNm}:{}),key,6);}
-    else if(!coll&&P.floor&&P.floor.cur&&/^(지하)?\d+$/.test(P.floor.cur)){d.flr=await bldOp('getBrFlrOulnInfo',pq,key,2);}
+    if(coll&&mains.length===1&&((P.areas&&P.areas.excl&&P.areas.excl.val!=null)||bldHoOf(x))){const dn=String(mains[0].dongNm||'').trim();
+      if(cached&&hit.d.expos&&hit.d.exposDong===dn){d.expos=hit.d.expos;d.exposDong=dn;}else{d.expos=await bldOp('getBrExposPubuseAreaInfo',Object.assign({},pq,dn?{dongNm:mains[0].dongNm}:{}),key,6);d.exposDong=dn;got=true;}}
+    else if(!coll&&P.floor&&P.floor.cur&&/^(지하)?\d+$/.test(P.floor.cur)){if(cached&&hit.d.flr)d.flr=hit.d.flr;else{d.flr=await bldOp('getBrFlrOulnInfo',pq,key,2);got=true;}}
   }
+  if(cached&&!got)return Object.assign({},d,{cached:true,alt,pnu});
+  /* 아파트 등 단지: 주차대수는 동별 표제부가 아니라 총괄표제부(단지 전체)에 있음 — 위에서 받음 */
   /* 임시 보관은 대조에 쓰는 칸만. IndexedDB(큰 공간)가 되면 대단지 전유부도 보관, 안 되면 localStorage(약 5MB)에 작은 것만 */
   {const slim=r=>({hoNm:r.hoNm,dongNm:r.dongNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area,mainPurpsCdNm:r.mainPurpsCdNm,etcPurps:r.etcPurps});
-    const big=d.expos&&d.expos.length>250;const v={at:Date.now(),d:Object.assign({},d,{expos:d.expos?d.expos.map(slim):null})};
+    const big=d.expos&&d.expos.length>250;const v={at:cached?hit.at:Date.now(),d:Object.assign({},d,{expos:d.expos?d.expos.map(slim):null})};
     const saved=IDB?await IDB.set(pk,v).catch(()=>false):false;
     if(!saved&&!big)BLD_LS.set(pk,v);}
   return Object.assign({},d,{alt,pnu});
@@ -144,7 +148,10 @@ const bldColl=t=>/집합/.test((t&&t.regstrGbCdNm)||'')||/^(총괄)?표제부$/.
 const bldNum=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:null;};
 const bldDongNo=s=>{const m=String(s||'').match(/(\d+)/);if(m)return String(+m[1]);const l=String(s||'').replace(/제|동|\s/g,'');return l||'';};
 function bldAdDong(x,P){const f=(x&&x.fields)||{};const v=f['해당동']||(P&&P.f&&P.f.dong?P.f.dong.v:'')||'';if(v)return bldDongNo(v);const m=String(f['소재지']||'').match(/(\d{1,4})\s*동(?!\s*\d)/);return m?String(+m[1]):'';}
-function bldMains(title,adDong){let c=title.filter(t=>!/부속/.test(t.mainAtchGbCdNm||''));if(!c.length)c=title.slice();if(adDong){const m=c.filter(t=>bldDongNo(t.dongNm)===adDong);if(m.length)return m;}return c;}
+function bldMains(title,adDong,P){let c=title.filter(t=>!/부속/.test(t.mainAtchGbCdNm||''));if(!c.length)c=title.slice();if(adDong){const m=c.filter(t=>bldDongNo(t.dongNm)===adDong);if(m.length)return m;}
+  /* 동 표시가 없는 상가·사무실 광고인데 단지에 주거용이 아닌 건물이 하나뿐이면 그 건물(단지내상가 — 2.6.95 이안더부천) */
+  if(c.length>1&&P&&/^(biz|office)$/.test(String(P.type||''))){const nr=c.filter(t=>!/공동주택|아파트|연립|다세대|오피스텔|단독주택|다가구/.test([t.mainPurpsCdNm,t.etcPurps].join(' ')));if(nr.length===1)return nr;}
+  return c;}
 function bldUseCls(s){s=String(s||'');const c=new Set();
   if(/아파트|연립|다세대|기숙사|공동주택/.test(s))c.add('공동');if(/단독주택|다가구|다중주택|공관/.test(s))c.add('단독');
   if(/오피스텔|업무시설/.test(s))c.add('업무');
@@ -182,7 +189,7 @@ function bldHoSame(a,b){const x=bldHoKey(a),y=bldHoKey(b);if(!x||!y)return false
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
-  const adDong=bldAdDong(x,P);const mains=bldMains(D.title,adDong);const amb=mains.length>1;const lv='w';
+  const adDong=bldAdDong(x,P);const mains=bldMains(D.title,adDong,P);const amb=mains.length>1;const lv='w';
   const one=mains[0];const many=s=>[...new Set(mains.map(s).filter(v=>v!==''&&v!=null))].join(' / ');
   const AMBN=amb?' (같은 지번에 건물 '+mains.length+'개 — 동을 특정하지 못해 모두와 비교)':'';
   /* 공공데이터 대장 값은 대장 열람본과 드물게 다를 수 있음(2026.12.10 사례: 데이터 19960605 / 열람본 1996.06.08) → 다르면 모두 "확인 필요" */
