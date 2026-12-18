@@ -172,6 +172,8 @@ function parse(text,forceType,S){
   // 방/욕실
   P.rooms={};
   if(f.rooms){const v=f.rooms.v;let mm=v.match(/방\s*(\d+)/);const bm=v.match(/(?:욕실|화장실|화)\s*(\d+)/);if(!mm&&bm&&/^\s*\d/.test(v)&&/^방/.test(f.rooms.label))mm=v.match(/^\s*(\d+)/);if(mm||bm){if(mm)P.rooms.r=+mm[1];if(bm)P.rooms.b=+bm[1];}else if(/\//.test(v)){const [a,b]=v.split('/');const na=(a.match(/\d+/)||[])[0],nb=(b.match(/\d+/)||[])[0];if(na!=null)P.rooms.r=+na;if(nb!=null)P.rooms.b=+nb;}else{const ns=(v.match(/\d+/g)||[]).map(Number);if(ns.length>=2){P.rooms.r=ns[0];P.rooms.b=ns[1];}else if(ns.length)P.rooms.r=ns[0];}}
+  /* 칸이 없는 화면(부동산뱅크 상가건물 등): 상세설명의 "화장실 총 2개" 등도 화장실 수로 읽음(2.6.91) */
+  if(P.rooms.b==null&&!f.bath){const bm=t.match(/(?:화장실|욕실)\s*(?:수\s*)?[:：]?\s*(?:총\s*|전체\s*|건물\s*전체\s*)?(\d{1,2})\s*개/);if(bm)P.rooms.b=+bm[1];}
   if(P.rooms.b==null&&f.bath){const n=(f.bath.v.match(/\d+/)||[])[0];if(n!=null)P.rooms.b=+n;else if(/공용/.test(f.bath.v))P.rooms.bShared=true;}
   if(/공용\s*(?:화장실|욕실)|(?:화장실|욕실)\s*[:：]?\s*공용/.test(t))P.rooms.bShared=true;
   // 방향
@@ -467,7 +469,9 @@ function check(text,S,forceType){
         else ok('방 수·욕실 수',r.r+' / '+(r.b!=null?r.b:'공용'));
       }
     }else{
-      if(r.b==null&&!r.bShared&&P.whole){list.push({g:'매물',k:'화장실 수',ok:'warn',v:''});add({id:'B8b',lv:'w',cat:'명시사항',t:'건물 전체 화장실 수를 적으세요',b:'명시사항 고시 제6조8호 · 감시센터 문답(상가건물 전체 매매는 건물 전체 화장실 수 기재)',fine:50,fix:'건축물 현황도로 확인한 건물 전체 화장실 수를 쓰세요. 예) "화장실 층별 2개, 총 8개"'});}
+      /* 2.6.91: 부동산뱅크는 욕실(화장실)수가 필수 칸인데 상가건물 매물 화면에는 이 칸을 보여 주지 않음(148106876: 등록 2개, 화면 없음) — 없다고 단정하지 않고 확인으로 */
+      if(r.b==null&&!r.bShared&&/^(거래유형|매매가|보증금)\t/m.test(t)){list.push({g:'매물',k:'화장실 수',ok:'warn',v:'화면에 안 보임'});add({id:'B8b',lv:'w',cat:'명시사항',t:'화장실 수가 매물 화면에 보이지 않습니다 — 등록 칸 확인',b:'명시사항 고시 제6조8호 (비주택은 방 수만 생략 가능)'+(P.whole?' · 감시센터 문답(건물 전체 매매는 건물 전체 화장실 수)':'')+' · 국토부 관리비 문답 10(플랫폼 칸에 안 나오면 상세설명에 표시)',fix:'부동산뱅크 매물 화면은 상가건물 등에서 욕실(화장실)수 칸 값을 보여 주지 않습니다. 등록 화면 욕실(화장실)수에 넣은 숫자가 '+(P.whole?'건물 전체 화장실 수':'실제 사용할 수 있는 화장실 수')+'와 맞는지 확인하세요. 화면에도 보이게 하려면 매물 브리핑에 "화장실 '+(P.whole?'총 ○개(건물 전체)':'○개(전용 ○ / 공용 ○)')+'"를 함께 쓰세요. 그러면 이 확인은 사라집니다.'});}
+      else if(r.b==null&&!r.bShared&&P.whole){list.push({g:'매물',k:'화장실 수',ok:'warn',v:''});add({id:'B8b',lv:'w',cat:'명시사항',t:'건물 전체 화장실 수를 적으세요',b:'명시사항 고시 제6조8호 · 감시센터 문답(상가건물 전체 매매는 건물 전체 화장실 수 기재)',fine:50,fix:'건축물 현황도로 확인한 건물 전체 화장실 수를 쓰세요. 예) "화장실 층별 2개, 총 8개"'});}
       else if(r.b==null&&!r.bShared){list.push({g:'매물',k:'화장실 수',ok:false,v:''});add({id:'B8b',lv:'v',cat:'명시사항',t:'상가·사무실도 화장실 수를 적어야 합니다',b:'명시사항 고시 제6조8호 (비주택은 방 수만 생략 가능) · 현장 과태료 사례',fine:50,fix:'호실 안에 없으면 공용화장실 수를 쓰세요. 예) "전용 0 / 공용 남녀 각 1(3층)" — 문답 Q21'});}
       else if(r.b===0&&!r.bShared){ok('화장실 수','0',true);add({id:'B8c',lv:'w',cat:'명시사항',t:'화장실 "0개" — 공용화장실을 적으세요',b:'국토부 문답 Q21 (공용화장실 개수 기재) · 현장 과태료 사례',fine:50,fix:'"전용 0 / 공용 남녀 각 1(3층)"처럼 공용화장실을 함께 쓰세요.'});}
       else ok('화장실 수',r.bShared?'공용':String(r.b));
@@ -499,14 +503,14 @@ function check(text,S,forceType){
     else{
       if(fe.won==null&&!/없음/.test(fe.raw)){
         const wc=fe.raw+' '+feeCtxAll(P)+' '+(P.feeCtx||'');
-        const why=/미고지|미제시|고지\s*(?:안|않)|확인\s*(?:불가|어려|안\s*됨)|확인할\s*수\s*없|신축|미등기|임대인\s*(?:미|비)공개|가목의?\s*단독주택|오피스텔\s*제외\s*상가/.test(wc);
+        const why=/미고지|미제시|고지\s*(?:안|않)|확인\s*(?:불가|어려|안\s*됨)|확인할\s*수\s*없|신축|미등기|임대인\s*(?:미|비)공개|가목의?\s*단독주택|오피스텔\s*(?:제외|외)\s*상가/.test(wc);
         if(why){
           /* 관리비 표시를 안 해도 되는 경우(국토부 가이드라인·감시센터 안내): 단독주택(별표1 제1호 가목), 오피스텔 제외 상가건물, 미등기·신축 등 — "확인 불가(사유)"로 표시 */
-          const rs=/가목의?\s*단독주택/.test(wc)?'house':/오피스텔\s*제외\s*상가/.test(wc)?'store':/미등기|신축/.test(wc)?'new':'';
+          const rs=/가목의?\s*단독주택|단독주택에\s*해당하여/.test(wc)?'house':/오피스텔\s*(?:제외|외)\s*상가/.test(wc)?'store':/미등기|신축/.test(wc)?'new':'';
           const fit=rs==='house'?T==='house':rs==='store'?!RESI:rs==='new';
           const rl=(wc.match(/(?:확인\s*불가\s*)?사유\s*[:：]?\s*([^/\n)]{4,60})/)||[])[1];
           const fx=rs==='house'?'건축물대장 주용도가 "단독주택"(다가구·다중주택이 아닌 별표1 제1호 가목)이면 이대로 괜찮습니다. 대장 사본을 보관해 두세요.':rs==='store'?'오피스텔이 아닌 상가 건물이면 이대로 괜찮습니다.':rs==='new'?'미등기·신축이라 관리비 내역을 알 수 없다는 근거(분양계약서·사용승인 전 확인 등)를 보관하세요.':'임대인 미고지 등 사유를 뒷받침할 매물의뢰서·문자 등 증빙을 보관하세요.';
-          const hasWhy=!!rs||/미고지|미제시|고지\s*(?:안|않)|임대인|의뢰인|사유\s*[:：]?\s*[가-힣]{2,}/.test(wc);
+          const hasWhy=!!rs||/해당하여\s*중개사가?\s*미기재|미고지|미제시|고지\s*(?:안|않)|임대인|의뢰인|사유\s*[:：]?\s*[가-힣]{2,}/.test(wc);
           list.push({g:'매물',k:'관리비',ok:fit?true:'warn',v:fe.raw});
           if(!hasWhy)add({id:'B11e',lv:'w',cat:'명시사항',t:'관리비 "확인 불가"만 있고 사유가 보이지 않습니다',d:fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내("관리비 확인 불가(사유)"로 표시) · 관리비 문답 10',fine:50,fix:'확인할 수 없는 사유를 함께 쓰세요. 예) "관리비 확인 불가(건축법 시행령 별표1 제1호 가목의 단독주택)", "임대인 미고지". 플랫폼 팝업(상세보기)에 사유가 나오면 괜찮습니다.'});
           else add({id:'B11e',lv:'r',cat:'명시사항',t:fit?'관리비 확인 불가 사유를 표시했습니다 (표시 생략이 허용되는 경우)':'관리비를 확인할 수 없는 사유를 적었습니다',d:rl&&fe.raw.indexOf(rl.trim())<0?fe.raw+' — 사유: '+rl.trim():fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내(단독주택(가목)·오피스텔 제외 상가건물·미등기·신축 등은 "관리비 확인 불가(사유)" 표시) · 관리비 문답 10',fix:fx});}
@@ -683,7 +687,7 @@ function check(text,S,forceType){
       if(hit)add({id:'D9m',lv:'w',cat:'불일치',t:'입주가능일이 칸과 상세설명에서 다릅니다',d:'입주가능일 칸: '+fm.v+' / 상세설명: '+hit.x.text.trim(),mark:hit.x.hit,b:'명시사항 고시 제6조7호(입주가능일) · 부당광고 고시 제6조(사실과 다른 표시) — 2026.11 국토부 점검: 입주가능일 거짓 기재 적발',fine:300,fix:'의뢰인에게 실제 입주 가능 시기를 확인해 칸과 상세설명을 같게 고치세요.'});}}
   if(P.fee&&RES(T)){const fc=P.fee.raw+' '+P.feeCtx;
     if(T!=='house'&&/가목의\s*단독주택|가목\s*단독주택/.test(fc))add({id:'B11j',lv:'w',cat:'명시사항',t:'관리비 확인 불가 사유(단독주택)가 이 매물('+TYPEN[T]+')과 맞지 않습니다',d:(findLine(P,/가목의?\s*단독주택/)||{text:''}).text.trim(),b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인(표시 생략은 단독주택(가목)·오피스텔 제외 상가건물·미등기·신축 등만)',fine:50,fix:'다가구·공동주택·오피스텔은 관리비 금액과 포함 비목을 쓰세요. 정말 모르면 "임대인 미고지"처럼 사유를 쓰세요.'});
-    else if(/오피스텔\s*제외\s*상가/.test(fc))add({id:'B11j',lv:'w',cat:'명시사항',t:'관리비 확인 불가 사유(상가 건물)가 주택·오피스텔 매물과 맞지 않습니다',d:(findLine(P,/오피스텔\s*제외\s*상가/)||{text:''}).text.trim(),b:'명시사항 고시 제6조11호 단서 (주택·준주택은 관리비 표시 의무)',fine:50,fix:'관리비 금액과 포함 비목을 쓰세요.'});}
+    else if(/오피스텔\s*(?:제외|외)\s*상가/.test(fc))add({id:'B11j',lv:'w',cat:'명시사항',t:'관리비 확인 불가 사유(상가 건물)가 주택·오피스텔 매물과 맞지 않습니다',d:(findLine(P,/오피스텔\s*(?:제외|외)\s*상가/)||{text:''}).text.trim(),b:'명시사항 고시 제6조11호 단서 (주택·준주택은 관리비 표시 의무)',fine:50,fix:'관리비 금액과 포함 비목을 쓰세요.'});}
   // 분양권 가격 구성 (최초분양가 + 프리미엄 + 옵션가 = 매물가)
   if(P.presale&&P.f.pbase&&P.f.prem&&P.price){const b=krw(P.f.pbase.v),pr=krw(P.f.prem.v)||0,op=P.f.popt?(krw(P.f.popt.v)||0):0;const tol=Math.max(10,P.price*0.005),noOp=Math.abs(b+pr-P.price)<=tol;if(b&&Math.abs(b+pr+op-P.price)>tol)add({id:'D12',lv:noOp?'w':'v',cat:'불일치',t:'분양권 가격 구성의 합('+man(b+pr+op)+')이 매물가('+man(P.price)+')와 다릅니다',d:'최초분양가 '+P.f.pbase.v+' / 프리미엄 '+P.f.prem.v+(P.f.popt?' / 옵션가 '+P.f.popt.v:''),b:'명시사항 고시 제6조3호 · 감시센터 문답(분양권: 프리미엄·확장비 포함 최종가격을 단일가격으로)',fine:50,fix:noOp?'매물가가 분양가+프리미엄과 같고 옵션(확장비)만 빠져 있습니다. 옵션이 거래에 포함되면 더한 금액을 매물가로 쓰고, 선택 사항이면 그렇게 적으세요.':'분양가+프리미엄+옵션(확장비)을 더한 금액을 매물가로 쓰세요. 숫자 하나가 잘못 적혀 있습니다.'});}
   // 주택구분과 건축물용도 충돌
