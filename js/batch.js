@@ -102,7 +102,7 @@ function draw(){
   const c=counts();drawBldNote();
   $('#cAll').textContent=c.all;$('#cV').textContent=c.v;$('#cW').textContent=c.w;$('#cOk').textContent=c.ok;$('#cErr').textContent=c.err;
   $('#barI').style.width=(c.all?Math.round(c.done/c.all*100):0)+'%';
-  const left=c.all-c.done;$('#eta').textContent=c.done+' / '+c.all+'건 점검'+(left?' · 남은 시간 약 '+fmtDur(Math.round(left*(GAP+JIT/2+1500)/1000)):'')+(B.at?' · 목록 '+stamp(new Date(B.at)):'');
+  const left=c.all-c.done;$('#eta').textContent=c.done+' / '+c.all+'건 점검'+(left?' · 남은 시간 약 '+fmtDur(Math.round(left*(GAP+JIT/2+1500)/1000)):'')+(B.at?' · 목록 '+stamp(new Date(B.at)):'')+nvInfoTxt();
   $('#retryBtn').hidden=RUN||!c.err;
   $('#goBtn').textContent=c.done&&left?'이어서 점검':c.done&&!left?'처음부터 다시':'점검 시작';
   const rows=B.items.map((it,i)=>({it,i,r:RES[it.no]})).filter(x=>FILTER==='all'||cls(x.r)===FILTER);
@@ -168,6 +168,8 @@ function nvNotMine(x){const o=(x&&x.office)||{};const ns=v=>String(v||'').replac
   if(!reg&&o.name&&CO&&CO.name)return nn(o.name)!==nn(CO.name)&&!(o.ceo&&CO.ceo&&ns(o.ceo)===ns(CO.ceo));
   return false;}
 /* 직접 붙여넣은 번호는 다른 사무소 매물이라도 그대로 점검(사용자가 고른 것) — 네이버 목록에서 모은 번호만 거름 */
+/* 네이버 중개사무소 화면의 "매물 N개"와 실제로 모은 수(2.6.89) — 모자라면 목록을 끝까지 못 읽은 것 */
+function nvInfoTxt(){const ni=LS.get('nvListInfo',null);if(!ni||!ni.total||!B.items.some(it=>it.cp==='nv'))return '';return ' · 네이버 화면 매물 '+ni.total+'개'+(ni.got<ni.total?' 중 '+ni.got+'개만 읽힘':'');}
 function nvFromList(no){return String(LS.get('nvListSet','')||'').split(',').includes(String(no));}
 function nvOtherMark(no){try{const m=LS.get('nvOther',{})||{};const now=Date.now();m[no]=now;for(const k of Object.keys(m))if(now-m[k]>180*864e5)delete m[k];LS.set('nvOther',m);}catch(e){}}
 function nvOtherSkip(ids){const m=LS.get('nvOther',{})||{};const keep=ids.filter(no=>!m[no]);return {keep,skip:ids.length-keep.length};}
@@ -316,7 +318,7 @@ $('#nvGo').addEventListener('click',async()=>{
   try{await startBatchList(pin,[]);}catch(e){const m=e&&e.message;if(m!=='EMPTY'){msg(m==='PIN'?'대표 비밀번호가 맞지 않습니다.':m==='NOLOCK'?'먼저 확장 프로그램 설정에서 대표 비밀번호를 정하세요.':'시작하지 못했습니다.');return;}}
   LS.set('nvRealtor',id);$('#nvGo').disabled=true;msg('네이버 중개사무소 매물 목록을 읽는 중… "검수 중" 창이 뒤에서 열립니다(창을 닫지 마세요).');
   let r;try{r=await nvOfficeExt(id);}catch(e){const m=e&&e.message;msg(m==='BLOCKED'?'네이버가 잠시 자동 접근을 막았습니다. 네이버 창에서 직접 풀고 몇 분 뒤 다시 누르세요.':m==='EMPTY'?'이 주소에서 매물을 찾지 못했습니다. 주소를 확인해 주세요.':m==='BUSY'?'네이버 화면을 읽는 중입니다. 잠시 뒤 다시 누르세요.':'네이버 매물 목록을 읽지 못했습니다('+(m||'오류')+').');$('#nvGo').disabled=false;return;}
-  const sk=nvOtherSkip((r.ids||[]).filter(x=>/^\d{8,12}$/.test(x)));const ids=sk.keep;OTHERN=sk.skip;LS.set('nvListSet',ids.join(','));
+  const sk=nvOtherSkip((r.ids||[]).filter(x=>/^\d{8,12}$/.test(x)));const ids=sk.keep;OTHERN=sk.skip;LS.set('nvListSet',ids.join(','));LS.set('nvListInfo',{total:+r.total||0,got:(r.ids||[]).length,at:Date.now()});
   if(!ids.length){msg('이 주소에서 매물을 찾지 못했습니다.');$('#nvGo').disabled=false;return;}
   try{await startBatchList(pin,ids.map(no=>({no,cp:'nv'})));}catch(e){msg('시작하지 못했습니다.');$('#nvGo').disabled=false;return;}
   $('#pin').value='';$('#nvGo').disabled=false;msg('');
@@ -451,7 +453,7 @@ async function autoNotify(o){
   let title,lines=[];
   if(o&&o.err&&o.err!=='STOP')title='자동 점검 멈춤 '+when+' — '+String(o.msg||o.err).slice(0,80);
   else{
-    title='자동 점검 끝 '+when+' · 위반 '+(+o.v||0)+'건'+(o.newV?'(새로 '+o.newV+'건)':'')+' · 확인 '+(+o.w||0)+'건 · 매물 '+(+o.n||0)+'건'+(o&&o.err==='STOP'?' · 중간에 멈춤':'');
+    title='자동 점검 끝 '+when+' · 위반 '+(+o.v||0)+'건'+(o.newV?'(새로 '+o.newV+'건)':'')+' · 확인 '+(+o.w||0)+'건 · 매물 '+(+o.n||0)+'건'+(o&&o.err==='STOP'?' · 중간에 멈춤':'')+((ni=>ni&&ni.total>ni.got?' (네이버 화면 '+ni.total+'개 중 '+ni.got+'개만 읽힘)':'')(LS.get('nvListInfo',null)));
     const isNew=x=>x.pv==null||x.v>x.pv;
     const vs=B.items.map(it=>[it,RES[it.no]]).filter(([it,x])=>x&&x.st==='ok'&&x.v>0).sort((a,b)=>(isNew(b[1])?1:0)-(isNew(a[1])?1:0));
     lines=vs.slice(0,40).map(([it,x])=>{const tp=(x.top||[]).find(t=>t.lv==='v')||(x.top||[])[0]||{};
@@ -468,7 +470,7 @@ async function autoRun(){
   if(!nvReady())return autoDone({err:'OLDEXT',msg:'확장 프로그램을 업데이트해야 자동 점검을 할 수 있습니다.'});
   status('자동 점검: 네이버 중개사무소 매물 목록을 읽는 중…');
   let r;try{r=await nvOfficeExt(id);}catch(e){const m=(e&&e.message)||'ERR';return autoDone({err:m,msg:m==='BLOCKED'?'네이버가 잠시 자동 접근을 막아 멈췄습니다. 나중에 일괄 점검 화면에서 다시 해 주세요.':'네이버 매물 목록을 읽지 못했습니다('+m+').'});}
-  const sk=nvOtherSkip((r.ids||[]).filter(x=>/^\d{8,12}$/.test(x)));const ids=sk.keep;OTHERN=sk.skip;LS.set('nvListSet',ids.join(','));
+  const sk=nvOtherSkip((r.ids||[]).filter(x=>/^\d{8,12}$/.test(x)));const ids=sk.keep;OTHERN=sk.skip;LS.set('nvListSet',ids.join(','));LS.set('nvListInfo',{total:+r.total||0,got:(r.ids||[]).length,at:Date.now()});
   if(!ids.length)return autoDone({err:'EMPTY',msg:'네이버 중개사무소 매물을 찾지 못했습니다.'});
   try{await ext('startBatchList',{auto:true,items:ids.map(no=>({no,cp:'nv'}))},20000);}catch(e){return autoDone({err:'START',msg:'점검을 시작하지 못했습니다.'});}
   await load();await runAll(false);
