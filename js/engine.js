@@ -633,7 +633,9 @@ function check(text,S,forceType){
   // 면적
   if(P.areas.excl&&P.areas.excl.val!=null&&!P.whole){
     const ar=findAllLines(P,/전용\s*(?:면적)?\s*\)?\s*[:：]?\s*(?:[\d.]+\s*(?:㎡|m2|m²)\s*\(\s*)?(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²)/i,fl);
-    for(const x of ar){const v=+x.m[1];if(Math.abs(v-P.areas.excl.val)>0.06){add({id:'D2',lv:'v',cat:'불일치',t:'광고 안의 전용면적이 서로 다릅니다',d:'면적란 '+P.areas.excl.val+'㎡ / 본문 '+v+'㎡',mark:x.m[1],b:'부당광고 고시 제6조①2호 (공부상 면적과 다른 면적) — 300만원',fine:300,fix:'건축물대장 전유면적으로 맞추세요.'});break;}}
+    /* 여러 호실 일괄 광고의 호실별 줄("3호: 전용 101.088㎡", "4호: 전용 68.186㎡")은 합계가 면적란과 같으면 불일치가 아님(2.6.104) */
+    const hoL=ar.filter(x=>/\d\s*호/.test(x.text||''));const bundle=hoL.length>=2&&Math.abs(hoL.reduce((a2,x)=>a2+(+x.m[1]),0)-P.areas.excl.val)<=0.1*hoL.length;
+    for(const x of ar){if(bundle&&hoL.includes(x))continue;const v=+x.m[1];if(Math.abs(v-P.areas.excl.val)>0.06){add({id:'D2',lv:'v',cat:'불일치',t:'광고 안의 전용면적이 서로 다릅니다',d:'면적란 '+P.areas.excl.val+'㎡ / 본문 '+v+'㎡',mark:x.m[1],b:'부당광고 고시 제6조①2호 (공부상 면적과 다른 면적) — 300만원',fine:300,fix:'건축물대장 전유면적으로 맞추세요.'});break;}}
   }
   for(const [key,lab,re] of [['gross','연면적',/연\s*면적\s*[:：]?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:㎡|m2|m²)/i],['land','대지면적',/대지\s*(?:면적)?\s*[:：]?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:㎡|m2|m²)/i]]){
     const a=P.areas[key];if(!a||a.val==null)continue;
@@ -683,6 +685,14 @@ function check(text,S,forceType){
     if(im){const cf=findLine(P,/(?:현\s*)?(?:세입자|임차인)\s*(?:거주|있음|살고)|만기\s*(?:\d|일)|퇴거\s*예정|\d{1,2}\s*월\s*(?:\d{1,2}\s*일\s*)?(?:이후|부터)\s*(?:입주|이사)|공사\s*(?:중|예정)/);
       if(cf&&cf.line!==im.line)add({id:'D9',lv:'w',cat:'불일치',t:'"즉시입주"와 맞지 않는 내용이 있습니다',d:cf.text.trim(),mark:cf.hit,b:'명시사항 고시 제6조7호 · 부당광고 고시 제6조 — 2026.11 국토부 점검: 입주가능일 거짓 기재 적발',fine:300,fix:'실제 입주 가능한 날짜(또는 그 달 초·중·하순)를 쓰세요.'});}}
 
+  /* 매매인데 입주가능일 "즉시"이고 설명글에 임차인이 영업·거주 중이라고 씀(2.6.104, 147887408 "현 부동산과 고깃집이 운영되고 있는") */
+  {const fm=P.f.move;if(P.deal==='매매'&&fm&&/즉시/.test(fm.v)){const re=/(?:임대|영업|운영|거주)\s*(?:중|하고\s*있|되고\s*있|하는\s*중)|임차인\s*(?:있|영업|승계|거주)|세입자\s*(?:있|거주)|임대\s*수익|임대\s*승계|승계\s*조건/;
+    const hl=P.lines.map((l,i)=>({l,i})).find(z=>!/\t/.test(z.l)&&re.test(z.l)&&!/퇴거|명도|공실|비어\s*있|비워|만료\s*후|인근|주변|근처|상권|옆\s|앞\s/.test(z.l));
+    if(hl)add({id:'D9r',lv:'w',cat:'불일치',t:'입주가능일은 즉시입주인데 설명글에 임대 중이라고 썼습니다',d:'입주가능일 칸: '+fm.v+' / 설명글: '+hl.l.trim(),mark:(hl.l.match(re)||[''])[0],b:'명시사항 고시 제6조7호 (입주가능일은 실제 입주가 가능한 날짜) · 부당광고 고시 제7조 (거래조건을 사실대로 알기 어렵게 표시)',fine:300,fix:'임차인이 있으면 매수인이 바로 들어갈 수 없습니다. 입주가능일을 "협의"나 임대차 만료일로 바꾸고, 상세설명에 "현재 임대 중, 임대차 승계 조건(보증금 ○○ / 월세 ○○)"처럼 쓰세요. 계약 전에 비워 주기로 했다면 "○월 ○일 명도 예정"처럼 쓰세요.'});}}
+  /* 지하층 매물인데 설명글에 "1층입니다"(2.6.104, "공부상 지층이지만 1층 입니다") — 경사지라 도로와 같은 높이여도 층수는 대장대로 */
+  {const cur=String(P.floor&&P.floor.cur||'');if(/^(?:지하|-|B)\s*\d/i.test(cur)){const re=/(?:실제|사실상|실질적\s*으?로?|체감|현장)?\s*(?<![지하\d])1\s*층\s*(?:입니다|이에요|예요|임\b|이나\s*다름|과\s*다름\s*없|이라고\s*보)/;
+    const hl=P.lines.map((l,i)=>({l,i})).find(z=>!/\t/.test(z.l)&&re.test(z.l)&&!/처럼|같은\s*높이|높이/.test(z.l));
+    if(hl)add({id:'B6g',lv:'w',cat:'불일치',t:'지하층 매물인데 설명글에 1층이라고 썼습니다',d:'해당층 칸: '+cur+' / 설명글: '+hl.l.trim(),mark:(hl.l.match(re)||[''])[0].trim(),b:'명시사항 고시 제6조1호 (소재지는 건축물대장 기준, 층수 포함) · 부당광고 고시 제6조 (사실과 다른 표시)',fine:300,fix:'층수는 건축물대장대로 쓰고, 출입 구조만 사실대로 설명하세요. 예: "건축물대장상 지하 1층이며, 도로에서 바로 출입하는 구조입니다"'});}}
   // 입주가능일 칸과 상세설명의 입주 시기가 다름 (예: 칸 "2027년 04월 하순" / 본문 "27년5월 전후 입주협의 가능" — 2026.12.15 대표 화면)
   {const fm=P.f.move;const ym=s=>{const m=String(s||'').match(/(?:(?:20)?(\d{2})\s*[년.]\s*)?(\d{1,2})\s*월/);return m?{y:m[1]?+m[1]:null,m:+m[2]}:null;};
     const a=fm&&!/즉시/.test(fm.v)?ym(fm.v):null;
