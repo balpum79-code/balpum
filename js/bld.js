@@ -187,6 +187,14 @@ function bldHoOf(x){const det=(x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDetail',{})
   for(const t of [det,f['소재지']||'',f['해당호']||'',(x&&x.title)||'']){const ms=[...String(t).matchAll(/(?:제\s*)?(?:[A-Za-z가-힣]?\d{0,4}\s*-\s*)?([A-Za-z]?\d{1,4})\s*호(?![가-힣\d])/g)];if(ms.length)return ms[ms.length-1][1].replace(/^0+(?=\d)/,'');}
   return '';}
 const bldHoKey=s=>String(s||'').replace(/제|호|\s/g,'').replace(/^0+(?=\d)/,'');
+/* 여러 호실을 묶은 광고(예: "지층3호.4호", "3호,4호", "3·4호", "101호 및 102호") — 호수 목록. 2개 이상일 때만 씀(2.6.103, 147887408 단지내상가 3·4호 일괄 매매) */
+function bldHosOf(x){const det=String((x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''));const f=(x&&x.fields)||{};
+  for(const t of [det,f['소재지']||'',f['해당호']||'']){const s=String(t);let hs=[];
+    const m=s.match(/((?:[A-Za-z]?\d{1,4}\s*호?\s*(?:[.,·\/]|및|와|과)\s*)+[A-Za-z]?\d{1,4})\s*호(?![가-힣\d])/);
+    if(m)hs=(m[1].match(/[A-Za-z]?\d{1,4}/g)||[]);
+    if(hs.length<2)hs=[...s.matchAll(/([A-Za-z]?\d{1,4})\s*호(?![가-힣\d])/g)].map(z=>z[1]);
+    hs=[...new Set(hs.map(h=>h.replace(/^0+(?=\d)/,'')))];if(hs.length>=2&&hs.length<=6)return hs;}
+  return [];}
 function bldHoSame(a,b){const x=bldHoKey(a),y=bldHoKey(b);if(!x||!y)return false;if(x===y)return true;const d=v=>v.replace(/\D/g,'').replace(/^0+(?=\d)/,'');return /^\d+$/.test(x)&&/^\d+$/.test(y)&&d(x)===d(y);}
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
@@ -252,7 +260,18 @@ function bldJudge(P,D,x){
     const hoAd=bldHoOf(x);const hu=hoAd?ex.filter(e=>bldHoSame(e.hoNm,hoAd)):[];
     /* "일부" 임대(예: "1층 107호 일부", "단지내상가 6호 일부")는 그 호실보다 작게 쓰는 게 맞음 — 호수를 대장에서 못 찾아도 같은 층 호실보다 작으면 통과(2.6.94) */
     const part=/일부/.test([(x&&x.ho)||'',(x&&x.fields&&x.fields['소재지'])||'',(x&&x.title)||'',(x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''].join(' '));
-    if(hu.length){const hv=[...new Set(hu.map(e=>bldNum(e.area)).filter(v=>v))];
+    const hos=part?[]:bldHosOf(x);const hps=hos.map(h=>({h,ex:ex.filter(e=>bldHoSame(e.hoNm,h))}));
+    if(hos.length>=2&&hps.every(z=>z.ex.length)){
+      const each=hps.map(z=>({h:z.h,v:Math.max(...z.ex.map(e=>bldNum(e.area)||0))}));const sum=Math.round(each.reduce((a2,b2)=>a2+b2.v,0)*1000)/1000;const ok=Math.abs(sum-av)<=0.1*hos.length;
+      rows.push({k:'전용면적('+hos.join('·')+'호 합계)',ad:av+'㎡',reg:each.map(e=>e.h+'호 '+e.v+'㎡').join(' + ')+' = '+sum+'㎡',j:ok?'같음':'다름',id:'R8',av:String(av)});
+      {const sv=P.areas&&P.areas.supply&&P.areas.supply.val;if(sv!=null){const pubAll=(D.expos||[]).filter(e=>(/공용/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='2')&&hos.some(h=>bldHoSame(e.hoNm,h))&&(!adDong||!e.dongNm||bldDongNo(e.dongNm)===adDong));
+        const all=pubAll.reduce((a2,e)=>a2+(bldNum(e.area)||0),0);const noPk=pubAll.filter(e=>!/주차|기계실|전기실|발전기/.test([e.mainPurpsCdNm,e.etcPurps].join(' '))).reduce((a2,e)=>a2+(bldNum(e.area)||0),0);
+        const cs=[...new Set([sum+noPk,sum+all].map(v=>Math.round(v*100)/100))];const sok=cs.some(v=>Math.abs(v-sv)<=Math.max(0.5,v*0.01));
+        rows.push({k:'공급·계약면적('+hos.join('·')+'호 합계)',ad:sv+'㎡',reg:cs.map(v=>v+'㎡').join(' / ')+' (전유 '+sum+' + 공용)',j:sok?'같음':'다름'});
+        if(!sok)out.push({id:'R8s',lv:'w',cat:'대장 대조',t:'공급·계약면적이 건축물대장 '+hos.join('·')+'호 전유+공용 합계와 다릅니다 — 확인하세요',d:'광고 '+sv+'㎡ / 대장 '+hos.join('·')+'호 합계 '+cs.join(' 또는 ')+'㎡',b:'부당광고 고시 제6조 (면적을 사실과 다르게 표시) · 명시사항 고시 제6조2호',fix:'공급·계약면적은 각 호실의 전유+공용 면적을 더한 값('+cs[0]+'㎡)으로 쓰세요.'});}}
+      if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'전용면적이 건축물대장 '+hos.join('·')+'호 전유면적 합계('+sum+'㎡)와 다릅니다',d:'광고 '+av+'㎡ / 대장 '+each.map(e=>e.h+'호 '+e.v+'㎡').join(' + ')+' = '+sum+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적) · 부당광고 고시 제6조',fine:300,fix:'여러 호실을 묶은 광고는 전용면적 칸에 호실별 전유면적의 합계('+sum+'㎡)를 넣고, 상세설명에 호실별 면적('+each.map(e=>e.h+'호 '+e.v+'㎡').join(', ')+')을 함께 쓰세요.'});
+    }
+    else if(hu.length){const hv=[...new Set(hu.map(e=>bldNum(e.area)).filter(v=>v))];
       const okPart=part&&hv.some(v=>av<v-0.1);const ok=okPart||hv.some(v=>Math.abs(v-av)<=0.1);
       rows.push({k:'전용면적('+hoAd+'호)',ad:av+'㎡',reg:hv.map(v=>v+'㎡').join(', ')+' (전유부 '+hoAd+'호)'+(okPart?' — "일부" 임대':''),j:okPart?'참고':ok?'같음':'다름',id:'R8',bk:BK+'#'+hoAd,av:String(av)});
       /* 공급·계약면적: 전유 + 공용(그 호실 몫). 대장 공용에는 지하주차장 등 기타공용까지 들어 있어 "주차장 뺀 공용"과 "공용 전체" 둘 다와 비교 (제프로 비교 12.15) */
