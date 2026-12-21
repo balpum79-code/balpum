@@ -440,14 +440,31 @@ function chimeBlob(){if(chimeB)return chimeB;const r=22050,N=Math.round(r*0.55),
 function auGet(k){return new Promise(res=>{if(!KV.db)return res(null);try{const q=KV.db.transaction('au').objectStore('au').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
 function auPut(k,b){try{if(KV.db)KV.db.transaction('au','readwrite').objectStore('au').put(b,k)}catch(e){}}
 let auQuota=false;
-async function getAudio(it){
-  const k=auKey(it);if(auMem[k])return auMem[k];
-  let b=await auGet(k);
-  if(!b){if(auQuota)throw new Error('TTS_QUOTA');
-    if(!auPend[k])auPend[k]=api('ttsWord',it.id).then(s=>{const r=JSON.parse(s),bl=mulawToWav(r.a,r.rate||16000);auPut(k,bl);return bl})
-      .catch(e=>{if(/QUOTA/.test(errCode(e)))auQuota=true;throw e}).finally(()=>{delete auPend[k]});
-    b=await auPend[k]}
-  return auMem[k]=b;
+/* 폰에 저장된 음성 또는 서버에서 받아 폰에 저장(같은 단어를 동시에 두 번 받지 않음) */
+async function loadAudio(it){
+  const k=auKey(it);const b=await auGet(k);if(b)return b;
+  if(auQuota)throw new Error('TTS_QUOTA');
+  if(!auPend[k])auPend[k]=api('ttsWord',it.id).then(s=>{const r=JSON.parse(s),bl=mulawToWav(r.a,r.rate||16000);auPut(k,bl);return bl})
+    .catch(e=>{if(/QUOTA/.test(errCode(e)))auQuota=true;throw e}).finally(()=>{delete auPend[k]});
+  return auPend[k];
+}
+async function getAudio(it){const k=auKey(it);if(auMem[k])return auMem[k];return auMem[k]=await loadAudio(it)}
+/* 앱을 열거나 목록이 바뀌면, 아직 폰에 없는 AI 음성을 뒤에서 미리 받아 둠(2개씩, 한 번에 최대 40개).
+   전체듣기를 누르면 기다리지 않고 바로 시작되게 하려는 것 */
+let warmRun=0;
+function warmSoon(){clearTimeout(warmSoon.t);warmSoon.t=setTimeout(()=>{warmAudio().catch(()=>{})},1500)}
+async function warmAudio(){
+  if(RD.voice!=='ai'||!settings.hasKey||!token||auQuota||!KV.db||!items.length)return;
+  try{if(navigator.connection&&navigator.connection.saveData)return}catch(e){}
+  const run=++warmRun,seen=new Set(),need=[];
+  for(const it of [...filtered(),...items]){
+    if(run!==warmRun||need.length>=40)break;
+    if(!it||!it.id||seen.has(it.id))continue;seen.add(it.id);
+    const k=auKey(it);if(auMem[k]||auPend[k]||await auGet(k))continue;need.push(it);
+  }
+  let i=0;const w=async()=>{while(run===warmRun&&i<need.length&&!auQuota&&RD.voice==='ai'){const it=need[i++];
+    try{await loadAudio(it)}catch(e){if(/QUOTA|KEY|AUTH/.test(errCode(e)))return}}};
+  await Promise.all([w(),w()]);
 }
 function playBlob(b,rate){return new Promise(res=>{
   const url=URL.createObjectURL(b);let done=false;
@@ -531,6 +548,7 @@ async function rdPlay(){
     const it=RD.list[RD.i];markReading(it);setMS(it);
     let blob=null;
     if(RD.voice==='ai'&&settings.hasKey&&!RD.noAi){
+      for(let k=1;k<=2;k++){const nx=RD.list[RD.i+k];if(nx)getAudio(nx).catch(()=>{})} // 다음 두 단어도 동시에 준비
       RD.note=auMem[auKey(it)]?'':'음성 준비 중…';paintRd();
       try{blob=await getAudio(it)}catch(e){const c=errCode(e);
         if(/QUOTA|NO_KEY|BAD_KEY/.test(c)){RD.noAi=true;if(!RD.warned){RD.warned=true;toast(/QUOTA/.test(c)?'오늘 AI 음성 사용량을 다 써서 나머지는 폰 기본 음성으로 읽어요':'AI 음성을 쓸 수 없어 폰 기본 음성으로 읽어요')}}}
@@ -539,7 +557,6 @@ async function rdPlay(){
     RD.note=blob||RD.voice!=='ai'?'':'기본 음성';paintRd();
     if(blob){
       wake(false);
-      for(let k=1;k<=2;k++){const nx=RD.list[RD.i+k];if(nx&&!RD.noAi)getAudio(nx).catch(()=>{})}
       await playBlob(blob);if(run!==RD.run)return;
       if(await rdGap(run))return;
     }else{
@@ -609,6 +626,7 @@ function card(it,forceOpen){
 }
 function render(){
   count.textContent=loaded?`${items.length}개`:'';
+  if(loaded)warmSoon();
   const cs={};items.forEach(it=>{if(it.category)cs[it.category]=(cs[it.category]||0)+1});
   const rank=n=>{const i=CATS.indexOf(n);return i<0?99:i};
   const names=Object.keys(cs).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'ko'));
@@ -791,9 +809,9 @@ async function voicePlay(id){
 async function voiceUse(id){
   if(id==='tts'){RD.voice='tts';KV.set('gl-rd-voice','tts');paintVoices();toast('이제 폰 기본 음성으로 읽어요');return}
   const prev=settings.voice,prevRd=RD.voice;RD.voice='ai';KV.set('gl-rd-voice','ai');
-  if(id===(settings.voice||'Kore')){paintVoices();toast('이제 AI 목소리로 읽어요');return}
+  if(id===(settings.voice||'Kore')){paintVoices();toast('이제 AI 목소리로 읽어요');warmSoon();return}
   settings.voice=id;paintVoices();
-  try{await api('setVoice',id);toast('목소리를 바꿨어요. 단어들은 다음에 들을 때 새 목소리로 나와요')}
+  try{await api('setVoice',id);toast('목소리를 바꿨어요. 단어들은 다음에 들을 때 새 목소리로 나와요');warmSoon()}
   catch(e){settings.voice=prev;RD.voice=prevRd;KV.set('gl-rd-voice',prevRd);paintVoices();toast('바꾸지 못했어요. 잠시 뒤 다시 해 주세요')}
 }
 
