@@ -421,7 +421,7 @@ const VOL_OK=(()=>{try{const t=new Audio();t.volume=.5;return Math.abs(t.volume-
 const AU=new Audio();AU.preload='auto';
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const auMem={},auPend={};let auFin=null;
-const auKey=it=>'v3|'+(settings.voice||'Kore')+'|'+it.id+'|'+(it.updated||it.created||0);
+const auKey=it=>'v4|'+(settings.voice||'Kore')+'|'+it.id+'|'+(it.updated||it.created||0);
 function wavBuf(rate,N){const buf=new ArrayBuffer(44+N*2),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+N*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,N*2,true);return [buf,v]}
@@ -486,12 +486,23 @@ function utterRate(){const ut=UT;if(!ut||ut.done||!S)return;const from=ut.pos,ru
   setTimeout(()=>{if(ut.done)return;if(UT===ut&&RD.run===run&&RD.on&&!RD.paused)ut.go(from);else ut.fin()},80)}
 function setVol(p,done){RD.vol=Math.max(0,Math.min(1,p/100));try{AU.volume=RD.vol;PV.a.volume=RD.vol}catch(e){}paintRd();if(done){KV.set('gl-rd-vol',String(RD.vol));if(RD.on&&!RD.paused)utterRate()}}
 function setRate(r){RD.rate=r;KV.set('gl-rd-rate',String(r));try{AU.playbackRate=r}catch(e){}if(RD.on&&!RD.paused)utterRate();paintRd()}
+/* 실제로 부르는 말(예: BATNA → 배트나). 영어를 한 글자씩 읽은 것과 같으면(DSR → 디에스알) ''. 서버 spokenKo_와 같은 규칙 */
+const LETTER_KO={A:'에이',B:'비',C:'씨|시',D:'디',E:'이',F:'에프',G:'지|쥐',H:'에이치|에치',I:'아이',J:'제이',K:'케이',L:'엘',M:'엠',N:'엔',O:'오',P:'피',Q:'큐',R:'알',S:'에스',T:'티',U:'유',V:'브이|비',W:'더블유|더블류',X:'엑스',Y:'와이',Z:'지|제트|젯|제드'};
+const reEsc=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function realKo(it){
+  const term=String(it.term||'').trim(),pron=String(it.pron||'').trim();
+  if(!/[A-Za-z]/.test(term)||!hasKo(pron))return '';
+  const pat=term.replace(/[\s&.\-·]/g,'').split(/([A-Za-z]+)/).map((p,i)=>i%2?p.toUpperCase().split('').map(c=>'(?:'+LETTER_KO[c]+')').join(''):reEsc(p)).join('');
+  return new RegExp('^'+pat+'$','i').test(pron.replace(/[\s&.\-·]/g,''))?'':pron;
+}
 function rdSegs(it){
-  const fr=foreign(it),s=[];
-  s.push(fr&&!hasKo(it.pron)?[it.term,langOf(it)]:[fr?it.pron:it.term,'ko']);
-  if(it.meaning)s.push([it.meaning,'ko']);
+  const fr=foreign(it),s=[],real=realKo(it);
+  const re=real?new RegExp(reEsc(String(it.term).trim()),'gi'):null,fix=t=>re&&hasKo(t)?String(t).replace(re,real):t;
+  if(real){s.push([it.term,langOf(it)]);s.push([real,'ko'])} // 처음엔 원어와 실제 부르는 말 둘 다
+  else s.push(fr&&!hasKo(it.pron)?[it.term,langOf(it)]:[fr?it.pron:it.term,'ko']);
+  if(it.meaning)s.push([fix(it.meaning),'ko']);
   const exK=it.exampleKo||(hasKo(it.example)?it.example:'');
-  if(exK)s.push([exK,'ko']);else if(it.example)s.push([it.example,langOf(it)]);
+  if(exK)s.push([fix(exK),'ko']);else if(it.example)s.push([it.example,langOf(it)]);
   return s;
 }
 function markReading(it){
