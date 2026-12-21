@@ -421,7 +421,7 @@ const VOL_OK=(()=>{try{const t=new Audio();t.volume=.5;return Math.abs(t.volume-
 const AU=new Audio();AU.preload='auto';
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const auMem={},auPend={};let auFin=null;
-const auKey=it=>'v4|'+(settings.voice||'Kore')+'|'+it.id+'|'+(it.updated||it.created||0);
+const auKey=it=>'v5|'+(settings.voice||'Kore')+'|'+it.id+'|'+hash32(spokenText(it));
 function wavBuf(rate,N){const buf=new ArrayBuffer(44+N*2),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+N*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,N*2,true);return [buf,v]}
@@ -512,10 +512,20 @@ function realKo(it){
   const pat=term.replace(/[\s&.\-·]/g,'').split(/([A-Za-z]+)/).map((p,i)=>i%2?p.toUpperCase().split('').map(c=>'(?:'+LETTER_KO[c]+')').join(''):reEsc(p)).join('');
   return new RegExp('^'+pat+'$','i').test(pron.replace(/[\s&.\-·]/g,''))?'':pron;
 }
+const spellKo=t=>/^[A-Z]{2,10}$/.test(String(t||'').trim())?String(t).trim().split('').map(c=>LETTER_KO[c].split('|')[0]).join(' '):'';
+/* 서버 ttsText_와 같은 읽기 문장 — 저장 음성 구분값에 써서, 읽는 문장이 바뀌면 음성을 새로 받게 함 */
+function spokenText(it){
+  const dot=t=>{t=String(t||'').trim();return !t?'':/[.!?。]$/.test(t)?t:t+'.'};
+  const real=realKo(it),term=String(it.term||'').trim(),re=real?new RegExp(reEsc(term),'gi'):null,fix=t=>{t=String(t||'');return re&&hasKo(t)?t.replace(re,real):t};
+  const sp=real&&spellKo(term),head=real?(sp?sp+', '+real:real):it.term;
+  const ex=it.exampleKo||(hasKo(it.example||'')?it.example:'')||it.example||'';
+  return [dot(head),dot(fix(it.meaning)),dot(fix(ex))].filter(String).join('\n');
+}
+const hash32=t=>{let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
 function rdSegs(it){
   const fr=foreign(it),s=[],real=realKo(it);
   const re=real?new RegExp(reEsc(String(it.term).trim()),'gi'):null,fix=t=>re&&hasKo(t)?String(t).replace(re,real):t;
-  if(real){s.push([it.term,langOf(it)]);s.push([real,'ko'])} // 처음엔 원어와 실제 부르는 말 둘 다
+  if(real){const sp=spellKo(it.term);if(sp)s.push([sp,'ko']);s.push([real,'ko'])} // 약어는 철자 + 실제 부르는 말, 그 밖의 영어는 실제 부르는 말 한 번만
   else s.push(fr&&!hasKo(it.pron)?[it.term,langOf(it)]:[fr?it.pron:it.term,'ko']);
   if(it.meaning)s.push([fix(it.meaning),'ko']);
   const exK=it.exampleKo||(hasKo(it.example)?it.example:'');
