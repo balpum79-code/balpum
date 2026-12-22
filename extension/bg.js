@@ -405,8 +405,11 @@ async function handle(type,p,sender){
     case 'autoState':{const a=(await getLocal('auto'))||{};return {on:!!a.on,at:a.at||'',last:a.last||'',result:a.result||null};}
     /* 일괄 점검(2.6.0): 부동산뱅크 공개 화면에 안 나오는 칸(화장실 수·주차대수 0·위반건축물 여부)을, 점검을 시작한 관리자 목록 탭에서 그 매물의 수정 화면을 읽어(GET만, 저장 안 함) 채움 */
     case 'readAgencyEdit':{const no=String(p.no||'').replace(/\D/g,''),gbn=String(p.gbn||'');if(!/^\d{6,12}$/.test(no)||!/^[A-Z]{2}$/.test(gbn))throw new Error('BADNO');
-      const t=await getLocal('agencyTab');if(!t||!t.id||Date.now()-t.at>12*3600*1000)return null;
-      return await new Promise(res=>{try{chrome.tabs.sendMessage(t.id,{readEdit:{no,gbn}},r=>{if(chrome.runtime.lastError)return res(null);res(r&&r.ok?r.f:null);});}catch(e){res(null);}});}
+      /* 2.6.1: ① 일괄 점검을 시작한 관리자 목록 탭 ② 열려 있는 관리자 목록 탭 ③ 둘 다 없으면 여기서 직접 수정 화면을 읽어 소재지 지번만(한 건 검수의 건축물대장 조회용) — 모두 GET, 저장 안 함 */
+      const viaTab=id=>new Promise(res=>{try{chrome.tabs.sendMessage(id,{readEdit:{no,gbn}},r=>{if(chrome.runtime.lastError)return res(null);res(r&&r.ok?r.f:null);});}catch(e){res(null);}});
+      const t=await getLocal('agencyTab');if(t&&t.id&&Date.now()-t.at<=12*3600*1000){const f=await viaTab(t.id);if(f)return f;}
+      try{const tabs=await chrome.tabs.query({url:'https://agency.neonet.co.kr/novo-agency/view/offerings/NaverOfferingsList.neo*'});for(const tb of tabs.slice(0,2)){const f=await viaTab(tb.id);if(f)return f;}}catch(e){}
+      return await agencyAddrDirect(no,gbn);}
     case 'autoSeen':{const a=(await getLocal('auto'))||{};if(a.result){a.result.seen=true;await setLocal({auto:a});}try{await chrome.action.setBadgeText({text:''});}catch(e){}return true;}
   }
   throw new Error('UNKNOWN');
@@ -427,6 +430,18 @@ chrome.runtime.onMessage.addListener((m,sender,send)=>{
 
 /* ── 다른 플랫폼 매물·블로그 글 읽기 (2.5.0): 직방·다방·피터팬·네이버 블로그. 설정에서 "읽기 허용"을 한 번 눌러야 함(optional_host_permissions).
    창을 열어 화면이 다 그려진 뒤 "이 화면 검수"와 같은 방법(GRAB)으로 읽고, 1분 쉬면 창을 닫음. 판정·칸 읽기는 검수 사이트가 함 ── */
+/* 부동산뱅크 중개회원 관리자 수정 화면에서 소재지 지번만 읽음(2.6.1) — 로그인돼 있어야 함. 서비스 워커엔 DOMParser가 없어 숨은 입력칸 값만 정규식으로 */
+let agLast=0;
+async function agencyAddrDirect(no,gbn){
+  const wait=1500-(Date.now()-agLast);if(wait>0)await new Promise(r=>setTimeout(r,wait));agLast=Date.now();
+  let r;try{r=await fetch('https://agency.neonet.co.kr/novo-agency/view/offerings/OfferingsRegister.neo?offerings_cd='+no+'&offerings_gbn='+gbn+'&page=1&call_gbn=naver_list&write_gbn=MOD',{credentials:'include',cache:'no-store'});}catch(e){return null;}
+  if(!r.ok)return null;const h=dec(await r.arrayBuffer());
+  const iv=n=>{const m=h.match(new RegExp('<input[^>]*\\bname\\s*=\\s*["\']?'+n+'(?=["\'\\s/>])["\']?[^>]*>','i'));if(!m)return '';const v=m[0].match(/\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)')/i);return v?String(v[1]!=null?v[1]:v[2]).trim():'';};
+  const n1=iv('house_no1'),n2=iv('house_no2'),ty=iv('house_type'),dc=(iv('dong_cd').match(/^\d{10}/)||[''])[0];
+  if(!/^\d{1,4}$/.test(n1)||/^Y$/i.test(iv('is_virtual_addr')))return null;
+  const f={jibun:(ty==='M'?'산 ':'')+n1+(/^\d{1,4}$/.test(n2)&&n2!=='0'?'-'+n2:''),direct:true};if(dc)f.bjd=dc;const ri=iv('ri_nm');if(ri)f.ri=ri.slice(0,20);const dt=iv('detail_addr');if(dt)f.dtl=dt.slice(0,60);
+  return f;
+}
 const READ_ORIGINS=['https://www.zigbang.com','https://www.dabangapp.com','https://www.peterpanz.com','https://m.blog.naver.com','https://blog.naver.com','https://land.daara.co.kr'];
 let rdBusy=false,rdWinId=null,rdIdle=null;
 async function readUrl(u){

@@ -206,8 +206,9 @@ async function checkOne(it){
   x.no=x.no||it.no;if(it.detail)x.ho=it.detail; /* 호수로 전유부 대조 */
   let r=check(x.text,CO,x.type);
   /* 공개 화면에 안 나오는 칸(화장실 수·주차 0대·위반건축물 여부)은 수정 화면 값으로 채워 다시 검수 — 입력돼 있으면 통과(2.6.100) */
-  if(r.out.some(o=>/^(B8|B8b|B10|B4w)$/.test(o.id))){const f=await readAgencyEdit(it.no,gbnFrom(g.url));if(f){bankFormPut(it.no,f);const add=bankFormLines(f,x.text);if(add){x.text=bankFormInsert(x.text,add);r=check(x.text,CO,x.type);}}}
-  let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(g.url),key:bk});r=bldPost(r,J);}
+  let EF;const getEF=async()=>{if(EF===undefined)EF=await readAgencyEdit(it.no,gbnFrom(g.url));return EF;}; /* 수정 화면은 한 번만 읽음 */
+  if(r.out.some(o=>/^(B8|B8b|B10|B4w)$/.test(o.id))){const f=await getEF();if(f){bankFormPut(it.no,f);const add=bankFormLines(f,x.text);if(add){x.text=bankFormInsert(x.text,add);r=check(x.text,CO,x.type);}}}
+  let J=null;const bk=typeof bldKeyGet==='function'?bldKeyGet(CO):'';if(bk){J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(g.url),key:bk,edit:getEF});r=bldPost(r,J);}
   if(typeof skipApply==='function')r=skipApply(r,it.cp||'bank',it.no);const rank={v:0,w:1,r:2};
   const xs=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
   return {st:'ok',v:r.cnt.v,w:r.cnt.w,r:r.cnt.r,title:(x.title||'').replace(/\s+-\s+.*$/,'').slice(0,60),

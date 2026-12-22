@@ -115,8 +115,15 @@ async function bldFetch(x,P,opts){
      부동산뱅크 관리자 목록의 "매물상세"(예: "511-4", "181-16 2층", "222 이안더부천근린생활시설 지층3호")의 앞 지번으로 대장을 찾음 (2026.12.15 제프로 비교: 단독·상가 대장 대조가 지번 없음으로 빠지던 것) */
   if(!a){const det=String((x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''));const m=det.match(/^\s*(산\s*)?(\d{1,4}(?:-\d{1,4})?)(?![\d-])(?!\s*(?:동|층|호|차|단지|세대|가구))/);
     const s0=String(src||'').trim();if(m&&/[가-힣](?:동|리|가)$/.test(s0)){srcUsed=s0+' '+(m[1]?'산 ':'')+m[2];a=bldAddr(srcUsed);alt=!!a;}}
+  /* 그래도 없으면 부동산뱅크 관리자 수정 화면의 지번·법정동코드(확장 2.6.1, GET만) — 한 건 검수·새로 올린 매물도 대장을 찾음(2.6.120) */
+  let edCd='';
+  if(!a&&typeof opts.edit==='function'){const e=await Promise.resolve(opts.edit()).catch(()=>null);
+    if(e&&e.jibun&&/^(산\s)?\d{1,4}(-\d{1,4})?$/.test(e.jibun)){const s0=String(src||'').trim();const ri=e.ri&&!new RegExp(e.ri+'$').test(s0)?' '+e.ri:'';
+      if(/[가-힣](?:동|리|가|면|읍)$/.test(s0)){srcUsed=s0+ri+' '+e.jibun;a=bldAddr(srcUsed);if(a){alt='edit';if(/^\d{10}$/.test(e.bjd||''))edCd=e.bjd;
+        if(x&&!x.ho)x.ho=(e.jibun+' '+(e.dtl||'')).trim();
+        try{if(x&&x.no){const mm=BLD_LS.get('bankDetail',{})||{};if(!mm[x.no]){mm[x.no]=(e.jibun+' '+(e.dtl||'')).trim().slice(0,80);BLD_LS.set('bankDetail',mm);}}}catch(er){}}}}}
   if(!a)return {err:'NOJIBUN',addr:src};
-  let cd=opts.regionCd||'';if(!cd)cd=await bldRegion(a,key);
+  let cd=opts.regionCd||edCd||'';if(!cd)cd=await bldRegion(a,key);
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
   const pk='bldD2:'+Object.values(pq).join('-');const IDB=BLD_IDB();let hit=null;if(IDB&&!opts.force)hit=(await IDB.get(pk).catch(()=>null))||null;if(!hit)hit=BLD_LS.get(pk,null);
   const pnu=vwPnu(pq,a.san);
@@ -343,12 +350,12 @@ async function bldFor(x,P,opts){
     const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
-    if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)',j:'참고'});
+    if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+(D.alt==='edit'?' (광고 화면에 지번이 없어 부동산뱅크 수정 화면의 지번으로 찾음)':' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)'),j:'참고'});
     /* K-apt 개별사용료로 관리비 포함 비목 대조(kapt.js, 2.6.64) — 아파트·주상복합만 */
     if(typeof kaptFor==='function'&&opts&&opts.key){const K=await kaptFor(x,P,D,opts.key);if(K){J.kapt=K;const kj=kaptJudge(P,K);if(kj){J.rows=(J.rows||[]).concat(kj.rows);J.out=(J.out||[]).concat(kj.out);if(kj.up)J.kaptUp=kj.up;}}}
     return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
-function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 소재지에 지번이 없어 대장을 찾을 수 없습니다. 부동산뱅크 매물은 일괄 점검(관리자 목록)을 한 번 돌리면 매물상세의 지번으로 찾습니다.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
+function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. 부동산뱅크 매물은 이 PC 크롬에서 부동산뱅크 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로 찾습니다(확장 프로그램 2.6.1 이상).';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
 if(typeof module!=="undefined")module.exports={bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};

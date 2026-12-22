@@ -18,6 +18,10 @@
           if(/radio|checkbox/.test(el.type)){if(el.checked||el.hasAttribute('checked')){const lb=(el.id&&doc.querySelector('label[for="'+el.id+'"]'))||el.nextSibling;const tx=String((lb&&lb.textContent)||'').trim();if(tx)vs.push(tx.slice(0,20));}continue;}
           if(el.type==='text'||el.type==='number'){const v=String(el.getAttribute('value')||'').trim();if(v){const u=String((el.nextSibling&&el.nextSibling.textContent)||'').trim().slice(0,2);vs.push(v+(/^[대개]/.test(u)?u[0]:''));}}}
         if(vs.length)f[k]=vs.join(' ').slice(0,40);}
+      /* 소재지 지번(2.6.1): 상가·단독은 공개 화면에 지번이 안 나와 건축물대장을 못 찾음 — 수정 화면의 지번·법정동코드를 함께 돌려줌 */
+      {const iv=n=>{const el=doc.querySelector('input[name="'+n+'"]');return el?String(el.getAttribute('value')||'').trim():'';};
+        const n1=iv('house_no1'),n2=iv('house_no2'),ty=iv('house_type'),dc=(iv('dong_cd').match(/^\d{10}/)||[''])[0];
+        if(/^\d{1,4}$/.test(n1)&&!/^Y$/i.test(iv('is_virtual_addr'))){f.jibun=(ty==='M'?'산 ':'')+n1+(/^\d{1,4}$/.test(n2)&&n2!=='0'?'-'+n2:'');if(dc)f.bjd=dc;const ri=iv('ri_nm');if(ri)f.ri=ri.slice(0,20);const dt=iv('detail_addr');if(dt)f.dtl=dt.slice(0,60);}}
       return f;})().then(f=>send({ok:true,f})).catch(()=>send({ok:false}));
     return true;});
   const findTable=doc=>[...doc.querySelectorAll('table')].find(t=>/매물번호/.test(t.textContent)&&/진행상황/.test(t.textContent));
