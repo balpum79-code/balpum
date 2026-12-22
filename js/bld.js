@@ -238,6 +238,12 @@ function bldHoSame(a,b){const x=bldHoKey(a),y=bldHoKey(b);if(!x||!y)return false
 function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
   const adDong=bldAdDong(x,P);const mains=bldMains(D.title,adDong,P);const amb=mains.length>1;const lv='w';
+  /* 호수를 모르면(공개 화면에 호가 안 나오는 상가 등, 직원 PC) 같은 층에 광고 전용면적과 같은 전유부 호실이 딱 하나일 때 그 호실로 봄 — 호실 용도·공급면적 대조(2.6.122) */
+  let hoInf='';
+  if(x&&!bldHoOf(x)&&D.expos&&P&&!P.whole&&P.areas&&P.areas.excl&&P.areas.excl.val!=null){const av=P.areas.excl.val;const cur=String((P.floor&&P.floor.cur)||'');const under=/^지하/.test(cur);const fl=/\d/.test(cur)?+cur.replace(/\D/g,''):null;
+    const ex=D.expos.filter(e=>(/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1')&&(!adDong||!e.dongNm||bldDongNo(e.dongNm)===adDong)&&(fl==null||(bldNum(e.flrNo)===fl&&/지하/.test(e.flrGbCdNm||'')===under))&&Math.abs((bldNum(e.area)||0)-av)<=0.05);
+    const hs=[...new Set(ex.map(e=>String(e.hoNm||'').replace(/\s/g,'')).filter(Boolean))];
+    if(hs.length===1){const m=hs[0].match(/([A-Za-z]?\d{1,4})호?$/);if(m){hoInf=m[1].replace(/^0+(?=\d)/,'');x=Object.assign({},x,{ho:hoInf+'호'});}}}
   const one=mains[0];const many=s=>[...new Set(mains.map(s).filter(v=>v!==''&&v!=null))].join(' / ');
   const AMBN=amb?' (같은 지번에 건물 '+mains.length+'개 — 동을 특정하지 못해 모두와 비교)':'';
   /* 공공데이터 대장 값은 대장 열람본과 드물게 다를 수 있음(2026.12.10 사례: 데이터 19960605 / 열람본 1996.06.08) → 다르면 모두 "확인 필요" */
@@ -245,6 +251,7 @@ function bldJudge(P,D,x){
   const BK=D.pq?Object.values(D.pq).join('-'):'';
   const B4='명시사항 고시 제6조4호 (건축물대장 용도) · 부당광고 고시 제6조 (사실과 다른 표시)';
   rows.push({k:'건물',ad:'',reg:[String(one.bldNm||'').trim(),amb?'':String(one.dongNm||'').trim(),bldColl(one)?'집합건축물':'일반건축물'].filter(Boolean).join(' · '),j:'참고'});
+  if(hoInf)rows.push({k:'호실',ad:'',reg:hoInf+'호 — 광고에 호수가 없어 같은 층·같은 전용면적의 호실로 봄',j:'참고'});
   // 용도
   let regUse=mains.map(t=>[t.mainPurpsCdNm,t.etcPurps].filter(Boolean).join(' · '));let unitUse=false;const uv=P.f&&P.f.use?String(P.f.use.v||''):'';
   /* 집합건축물에서 광고한 호실을 알면 그 호실(전유부)의 용도로 대조 — 표제부는 건물 전체 용도라 상가 호실·오피스텔 건물 상가와 맞지 않음(2026.12.15 태강시티 101호: 표제부 업무시설 / 전유부 제1종근린생활시설) */
