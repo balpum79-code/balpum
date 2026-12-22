@@ -38,8 +38,10 @@ function bankExtract(html){
   const ag=pa.querySelector('.mmc_dt_agency');if(ag)lines.push(T(ag));
   const title=((doc.querySelector('title')||{}).textContent||'').trim();
   const kindEl=doc.querySelector('#atclType');const kind=kindEl?(kindEl.getAttribute('value')||'').trim():'';
-  return {text:lines.join('\n'),no:noM?noM[1]:null,title,fields,kind,type:kindToType(kind,fields['건축물대장상용도']||fields['건축물용도']||'',fields['주택구분']||''),ok:rows.length>0};
+  return {text:lines.join('\n'),no:noM?noM[1]:null,title,fields,kind,type:kindToType(kind,fields['건축물대장상용도']||fields['건축물용도']||'',fields['주택구분']||''),ok:rows.length>0,coord:coordOf(html)};
 }
+/* 매물 지도 위치(경도·위도) — 공개 화면의 지도 스크립트(부동산뱅크 var coord_x/coord_y). 지번이 안 나오는 상가·단독의 건축물대장 조회용(2.6.121) */
+function coordOf(html){const h=String(html||'');const x=(h.match(/coord_x\s*=\s*["']?(1[23]\d\.\d{4,})/)||[])[1],y=(h.match(/coord_y\s*=\s*["']?(3[3-8]\.\d{4,})/)||[])[1];return x&&y?{x:+x,y:+y}:null;}
 /* 부동산뱅크 수정 화면에서 읽은 값(일괄 점검 · 확장 프로그램 2.6.0 이상) — 공개 화면에 안 나오는 칸(화장실 수, 주차 0대·불가능, 위반건축물 여부)만 채워 검수
    대표 12.18: "입력됐다면 뱅크 화면에 안 나와도 굳이 알릴 필요 없음 — 검수 통과로" */
 function bankFormLines(f,text){if(!f||typeof parse!=='function')return '';let P=null;try{P=parse(String(text||''));}catch(e){return '';}const L=[];

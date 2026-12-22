@@ -34,6 +34,29 @@ function vwFetch(pnu,key){
     s.src=VW_API+'?typename=dt_d010&pnu='+pnu+'&maxFeatures=200&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:'+cb+'&key='+encodeURIComponent(key)+'&domain='+encodeURIComponent(VW_DOMAIN);
     document.head.appendChild(s);});
 }
+/* 지도 위치(경도 x·위도 y) → 그 자리 필지(연속지적도) — 브이월드 데이터 API(LP_PA_CBND_BUBUN), 안 되면 주소 API(역지오코딩) (2.6.121)
+   돌려줌: {pnu(19자리), addr("경기도 부천시 오정구 작동 428-6")} / {err} */
+const VW_PT={};
+function vwJsonp(url,ms){if(typeof document==='undefined')return Promise.resolve({err:'ENV'});
+  return new Promise(res=>{const cb='__vp'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);const s=document.createElement('script');let done=false;
+    const fin=d=>{if(done)return;done=true;clearTimeout(t);try{delete window[cb];}catch(e){window[cb]=undefined;}try{s.remove();}catch(e){}res(d);};
+    const t=setTimeout(()=>fin({err:'TIMEOUT'}),ms||15000);window[cb]=j=>fin(j||{err:'FORMAT'});
+    s.onload=()=>setTimeout(()=>fin({err:'KEY'}),300);s.onerror=()=>fin({err:'NET'});
+    s.src=url+'&callback='+cb;document.head.appendChild(s);});}
+async function vwParcelAt(x,y,key){
+  x=+x;y=+y;if(!(x>124&&x<132&&y>33&&y<39))return {err:'COORD'};if(!key)return {off:true};
+  const ck=x.toFixed(6)+','+y.toFixed(6);const m=VW_PT[ck]||BLD_LS.get('vwPt:'+ck,null);if(m&&m.pnu&&Date.now()-(m.at||0)<30*864e5)return m;
+  const D='&format=json&key='+encodeURIComponent(key)+'&domain='+encodeURIComponent(VW_DOMAIN);
+  const ok=r=>r&&r.response&&r.response.status==='OK';let out=null,err='';
+  const a=await vwJsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&geomFilter=POINT('+x+'%20'+y+')&geometry=false&attribute=true&crs=EPSG:4326&size=5'+D);
+  if(ok(a)){const fs=(((a.response.result||{}).featureCollection||{}).features)||[];const p=(fs[0]&&fs[0].properties)||null;if(p&&/^\d{19}$/.test(String(p.pnu||'')))out={pnu:String(p.pnu),addr:String(p.addr||'').trim()};}
+  else err=(a&&a.err)||((a&&a.response&&a.response.status)||'FAIL');
+  if(!out){const b=await vwJsonp('https://api.vworld.kr/req/address?service=address&request=getAddress&version=2.0&crs=epsg:4326&point='+x+','+y+'&type=parcel'+D);
+    if(ok(b)){const r0=(b.response.result||[])[0]||{};const st=r0.structure||{};const txt=String(r0.text||'').trim();const lc=String(st.level4LC||'');const j=String(st.level5||'').match(/^(산\s*)?(\d{1,4})(?:-(\d{1,4}))?$/);
+      if(/^\d{10}$/.test(lc)&&j)out={pnu:lc+(j[1]?'2':'1')+String(j[2]).padStart(4,'0')+String(j[3]||0).padStart(4,'0'),addr:txt};}
+    else if(!err||err==='NOT_FOUND')err=(b&&b.err)||((b&&b.response&&b.response.status)||'FAIL');}
+  if(!out)return {err:err||'NOT_FOUND'};
+  out.at=Date.now();VW_PT[ck]=out;BLD_LS.set('vwPt:'+ck,out);return out;}
 function vwErrText(e){return e==='DOWN'?'브이월드가 점검 중이거나 접속되지 않습니다(인증키 문제 아님) — 잠시 후 다시 해 보세요. 점검 공지는 vworld.kr 첫 화면에 나옵니다.':e==='FAIL'||e==='KEY'?'브이월드 인증키가 맞지 않습니다 — 검수기 설정의 "브이월드 인증키"를 확인하세요(서비스URL https://balpum79-code.github.io, 활용API "국가중점 API"로 발급한 키).':e==='NET'||e==='TIMEOUT'?'브이월드에 연결하지 못했습니다(잠시 후 다시).':e==='PNU'?'필지 번호를 만들지 못했습니다.':'브이월드 응답을 읽지 못했습니다.';}
 
 function bldKeyNorm(k){k=String(k||'').trim().replace(/\s+/g,'');if(/%[0-9A-F]{2}/i.test(k)){try{k=decodeURIComponent(k);}catch(e){}}return k;}
@@ -122,6 +145,14 @@ async function bldFetch(x,P,opts){
       if(/[가-힣](?:동|리|가|면|읍)$/.test(s0)){srcUsed=s0+ri+' '+e.jibun;a=bldAddr(srcUsed);if(a){alt='edit';if(/^\d{10}$/.test(e.bjd||''))edCd=e.bjd;
         if(x&&!x.ho)x.ho=(e.jibun+' '+(e.dtl||'')).trim();
         try{if(x&&x.no){const mm=BLD_LS.get('bankDetail',{})||{};if(!mm[x.no]){mm[x.no]=(e.jibun+' '+(e.dtl||'')).trim().slice(0,80);BLD_LS.set('bankDetail',mm);}}}catch(er){}}}}}
+  /* 그래도 없으면 공개 화면 지도 위치(좌표)로 그 자리 필지를 찾음 — 로그인 없이, 직원 PC·다른 업체도 (2.6.121). 찾은 필지의 동·리가 광고 소재지와 다르면(지도 핀이 엉뚱한 곳) 쓰지 않음 */
+  if(!a&&x&&x.coord&&opts.vwKey){const s0=String(src||'').trim();const um=(s0.match(/([가-힣0-9]+(?:동|리|가))$/)||[])[1]||'';
+    if(um){const g=await vwParcelAt(x.coord.x,x.coord.y,opts.vwKey).catch(()=>({err:'NET'}));
+      if(g&&g.pnu){const san=g.pnu.charAt(10)==='2',bun=+g.pnu.slice(11,15),ji=+g.pnu.slice(15,19);const jb=(san?'산 ':'')+bun+(ji?'-'+ji:'');
+        const same=new RegExp('(^|\\s)'+um+'(\\s|$)').test(String(g.addr||''))||!g.addr;
+        if(same&&bun>0){srcUsed=s0+' '+jb;a=bldAddr(srcUsed);if(a){alt='map';edCd=g.pnu.slice(0,10);}}
+        else if(!same)return {err:'MAPDIFF',addr:src+' (지도 위치: '+String(g.addr||'').slice(0,60)+')'};}
+      else if(g&&g.err&&!g.off)return {err:'NOJIBUN',addr:src,vw:g.err};}}
   if(!a)return {err:'NOJIBUN',addr:src};
   let cd=opts.regionCd||edCd||'';if(!cd)cd=await bldRegion(a,key);
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
@@ -346,16 +377,17 @@ function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.o
 
 /* 한 매물: 조회 + 대조. 실패해도 검수는 계속(오류는 J.err로) */
 async function bldFor(x,P,opts){
-  try{const D=await bldFetch(x,P,opts);if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr};
-    const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
+  try{const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
+    const D=await bldFetch(x,P,Object.assign({},opts,{vwKey:vk}));if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr,vw:D.vw||''};
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
-    if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+(D.alt==='edit'?' (광고 화면에 지번이 없어 부동산뱅크 수정 화면의 지번으로 찾음)':' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)'),j:'참고'});
+    if(D.alt==='map'&&J.out)for(const o of J.out)if(o.lv==='v'){o.lv='w';o.t=o.t+' (지도 위치로 찾은 대장)';}
+    if(D.alt&&J.rows)J.rows.unshift({k:'조회 지번',ad:'',reg:D.addr+(D.alt==='map'?' (광고 화면에 지번이 없어 매물 지도 위치로 찾음 — 지도 핀이 옆 필지에 찍혔으면 다를 수 있음)':D.alt==='edit'?' (광고 화면에 지번이 없어 부동산뱅크 수정 화면의 지번으로 찾음)':' (광고 화면에 지번이 없어 부동산뱅크 관리자 목록의 매물상세 지번으로 찾음)'),j:'참고'});
     /* K-apt 개별사용료로 관리비 포함 비목 대조(kapt.js, 2.6.64) — 아파트·주상복합만 */
     if(typeof kaptFor==='function'&&opts&&opts.key){const K=await kaptFor(x,P,D,opts.key);if(K){J.kapt=K;const kj=kaptJudge(P,K);if(kj){J.rows=(J.rows||[]).concat(kj.rows);J.out=(J.out||[]).concat(kj.out);if(kj.up)J.kaptUp=kj.up;}}}
     return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
-function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. 부동산뱅크 매물은 이 PC 크롬에서 부동산뱅크 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로 찾습니다(확장 프로그램 2.6.1 이상).';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
+function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. 매물 지도 위치로 찾으려면 설정에 브이월드 인증키가 있어야 하고, 지도 위치를 표시하지 않은 매물은 찾을 수 없습니다. 부동산뱅크 매물은 이 PC 크롬이 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로도 찾습니다(확장 프로그램 2.6.1 이상).';if(e==='MAPDIFF')return '광고 화면에 지번이 없고, 매물 지도 위치가 광고 소재지와 다른 동을 가리켜 대장을 찾지 않았습니다. 지도 위치(핀)를 확인하세요.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
 if(typeof module!=="undefined")module.exports={bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
