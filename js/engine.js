@@ -356,6 +356,9 @@ function check(text,S,forceType){
     if(offPh.includes(p.d)||seen.has(p.d))continue;seen.add(p.d);
     let ctx=P.lines[p.line];if(ctx.replace(/[^가-힣]/g,'').length<2&&p.line>0)ctx=P.lines[p.line-1]+' '+ctx;
     const near=ctx;
+    /* 관리사무소·시청·고객센터 등 다른 기관 번호는 이 사무소 사람 연락처가 아님(2.6.111, 문장 단위) — 보조원 명단에 있는 번호는 그대로 봄 */
+    {const ix=ctx.indexOf(p.num);const win=ix<0?ctx:ctx.slice(Math.max(0,ix-25),ix+p.num.length+15);
+     if(/관리\s*(?:사무소|사무실|실|소|단|업체)|관리소장|시청|구청|군청|도청|주민\s*센터|행정\s*복지\s*센터|동\s*사무소|민원|콜\s*센터|고객\s*센터|도시\s*가스|가스\s*(?:공사|회사)|한전|한국전력|수도\s*(?:사업소|공사)|K-?apt|LH|SH공사|HUG|주택\s*도시\s*보증|은행|법무사|세무사|세무서|등기소|학교|병원|의원|약국|교회|성당|경찰|소방|건축과|우체국|시공사|하자\s*보수|A\/S|AS\s*센터|이사\s*업체|인테리어\s*업체/.test(win)&&!assists.some(a=>(a.d&&a.d===p.d)))continue;}
     const asg=assists.find(a=>(a.name&&near.replace(/\s/g,'').includes(a.name))||(a.d&&a.d===p.d));
     if(asg){add({id:'A8',lv:'v',cat:'연락처',t:'중개보조원 연락처·이름이 광고에 있습니다',d:near.trim(),mark:p.num,b:'법 제18조의2① 후단 (중개보조원에 관한 사항 명시 금지) · 명시사항 고시 제3조3호',fine:50,fix:'중개보조원의 이름·번호를 모두 빼고 사무소 신고 번호로 바꾸세요. 보조원이 직접 광고하면 무자격 광고(1년 이하 징역·1천만원 이하 벌금)가 될 수 있습니다.'});continue;}
     const sosok=/소속\s*공인\s*중개사/.test(near);
