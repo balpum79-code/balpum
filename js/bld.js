@@ -239,11 +239,12 @@ function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
   const adDong=bldAdDong(x,P);const mains=bldMains(D.title,adDong,P);const amb=mains.length>1;const lv='w';
   /* 호수를 모르면(공개 화면에 호가 안 나오는 상가 등, 직원 PC) 같은 층에 광고 전용면적과 같은 전유부 호실이 딱 하나일 때 그 호실로 봄 — 호실 용도·공급면적 대조(2.6.122) */
-  let hoInf='';
+  let hoInf='',hoCands=[];
   if(x&&!bldHoOf(x)&&D.expos&&P&&!P.whole&&P.areas&&P.areas.excl&&P.areas.excl.val!=null){const av=P.areas.excl.val;const cur=String((P.floor&&P.floor.cur)||'');const under=/^지하/.test(cur);const fl=/\d/.test(cur)?+cur.replace(/\D/g,''):null;
     const ex=D.expos.filter(e=>(/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1')&&(!adDong||!e.dongNm||bldDongNo(e.dongNm)===adDong)&&(fl==null||(bldNum(e.flrNo)===fl&&/지하/.test(e.flrGbCdNm||'')===under))&&Math.abs((bldNum(e.area)||0)-av)<=0.05);
     const hs=[...new Set(ex.map(e=>String(e.hoNm||'').replace(/\s/g,'')).filter(Boolean))];
-    if(hs.length===1){const m=hs[0].match(/([A-Za-z]?\d{1,4})호?$/);if(m){hoInf=m[1].replace(/^0+(?=\d)/,'');x=Object.assign({},x,{ho:hoInf+'호'});}}}
+    if(hs.length===1){const m=hs[0].match(/([A-Za-z]?\d{1,4})호?$/);if(m){hoInf=m[1].replace(/^0+(?=\d)/,'');x=Object.assign({},x,{ho:hoInf+'호'});}}
+    else if(hs.length>=2&&hs.length<=12)hoCands=hs;}
   const one=mains[0];const many=s=>[...new Set(mains.map(s).filter(v=>v!==''&&v!=null))].join(' / ');
   const AMBN=amb?' (같은 지번에 건물 '+mains.length+'개 — 동을 특정하지 못해 모두와 비교)':'';
   /* 공공데이터 대장 값은 대장 열람본과 드물게 다를 수 있음(2026.12.10 사례: 데이터 19960605 / 열람본 1996.06.08) → 다르면 모두 "확인 필요" */
@@ -368,6 +369,17 @@ function bldJudge(P,D,x){
       rows.push({k:'위반건축물(브이월드)',ad:adV?'위반건축물 표시':'표시 없음',reg:yes.length?'위반건축물'+(fs.length>1?' — '+yes.map(nm).join(', '):''):no.length?'해당 없음':'자료 없음',j:yes.length?(adV?'같음':'다름'):'참고'});
       if(yes.length&&!adV&&!out.some(o=>o.id==='R9'))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'브이월드에 이 건물이 위반건축물로 나옵니다 — 건축물대장으로 확인하세요',d:'브이월드 GIS건물통합정보 위반건축물여부 Y'+(fs.length>1?' ('+yes.map(nm).join(', ')+')':'')+(upd?' · 자료 갱신 '+upd:''),mark:uv,b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시) · 국토부 문답(용도 표시)',fine:50,fix:'표시 의무는 건축물대장 기준입니다. 브이월드 값은 위반이 해제된 뒤에도 Y로 남아 있는 경우가 있습니다(예: 대장에서 2025.4 시정완료로 삭제됐는데 2026.12 자료에 Y). 건축물대장(세움터·정부24) 위반사항란과 변동사항을 확인하고, 위반이 남아 있으면 광고의 건축물 용도에 "위반건축물"이라고 표시하세요(예: 위반건축물(제2종근린생활시설)). 집합건물은 거래하는 호실에 위반이 없으면 표시하지 않을 수 있습니다(법제처 14-0210). 변동사항에 "위반건축물 표시 삭제"(시정완료)가 있고 그 뒤 새로 등재된 것이 없으면 해제된 것이니 표시하지 않아도 되고, [열람본과 같음]을 누르세요.',bk:BK,av:'Y'});}}
   /* 건물에 주택 용도가 있음(상가주택·다세대 1층 근생 등) → 광고의 '주택·거주' 같은 약한 표현은 건물 설명일 수 있음(C6 약한 지적 뺌) */
+  /* 호수를 몰라 같은 층·같은 전용면적 호실이 여러 개면, 그 호실들 모두가 광고와 다를 때만 알림(하나라도 같으면 그 호실일 수 있어 잡지 않음) (2.6.123) */
+  if(hoCands.length&&!out.some(o=>o.id==='R3'||o.id==='R8s')){const uv0=P.f&&P.f.use?String(P.f.use.v||''):'';const nm=hoCands.join('·');
+    const unitRows=h=>(D.expos||[]).filter(e=>String(e.hoNm||'').replace(/\s/g,'')===h&&(!adDong||!e.dongNm||bldDongNo(e.dongNm)===adDong));
+    if(uv0){const us=hoCands.map(h=>[...new Set(unitRows(h).filter(e=>/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1').map(e=>[e.mainPurpsCdNm,e.etcPurps].filter(Boolean).join(' · ')))].join(' / '));
+      if(us.every(u=>u&&bldUseOk(bldUseCls(uv0),bldUseCls(u))===false)){rows.push({k:'건축물 용도(호실 '+hoCands.length+'곳)',ad:uv0,reg:hoCands.map((h,i)=>h+' '+us[i]).join(' / '),j:'다름'});
+        out.push({id:'R3',lv:'w',cat:'대장 대조',t:'건축물 용도가 같은 층·같은 전용면적 호실('+nm+') 모두와 다릅니다 — 대장으로 확인하세요',d:'광고 '+uv0+' / 대장 '+hoCands.map((h,i)=>h+' '+us[i]).join(' / '),mark:uv0,b:B4+' — 광고에 호수가 없어 같은 층·같은 면적 호실과 비교',fine:300,fix:'그 호실 건축물대장의 용도대로 고치세요.'+CHK,bk:BK,av:uv0});}}
+    const sv=P.areas&&P.areas.supply&&P.areas.supply.val;
+    if(sv!=null&&!/일부/.test(String((x&&x.fields&&x.fields['소재지'])||'')+' '+String((x&&x.title)||''))){const cs=hoCands.map(h=>{const R=unitRows(h);const ex0=Math.max(0,...R.filter(e=>/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1').map(e=>bldNum(e.area)||0));const pub=R.filter(e=>/공용/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='2');if(!pub.length)return null;
+        const all=pub.reduce((a2,e)=>a2+(bldNum(e.area)||0),0);const noPk=pub.filter(e=>!/주차|기계실|전기실|발전기/.test([e.mainPurpsCdNm,e.etcPurps].join(' '))).reduce((a2,e)=>a2+(bldNum(e.area)||0),0);return [...new Set([ex0+noPk,ex0+all].map(v=>Math.round(v*100)/100))];});
+      if(cs.every(c=>c&&!c.some(v=>Math.abs(v-sv)<=Math.max(0.5,v*0.01)))){const vs=[...new Set(cs.flat())];rows.push({k:'공급·계약면적(호실 '+hoCands.length+'곳)',ad:sv+'㎡',reg:vs.join(' / ')+'㎡ (전유+공용)',j:'다름'});
+        out.push({id:'R8s',lv:'w',cat:'대장 대조',t:'공급·계약면적이 같은 층·같은 전용면적 호실('+nm+')의 전유+공용 면적 어느 것과도 다릅니다 — 확인하세요',d:'광고 '+sv+'㎡ / 대장 '+vs.join(' 또는 ')+'㎡',b:'부당광고 고시 제6조 (면적을 사실과 다르게 표시) · 명시사항 고시 제6조2호 (전용면적이 기본, 공급·계약면적은 함께 쓸 때 정확히)',fix:'대장의 전유면적+공용면적으로 고치거나, 공급·계약면적을 빼고 전용면적만 쓰세요.'+CHK,bk:BK,av:String(sv)});}}}
   const resBld=D.title.concat(D.flr||[]).some(t=>{const c=bldUseCls([t.mainPurpsCdNm,t.etcPurps].join(' '));return c.has('공동')||c.has('단독');});
   return {rows,out,amb,count:mains.length,resBld,bk:BK};
 }
