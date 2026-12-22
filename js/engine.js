@@ -669,7 +669,9 @@ function check(text,S,forceType){
     const ny=new Date().getFullYear();const nth=ny-P.appr.y+1;
     const yc=findLine(P,/(\d+)\s*년\s*차/);
     if(yc){const n=+yc.text.match(/(\d+)\s*년\s*차/)[1];if(n<nth)add({id:'D6',lv:'r',cat:'불일치',t:n+'년차 표기 — 사용승인 기준 '+nth+'년차',d:yc.text.trim(),mark:yc.hit,b:'명시사항 고시 제6조9호 (연식 오인)',fix:'"'+P.appr.y+'년 준공"처럼 사용승인 연도로 쓰세요.'});}
-    const ns=findLine(P,/(?<!준)신축/); /* "준신축"은 신축이라는 주장이 아님(2026.12.15) */
+    /* "준신축"은 신축이라는 주장이 아님(2026.12.15). 주변·앞 건물·단지 이야기의 "신축"도 이 매물 이야기가 아님(2.6.108, 문장 단위) */
+    const ns=findAllLines(P,/(?<!준)신축/).find(x=>{const i=x.text.indexOf(x.hit);const a2=Math.max(x.text.lastIndexOf('.',i),x.text.lastIndexOf('!',i),x.text.lastIndexOf('?',i));const t2=x.text.slice(i);const e=t2.search(/[.!?]/);const sg=x.text.slice(a2+1,e<0?x.text.length:i+e);
+      return !/주변|인근|근처|건너편|맞은편|(?:앞|옆|뒤)\s*(?:건물|집|부지|땅|단지)|철거|들어설|들어서|예정|입주\s*(?:시작|예정)|분양|\d+\s*세대\s*(?:단지|아파트)|신축\s*(?:아파트|단지)\s*(?:들어|예정|입주)/.test(sg);});
     if(ns&&ny-P.appr.y>=3)add({id:'D7',lv:'r',cat:'불일치',t:'"신축" 표현 — 사용승인 후 '+(ny-P.appr.y)+'년 경과',d:ns.text.trim(),mark:ns.hit,b:'부당광고 고시 제6조② (과장 소지)',fix:'"'+P.appr.y+'년 준공, 관리 양호"처럼 쓰세요.'});
   }
 
@@ -686,7 +688,7 @@ function check(text,S,forceType){
        "공사 중·예정"은 그 문장(쉼표·마침표·줄표로 나눈 조각)이 역·노선·도로·개발 등 주변 이야기면 이 집 이야기가 아니므로 뺌.
        "○월 이후 입주"도 단지·아파트 입주 시작 이야기면 뺌 */
     if(im){const SEG=(t,h)=>{const i=t.indexOf(h);const a2=Math.max(t.lastIndexOf('.',i),t.lastIndexOf('!',i),t.lastIndexOf('?',i),t.lastIndexOf('。',i));const tail=t.slice(i+h.length);const e=tail.search(/[.!?。]/);return t.slice(a2+1,e<0?t.length:i+h.length+e);};
-      const AROUND=/역|GTX|[가-힣]{2,}선(?=\s|[,.)·]|$)|연장\s*(?:공사|사업)|지하철|전철|노선|철도|도로|고속|IC\b|개통|착공|정차|신도시|재개발|재건축|정비\s*사업|택지|지구|단지\s*(?:조성|개발)|학교|병원|공원|상권|호재|복합\s*(?:개발|단지)|쇼핑|백화점|마트|청사|인근|주변|근처|건너편|맞은편|\d+(?:\.\d+)?\s*km|도보\s*\d/i;
+      const AROUND=/(?:앞|옆|뒤|맞은편)\s*(?:건물|집|부지|땅|단지)|철거|역|GTX|[가-힣]{2,}선(?=\s|[,.)·]|$)|연장\s*(?:공사|사업)|지하철|전철|노선|철도|도로|고속|IC\b|개통|착공|정차|신도시|재개발|재건축|정비\s*사업|택지|지구|단지\s*(?:조성|개발)|학교|병원|공원|상권|호재|복합\s*(?:개발|단지)|쇼핑|백화점|마트|청사|인근|주변|근처|건너편|맞은편|\d+(?:\.\d+)?\s*km|도보\s*\d/i;
       const cf=findAllLines(P,/(?:현\s*)?(?:세입자|임차인)\s*(?:거주|있음|살고)|만기\s*(?:\d|일)|퇴거\s*예정|\d{1,2}\s*월\s*(?:\d{1,2}\s*일\s*)?(?:이후|부터)\s*(?:입주|이사)|공사\s*(?:중|예정)/).find(x=>{
         if(/^공사/.test(x.hit)){const sg=SEG(x.text,x.hit);return !AROUND.test(sg)&&!/(?:건물|외벽|엘리베이터|승강기|주차장|도로|옆|앞)\s*(?:공사|보수)/.test(sg);}
         if(/입주|이사/.test(x.hit)&&/(?:단지|아파트|신축|분양|입주\s*(?:시작|예정)\s*(?:단지|아파트))/.test(SEG(x.text,x.hit))&&!/이\s*(?:집|세대|호실|매물)|본\s*(?:세대|호실|매물)/.test(x.text))return false;
