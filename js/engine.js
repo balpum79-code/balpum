@@ -243,8 +243,9 @@ const KW=[
  {id:'C4',re:/급급매|초급매|특급매|급매|파격\s*(?:가|할인)|떨이|손절/,lv:'r',t:'"급매" 표현',b:'근거 없는 급매는 과장 소지 (부당광고 고시 제6조②) — 매뉴얼 사례2: 실거래 근거 입증 시 감경·불부과',fine:null,fix:'직전 광고가·실거래가 등 급매 근거를 보관하세요. 근거가 없으면 빼세요.'},
  {id:'C21',re:/GTX|개통\s*(?:예정|시)|착공|개발\s*(?:예정|호재)|재개발\s*예정|재건축\s*예정|신설\s*예정|들어설\s*예정|호재/,lv:'r',t:'미확정 개발 호재 언급',b:'부당광고 고시 제7조 (생활여건 오인)',fine:null,fix:'확정 여부와 시기를 사실대로 쓰세요. 예) "GTX-B ○○역 추진 중(개통 시기 미정)"',
   /* 발표된 사실을 그대로 쓴 문장(예정·목표·추진·공사 중·○○년)은 권고하지 않음 — 단정(확정·무조건·확실·100%)이 섞이면 권고. "☑ 개발 호재" 같은 제목 줄도 뺌(2.6.109, 대표 12.22) */
-  keep:h=>{const t=h.text,i=t.indexOf(h.hit);const a2=Math.max(t.lastIndexOf('.',i),t.lastIndexOf('!',i),t.lastIndexOf('?',i));const r2=t.slice(i);const e=r2.search(/[.!?]/);const sg=t.slice(a2+1,e<0?t.length:i+e);
-    if(t.replace(h.hit,'').replace(/[^가-힣A-Za-z0-9]/g,'').length<=2)return false;
+  keep:(h,P)=>{let t=h.text;const nx=P&&P.lines&&h.line!=null?String(P.lines[h.line+1]||''):'';if(nx&&/(?:며|고|서|,|·)\s*$/.test(t.trim()))t=t+' '+nx; /* 쉼표·"~하며"로 끝난 줄은 다음 줄까지 한 문장 */
+    const i=t.indexOf(h.hit);const a2=Math.max(t.lastIndexOf('.',i),t.lastIndexOf('!',i),t.lastIndexOf('?',i));const r2=t.slice(i);const e=r2.search(/[.!?]/);const sg=t.slice(a2+1,e<0?t.length:i+e);
+    if(h.text.replace(h.hit,'').replace(/[^가-힣A-Za-z0-9]/g,'').length<=2)return false;
     if(/확정(?!되지|\s*(?:아님|안|미정|전))|무조건|반드시|확실|틀림\s*없|100\s*%|보장|(?:시세|가격|가치|집값)\s*(?:상승|오름|급등)|오를\s*(?:것|수밖에)|시세\s*차익|프리미엄\s*(?:보장|확실)/.test(sg))return true;
     if(/(?:개통|완공|준공|개발|들어서|입주)\s*(?:시|되면|하면|후)/.test(sg))return false;
     return !/목표|예정|추진|계획|발표|고시|승인|공사\s*(?:중|진행)|착공|진행\s*중|미정|미확정|확정되지|예비\s*타당성|예타|국토(?:교통)?부|\d{4}\s*년/.test(sg);}},
@@ -641,7 +642,8 @@ function check(text,S,forceType){
   }
   // 면적을 "약 N㎡"로 — 구분등기 안 된 건물 일부 등은 실측·계약서상 면적을 근거와 함께 정확히
   /* 대지·대지지분·토지·주차장 등 이 매물의 전용면적이 아닌 면적의 "약"은 빼고 판단(2.6.111) */
-  {const am=findAllLines(P,/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/).find(x=>{const i=x.text.indexOf(x.hit);const pre=x.text.slice(Math.max(0,i-12),i);return !/대지|지분|토지|부지|공원|단지|건물\s*전체|연면적|주차장|창고|마당|정원|옥상/.test(pre)||/^(land)$/.test(String(P.type||''));});
+  {const am=findAllLines(P,/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/).find(x=>{const i=x.text.indexOf(x.hit);const pre=x.text.slice(Math.max(0,i-12),i);if(/평$/.test(x.hit.trim())&&/\d(?:\.\d+)?\s*(?:㎡|m²|m2)\s*[-(/,~]?\s*\(?\s*$/.test(x.text.slice(Math.max(0,i-16),i)))return false; /* "81.48㎡-약25평"처럼 정확한 ㎡ 옆 평 환산은 어림 표시가 아님 */
+    return !/대지|지분|토지|부지|공원|단지|건물\s*전체|연면적|주차장|창고|마당|정원|옥상/.test(pre)||/^(land)$/.test(String(P.type||''));});
    if(am){const m=am.text.match(/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
      add({id:'C27',lv:'r',cat:'명시사항',t:'면적을 "약"으로 적었습니다',d:am.text.trim(),mark:m?m[0]:am.hit,b:'명시사항 고시 제6조2호 (전용면적 ㎡) · 감시센터 문답(대장으로 확인이 어려우면 실측·계약서상 전용면적)',
        fix:'"약" 대신 면적 칸과 같은 숫자에 근거를 붙이세요. 예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});}}
