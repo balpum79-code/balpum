@@ -713,6 +713,7 @@ function check(text,S,forceType){
     const ns=findAllLines(P,/(?<!준)신축/).find(x=>{const i=x.text.indexOf(x.hit);const a2=Math.max(x.text.lastIndexOf('.',i),x.text.lastIndexOf('!',i),x.text.lastIndexOf('?',i));const t2=x.text.slice(i);const e=t2.search(/[.!?]/);const sg=x.text.slice(a2+1,e<0?x.text.length:i+e);
       if(/^관리비|미등기\s*또는\s*신축/.test(x.text.trim()))return false; /* 부동산뱅크 관리비 사유 문구 */
       if(/신축\s*(?:급|같|처럼|못지|느낌|컨디션|수준|버금)/.test(sg)&&(/수리|리모델링|인테리어|리뉴얼|교체|새로|도배|장판/.test(sg)||new Date().getFullYear()-P.appr.y<=10))return false;
+      if(/\d+\s*년\s*차|\d{2,4}\s*년\s*(?:\d{1,2}\s*월\s*)?(?:준공|사용\s*승인|건축|완공)/.test(sg))return false; /* "신축 5년차"처럼 연식을 같이 밝힘 — 연식 정확성은 D6에서 */
       if(T==='biz'&&/신축\s*(?:아파트|단지)\s*(?:단지)?\s*(?:내\s*)?(?:상가|앞|옆|상권)/.test(sg))return false; /* 단지 상가의 "신축아파트"는 단지 이야기 */ /* "신축급 올수리"는 수리 상태 설명 */
       return !/주변|인근|근처|건너편|맞은편|(?:앞|옆|뒤)\s*(?:건물|집|부지|땅|단지)|철거|들어설|들어서|예정|입주\s*(?:시작|예정)|분양|\d+\s*세대\s*(?:단지|아파트)|신축\s*(?:아파트|단지)\s*(?:들어|예정|입주)/.test(sg);});
     if(ns&&ny-P.appr.y>=3)add({id:'D7',lv:'r',cat:'불일치',t:'"신축" 표현 — 사용승인 후 '+(ny-P.appr.y)+'년 경과',d:ns.text.trim(),mark:ns.hit,b:'부당광고 고시 제6조② (과장 소지)',fix:'"'+P.appr.y+'년 준공, 관리 양호"처럼 쓰세요.'});
