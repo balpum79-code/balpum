@@ -28,7 +28,7 @@ function vwFetch(pnu,key){
   if(typeof document==='undefined')return Promise.resolve({err:'ENV'});
   return new Promise(res=>{const cb='__vw'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);const s=document.createElement('script');let done=false,t=null;
     const fin=d=>{if(done)return;done=true;clearTimeout(t);try{delete window[cb];}catch(e){window[cb]=undefined;}try{s.remove();}catch(e){}if(!d.err)VW_MEM[pnu]={at:Date.now(),d};res(d);};
-    window[cb]=j=>{const fs=(j&&Array.isArray(j.features))?j.features:null;fin(fs?{rows:fs.map(f=>vwRow(f&&f.properties)),pnu}:{err:'FORMAT'});};
+    window[cb]=j=>{const fs=(j&&Array.isArray(j.features))?j.features:null;if(fs&&typeof keyMark==='function')keyMark('vw',key);fin(fs?{rows:fs.map(f=>vwRow(f&&f.properties)),pnu}:{err:'FORMAT'});};
     /* 키가 틀리면 XML 오류문이 와서 콜백이 불리지 않음 → 불러온 뒤 콜백이 없으면 키 오류로 봄 */
     s.onload=()=>setTimeout(()=>fin({err:'KEY'}),0);s.onerror=()=>{/* 키 오류와 브이월드 점검(2026.12.18 점검 때 모든 주소가 공지 화면으로 넘어감)을 구분: 브이월드 아이콘이 안 열리면 점검·접속 문제로 봄 */const im=new Image();const pt=setTimeout(()=>fin({err:'DOWN'}),5000);im.onload=()=>{clearTimeout(pt);fin({err:'FAIL'});};im.onerror=()=>{clearTimeout(pt);fin({err:'DOWN'});};im.src='https://www.vworld.kr/favicon.ico?t='+Date.now();}; /* 키가 틀리면 브이월드가 오류 상태로 답해 onerror가 남(2026.12.15 확인) — 연결 문제와 구분 안 됨 */t=setTimeout(()=>fin({err:'TIMEOUT'}),15000);
     s.src=VW_API+'?typename=dt_d010&pnu='+pnu+'&maxFeatures=200&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:'+cb+'&key='+encodeURIComponent(key)+'&domain='+encodeURIComponent(VW_DOMAIN);
@@ -405,6 +405,7 @@ function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.o
 async function bldFor(x,P,opts){
   try{const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
     const D=await bldFetch(x,P,Object.assign({},opts,{vwKey:vk}));if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr,vw:D.vw||'',why:D.why||''};
+    if(typeof keyMark==='function'&&opts&&opts.key)keyMark('bld',opts.key); /* 설정 화면에서 "작동 확인됨"으로 접기 */
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
     if(D.alt==='map'&&J.out)for(const o of J.out)if(o.lv==='v'){o.lv='w';o.t=o.t+' (지도 위치로 찾은 대장)';}

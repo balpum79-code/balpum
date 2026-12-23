@@ -16,13 +16,16 @@ async function linkDraw(){try{if(!ADP)ADP=(await fetch(APP+'adapters.json',{cach
   b.innerHTML='<p class="sm" style="margin:0 0 6px"><b>업체 연결</b> — 매물번호로 검수하려면 그 업체 사이트를 읽도록 한 번 허용해 주세요.</p>'+need.map((x,i)=>'<div class="row" style="margin:4px 0"><b style="min-width:7em">'+x.a.name+'</b>'+(x.has?'<span class="sm">연결됨</span>':'<button type="button" data-i="'+i+'">연결 허용</button>')+'</div>').join('');
   b.querySelectorAll('button[data-i]').forEach(btn=>btn.addEventListener('click',()=>{const x=need[+btn.dataset.i];chrome.permissions.request({origins:x.a.origins},()=>linkDraw());}));}
 let CO={},LOCK=null,UNLOCKED=false,PINV='',REMOTE='';/* PINV: 이 화면에서 잠금 해제·정한 대표 비밀번호(메모리에만), REMOTE: 모든 PC 공통 설정(저장소) 상태 yes|none|err|off */
-const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);cpsFill();};
+const PE={ag:peInit($('#coAg')),as:peInit($('#coAs'),{phoneOptional:true})}; /* 이름·번호 따로(2.6.2) */
+async function keyFolds(){const m=await new Promise(r=>chrome.storage.local.get('keyOk',x=>r((x&&x.keyOk)||{})));for(const [id,k] of [['coBld','bld'],['coVw','vw']]){const inp=$('#'+id);const h=await keyHash(inp.value);keyFold(inp,h&&m[k]&&m[k].h===h?m[k]:null);}}
+const fill=()=>{for(const[id,k]of Object.entries(CF))$('#'+id).value=CO[k]||'';$('#emptyWarn').hidden=!companyEmpty(CO);cpsFill();PE.ag.load();PE.as.load();keyFolds();};
 const read=()=>{cpsRead();const o={};for(const[id,k]of Object.entries(CF))o[k]=$('#'+id).value.trim();o.license=o.license.toUpperCase().replace(/\s+/g,'');const dg=(o.daangn.match(/biz-profiles\/(\d+)/)||o.daangn.match(/^(\d{3,10})$/)||[])[1];o.daangn=dg||'';o.serve=(o.serve.replace(/^https?:\/\//,'').match(/^([\w-]{3,40})\.serve\.co\.kr/)||o.serve.match(/[?&]bi=([\w-]{3,40})/)||o.serve.match(/^([\w-]{3,40})$/)||[])[1]||'';if(o.serve==='www')o.serve='';o.naver=(o.naver.match(/land\.naver\.com\/realtors\/([\w-]{4,40})/i)||o.naver.match(/^([\w-]{6,40})$/)||[])[1]||'';o.fos=(o.fos.match(/sale_list_agency\.php\?\S*?PK_ID=(\d{2,9})/i)||o.fos.match(/^(\d{2,9})$/)||[])[1]||'';o.daara=(o.daara.match(/land\.daara\.co\.kr\/article\/list\.php\?\S*?user_id=([A-Za-z0-9_.\-]{2,40})/i)||o.daara.match(/^([A-Za-z0-9_.\-]{2,40})$/)||[])[1]||'';o.vwKey=String(o.vwKey||'').replace(/\s+/g,'').toUpperCase();return o;};
 const save=o=>new Promise(r=>chrome.storage.sync.set({company:o},r));
 const canEdit=()=>!LOCK||UNLOCKED;
 function applyLock(){
   const ed=canEdit();setTimeout(()=>{try{autoDraw();}catch(e){}},0);
   for(const id of Object.keys(CF))$('#'+id).disabled=!ed;
+  document.querySelectorAll('.pe input,.pe button,.kfold button').forEach(c=>{c.disabled=!ed;});
   document.querySelectorAll('.cp,#cpsEtc').forEach(c=>{c.disabled=!ed;});
   $('#coSave').disabled=!ed;
   const b=$('#lockBox');

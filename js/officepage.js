@@ -8,7 +8,9 @@ let CO={},CODE='',MODE='',NAVER='';
 function status(t,err){const s=$('#status');s.textContent=t||'';s.classList.toggle('err',!!err);}
 $('#cpsBox').innerHTML=ADS.map((n,i)=>'<label><input type="checkbox" class="cp" value="'+n+'" id="cp'+i+'"> '+n+'</label>').join('');
 function cpsList(raw){raw=String(raw||'').trim();if(raw==='-')return [];return [...new Set(raw.split(/[,，]/).map(x=>x.trim()).filter(x=>x&&x!=='-').map(x=>ALIAS[x]||x))];}
-function fill(d){for(const [id,k] of Object.entries(F))$('#'+id).value=d[k]||'';
+const PE={ag:peInit($('#oAg')),as:peInit($('#oAs'),{phoneOptional:true})}; /* 이름·번호 따로(2.6.138) */
+async function keyFolds(){const m=(typeof LS!=='undefined'&&LS.get('keyOk',{}))||{};for(const [id,k] of [['oBld','bld'],['oVw','vw']]){const inp=$('#'+id);const h=await keyHash(inp.value);keyFold(inp,h&&m[k]&&m[k].h===h?m[k]:null);}}
+function fill(d){for(const [id,k] of Object.entries(F))$('#'+id).value=d[k]||'';setTimeout(()=>{PE.ag.load();PE.as.load();keyFolds();},0);
   const v=cpsList(d.cps);document.querySelectorAll('.cp').forEach(c=>{c.checked=v.includes(c.value);});$('#cpsEtc').value=v.filter(x=>!ADS.includes(x)).join(', ');NAVER=d.naver||'';
   /* 브이월드 키: 저장된 값이 없으면 이 PC에 넣어 둔 키를 불러와 보여 줌(저장하면 모든 PC에 적용) */
   if(!d.vwKey){let pc='';try{pc=JSON.parse(localStorage.getItem('balpum.vwKey')||'""')||'';}catch(e){}if(pc){$('#oVw').value=pc;$('#vwHint').insertAdjacentHTML('afterbegin','<b>이 PC에 넣어 둔 키를 불러왔습니다 — 저장하면 모든 PC에 적용됩니다.</b> ');}}}

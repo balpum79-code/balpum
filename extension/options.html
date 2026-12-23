@@ -14,6 +14,15 @@
 h2{font-size:22px;margin-top:30px}
 @media(max-width:700px){.form{grid-template-columns:minmax(0,1fr)}}
 .hint{margin:6px 0 0}
+.pe{display:flex;flex-direction:column;gap:6px}
+.peRow{display:grid;grid-template-columns:minmax(5em,8em) minmax(0,1fr) 38px;gap:6px}
+.peRow input{min-width:0}
+.peX{min-height:38px;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--mut);font-size:18px;cursor:pointer}
+.peAdd{align-self:flex-start;min-height:36px;padding:0 14px;border:1.5px dashed var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-weight:600;white-space:nowrap;cursor:pointer}
+.kfold{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--pan)}
+.kfold .kok{color:#1d8a4e;font-weight:700;white-space:nowrap}
+.kfold .kchg{margin-left:auto;min-height:34px;padding:0 14px;border:1.5px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font-weight:600;white-space:nowrap;cursor:pointer}
+
 label{white-space:nowrap}
 .lab{display:block;font-weight:700;margin-bottom:6px}
 .cps{display:flex;flex-wrap:wrap;gap:8px 18px}
@@ -44,7 +53,7 @@ label{white-space:nowrap}
     <div><label for="coReg">등록번호</label><input id="coReg"></div>
     <div><label for="coPh">신고된 전화번호</label><input id="coPh"><p class="sm mut hint">여러 개면 쉼표로 구분</p></div>
     <div class="full"><label for="coAddr">사무소 소재지 확인 단어</label><input id="coAddr"><p class="sm mut hint">광고에 이 중 하나는 있어야 합니다. 쉼표로 구분</p></div>
-    <div><label for="coAg">소속공인중개사 명단</label><textarea id="coAg" rows="6"></textarea><p class="sm mut hint">한 줄에 "이름 번호"</p></div>
+    <div><label for="coAg">소속공인중개사 명단</label><textarea id="coAg" rows="6"></textarea><p class="sm mut hint">이름과 번호를 따로 넣으세요. 번호는 010-0000-0000 모양으로 저절로 맞춥니다</p></div>
     <div><label for="coAs">중개보조원 명단</label><textarea id="coAs" rows="6"></textarea><p class="sm mut hint">광고에 나오면 위반으로 표시합니다</p></div>
     <div class="full"><span class="lab">네이버 광고업체</span><input type="hidden" id="coCps">
       <div id="cpsBox" class="cps"></div>
@@ -88,6 +97,7 @@ label{white-space:nowrap}
 <script src="config.js"></script>
 <script src="office.js"></script>
 <script src="notify.js"></script>
+<script src="peopleedit.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

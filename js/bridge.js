@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.137';
+const APP_VERSION='2.6.138';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -20,6 +20,9 @@ window.addEventListener('message',e=>{
 });
 /* 이 PC에 검수기 확장 프로그램이 몇 개 대답하는지(ping 한 번에 hello 수) */
 function extCount(ms){return new Promise(r=>{const vs=[];const h=e=>{if(e.source===window&&e.data&&e.data.src==='balpum-ext'&&e.data.type==='hello')vs.push(e.data.version||'?');};window.addEventListener('message',h);window.postMessage({src:'balpum-app',type:'ping'},location.origin);setTimeout(()=>{window.removeEventListener('message',h);r(vs);},ms||1200);});}
+/* 인증키가 검수에서 실제로 작동하면 기록(키 자체가 아니라 해시 앞 16자) — 설정 화면에서 접어 보여 줌(2.6.138) */
+const KEY_MARKED={};
+async function keyMark(k,key){try{if(!key||KEY_MARKED[k+key])return;KEY_MARKED[k+key]=1;const h=typeof keyHash==='function'?await keyHash(key):await (async()=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('balpum-key|'+String(key).trim()));return [...new Uint8Array(b)].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('');})();if(!h)return;const m=LS.get('keyOk',{})||{};m[k]={h,at:Date.now()};LS.set('keyOk',m);if(typeof EXT!=='undefined'&&EXT.ready)ext('keyOk',{k,h},4000).catch(()=>{});}catch(e){}}
 function ext(type,payload,timeout){
   return new Promise((res,rej)=>{const id=++_seq;_pend[id]={res,rej,type};
     window.postMessage({src:'balpum-app',id,type,payload:payload||{}},location.origin);
