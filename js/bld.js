@@ -262,8 +262,11 @@ function bldJudge(P,D,x){
   const gen=c=>{const o=new Set(c);if(o.has('근생1')||o.has('근생2')){o.delete('근생1');o.delete('근생2');o.add('근생');}return o;};const coarse=!P.whole&&!unitUse;
   /* 집합건축물 일부(호실)인데 호실 용도를 못 찾았으면, 상가·사무실로 광고한 호실은 표제부(건물 주용도)와 다르다고 잡지 않음 — 오피스텔·주상복합 건물의 상가 호실을 "업무시설과 다름"으로 잡던 것 */
   const collPart=!P.whole&&!unitUse&&mains.some(bldColl);
+  /* 건물 일부(층) 광고는 표제부 주용도가 아니라 그 층의 용도로 판단 — 층별개요가 있으면 표제부와 달라도 R3로 잡지 않고 층 용도(R5)로만 대조 (대표 12.23: 1층 2종근생 상가를 주용도 다가구라고 "다름"으로 잡던 것) */
+  let flrFu=[];if(!P.whole&&!unitUse&&D.flr&&P.floor&&P.floor.cur){const c0=String(P.floor.cur);const un=/^지하/.test(c0);const n0=+c0.replace(/\D/g,'');let fr0=D.flr.filter(r=>bldNum(r.flrNo)===n0&&(/지하/.test(r.flrGbCdNm||'')===un));if(adDong)fr0=fr0.filter(r=>!r.dongNm||bldDongNo(r.dongNm)===adDong);flrFu=[...new Set(fr0.map(r=>[r.mainPurpsCdNm,r.etcPurps].filter(Boolean).join(' · ')).filter(Boolean))];}
   {let ok=bldUseOk(coarse?gen(bldUseCls(uv)):bldUseCls(uv),coarse?gen(bldUseCls(regUse.join(' '))):bldUseCls(regUse.join(' ')));
-   if(ok===false&&collPart){const a0=bldUseCls(uv);const resA=a0.has('공동')||a0.has('단독');if(!resA)ok=null;} /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
+   if(ok===false&&collPart){const a0=bldUseCls(uv);const resA=a0.has('공동')||a0.has('단독');if(!resA)ok=null;}
+   if(ok===false&&flrFu.length)ok=null; /* 층 용도로 대조(R5) */ /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':flrFu.length?'건축물 용도(건물 전체)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
     if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK,bk:BK,av:uv});}
   // 관리비 확인 불가 사유(단독주택 가목)인데 대장이 다가구·다중주택
   {const reg=regUse.join(' ');const fc=((P.fee&&P.fee.raw)||'')+' '+(P.feeCtx||'');
