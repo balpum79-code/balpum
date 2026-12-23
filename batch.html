@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사무소 매물 일괄 점검 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.135">
+<link rel="stylesheet" href="css/style.css?v=2.6.136">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -29,6 +29,16 @@ table.res tr.cur td{background:var(--pan)}
 .iss li{margin:1px 0}
 .form2{display:grid;grid-template-columns:minmax(0,1fr) 12em;gap:10px;margin-top:10px}
 @media(max-width:760px){.tally{grid-template-columns:repeat(3,minmax(0,1fr))}.form2{grid-template-columns:minmax(0,1fr)}table.res .hide-m{display:none}}
+/* 인쇄·PDF 저장(2.6.136): 결과 표만 — 단추·설정·보고서 칸은 숨김 */
+@media print{
+  :root{color-scheme:light}
+  .top .wrap>:not(h1),#start,.ctl,.bar,#eta,#repBox,footer,details,select,input,.x,table.res button,table.res .hide-p{display:none!important}
+  .tally button{border:1px solid #999!important;background:none!important;color:#000!important}
+  #printStamp{display:block!important}
+  table.res{font-size:12px}table.res tr{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+}
+#printStamp{display:none}
 </style>
 </head>
 <body>
@@ -94,6 +104,7 @@ table.res tr.cur td{background:var(--pan)}
   </section>
 
   <section id="run" hidden>
+    <p class="sm" id="printStamp" style="margin:12px 0 0"></p>
     <p class="status" id="status" aria-live="polite" style="margin-top:16px;font-weight:600"></p>
     <p class="sm" id="bldNote" hidden style="margin:6px 0 0"></p>
     <div class="bar" aria-hidden="true"><i id="barI"></i></div>
@@ -104,6 +115,7 @@ table.res tr.cur td{background:var(--pan)}
       <button type="button" id="retryBtn" hidden>실패한 매물만 다시</button>
       <button type="button" id="copyBtn">결과 복사</button>
       <button type="button" id="csvBtn">엑셀 저장</button>
+      <button type="button" id="printBtn" style="white-space:nowrap">인쇄·PDF 저장</button>
       <button type="button" class="x" id="clrBtn">점검 목록 지우기</button>
       <span class="sm" id="ctlMsg"></span>
     </div>
@@ -130,7 +142,7 @@ table.res tr.cur td{background:var(--pan)}
       <p class="sm mut" style="margin:6px 0 10px">광고업체와 당근에 함께 올린 같은 매물끼리 가격·면적·층·관리비 등을 비교합니다. <b>위반</b> = 같은 매물인데 한쪽이 사실과 다르게 표시(실제와 맞는 쪽으로 똑같이 고치세요), <b>중요</b> = 위반 기준엔 못 미치지만 서로 다름. 같은 매물인지 확실하지 않은 짝과, 광고업체 목록에 없는 <b>당근에만 있는 매물</b>도 여기에 둡니다.</p>
       <table class="res"><thead><tr><th>결과</th><th>광고업체 매물</th><th>당근 매물</th><th>다른 항목 · 확인할 것</th></tr></thead><tbody id="cmpRows"></tbody></table>
     </section>
-    <div style="margin-top:28px;padding:14px 16px;border-radius:12px;background:var(--pan)">
+    <div id="repBox" style="margin-top:28px;padding:14px 16px;border-radius:12px;background:var(--pan)">
       <b style="white-space:nowrap">월별 점검 보고서</b>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><select id="repYm" aria-label="보고서 달"></select><button type="button" id="repGo" style="white-space:nowrap">엑셀로 받기</button><span class="sm mut" id="repMsg"></span><button type="button" class="x" id="repClr" style="white-space:nowrap;margin-left:auto">점검 기록 지우기</button></div>
       <p class="sm mut" style="margin:8px 0 0">이 PC에서 한 일괄 점검과 한 건 검수 결과를 달마다 엑셀로 받습니다. 과태료 사전통지 때 평소 점검해 왔다는 자료로 쓸 수 있습니다. 점검 목록을 지워도 이 기록은 남습니다.</p>
@@ -138,23 +150,23 @@ table.res tr.cur td{background:var(--pan)}
   </section>
 </div></main>
 <footer class="band sm mut" style="word-break:keep-all;border-top:1px solid var(--line);padding:18px 0"><div class="wrap">부동산 매물광고 검수기 · 디테일랩(대표 이승빈 · 사업자등록번호&nbsp;739-16-02903 · 경기도 부천시 원미구 원미로124번길 33-23, 601호 · 전화&nbsp;010-9189-1324 · <a href="mailto:balpum79@gmail.com">balpum79@gmail.com</a> · 호스팅&nbsp;GitHub) · <a href="https://pf.kakao.com/_BxlxgxmX" target="_blank" rel="noopener">카카오톡&nbsp;문의</a> · <a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보처리방침</a> · 자동 검수 결과는 참고용이며 법적 적합성을 보증하지 않습니다.</div></footer>
-<script src="js/bridge.js?v=2.6.135"></script>
-<script src="js/engine.js?v=2.6.135"></script>
-<script src="js/kb.js?v=2.6.135"></script>
-<script src="js/extract.js?v=2.6.135"></script>
-<script src="js/daangn.js?v=2.6.135"></script>
-<script src="js/serve.js?v=2.6.135"></script>
-<script src="js/cps.js?v=2.6.135"></script>
-<script src="js/naver.js?v=2.6.135"></script>
-<script src="js/office.js?v=2.6.135"></script>
-<script src="js/license.js?v=2.6.135"></script>
-<script src="js/xlsx.js?v=2.6.135"></script>
-<script src="js/report.js?v=2.6.135"></script>
-<script src="js/bld.js?v=2.6.135"></script>
-<script src="js/kapt.js?v=2.6.135"></script>
-<script src="js/plats.js?v=2.6.135"></script>
-<script src="js/pages.js?v=2.6.135"></script>
-<script src="js/notify.js?v=2.6.135"></script>
-<script src="js/batch.js?v=2.6.135"></script>
+<script src="js/bridge.js?v=2.6.136"></script>
+<script src="js/engine.js?v=2.6.136"></script>
+<script src="js/kb.js?v=2.6.136"></script>
+<script src="js/extract.js?v=2.6.136"></script>
+<script src="js/daangn.js?v=2.6.136"></script>
+<script src="js/serve.js?v=2.6.136"></script>
+<script src="js/cps.js?v=2.6.136"></script>
+<script src="js/naver.js?v=2.6.136"></script>
+<script src="js/office.js?v=2.6.136"></script>
+<script src="js/license.js?v=2.6.136"></script>
+<script src="js/xlsx.js?v=2.6.136"></script>
+<script src="js/report.js?v=2.6.136"></script>
+<script src="js/bld.js?v=2.6.136"></script>
+<script src="js/kapt.js?v=2.6.136"></script>
+<script src="js/plats.js?v=2.6.136"></script>
+<script src="js/pages.js?v=2.6.136"></script>
+<script src="js/notify.js?v=2.6.136"></script>
+<script src="js/batch.js?v=2.6.136"></script>
 </body>
 </html>

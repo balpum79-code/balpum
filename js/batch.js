@@ -407,6 +407,7 @@ $('#copyBtn').addEventListener('click',async()=>{
   if(ps.length){lines.push('','3. 두 광고 비교');for(const p of ps){lines.push('['+CMPLB[p.lv]+' · '+CMPN[p.k]+'] '+(p.it?PLN(p.it)+' '+p.it.no+' ↔ ':'')+'당근 '+p.id);for(const t of cmpWhat(p))lines.push('  · '+t);}}
   try{await navigator.clipboard.writeText(lines.join('\n'));$('#ctlMsg').textContent='광고업체·당근·비교 결과를 복사했습니다.';}catch(e){$('#ctlMsg').textContent='복사하지 못했습니다.';}});
 
+$('#printBtn').addEventListener('click',()=>{const ps=document.getElementById('printStamp');if(ps){const co=(typeof CO!=='undefined'&&CO&&CO.name)||'';ps.textContent=(co?co+' · ':'')+'인쇄 '+stamp(new Date())+' · 검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+' — 자동 검수 참고 결과이며 최종 판단은 등록관청이 합니다.';}window.print();}); /* 인쇄·PDF 저장(2.6.136) — 크롬 인쇄 창에서 "PDF로 저장" */
 $('#csvBtn').addEventListener('click',()=>{
   const d=new Date();const day=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
   const sheets=[{sheet:'광고업체 매물',rows:table(),cols:[7,13,14,8,13,34,11,24,7,7,7,62,11,14,13],freeze:1,filter:true}];
