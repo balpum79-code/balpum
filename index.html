@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.134">
+<link rel="stylesheet" href="css/style.css?v=2.6.135">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -30,6 +30,11 @@
 .tally div{background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:12px;padding:8px 12px}
 .tally b{display:block;font-size:24px}
 .vbtn{display:flex;flex-wrap:wrap;gap:8px}
+.bugBtn{border:1.5px solid var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--bg));border-radius:999px;min-height:38px;padding:0 16px;font-weight:700;font-size:15px;white-space:nowrap;cursor:pointer}
+.bugBtn:hover{background:color-mix(in srgb,var(--red) 16%,var(--bg))}
+.bugBox{margin:12px 0 4px;padding:14px 16px;border:1.5px solid var(--red);border-radius:14px;background:color-mix(in srgb,var(--red) 5%,var(--bg))}
+.bugBox input{display:block;width:100%;margin:8px 0;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--bg);color:var(--ink);font-size:15px}
+.bugRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bugRow button{min-height:40px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;white-space:nowrap;cursor:pointer}.bugRow button.pri{background:var(--ink);color:var(--bg)}
 .vbtn button,.vbtn a{border:1.5px solid var(--mi);background:transparent;color:var(--mi);border-radius:10px;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;text-decoration:none;font-weight:700}
 .grp{margin:22px 0 8px;font-weight:800;display:flex;gap:8px;align-items:center}
 .item{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px}
@@ -50,7 +55,7 @@ tr.diff td{background:color-mix(in srgb,var(--red) 12%,transparent)}
 tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
 #empty{margin-top:24px}
 
-@media print{.top form,.top a,#noext,#lic,#oldext,#noco,#status,#empty,.vbtn,#pasteBox,#histBox,#res>details,main>.wrap>details,footer,#editNote,.editbtn,button,#dgRes details{display:none!important}
+@media print{.top form,.top a,#noext,#lic,#oldext,#noco,#status,#empty,.vbtn,#bug,#bugBox,#pasteBox,#histBox,#res>details,main>.wrap>details,footer,#editNote,.editbtn,button,#dgRes details{display:none!important}
   .work{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.card,.verdict{break-inside:avoid}.item{break-inside:avoid}body{font-size:12pt}}
 @media(max-width:860px){.work,.two{grid-template-columns:minmax(0,1fr)}.item{grid-template-columns:minmax(0,1fr)}.meta{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.seal{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
@@ -115,18 +120,17 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
         <div class="tally"><div><span class="sm">위반</span><b id="nV">0</b></div><div><span class="sm">위반 소지</span><b id="nW">0</b></div><div><span class="sm">권고</span><b id="nR">0</b></div></div>
         <p id="vFine" style="margin:0;font-size:15px"></p>
         <div id="vDiff" class="sm" hidden style="background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:12px;padding:8px 12px"></div>
-        <div class="vbtn"><button id="again" type="button">고친 뒤 다시 검수</button><button id="copy" type="button">결과 복사</button><button id="bug" type="button" style="white-space:nowrap">검수 오류 신고</button><button id="print" type="button" style="white-space:nowrap">인쇄·PDF 저장</button></div>
-        <div id="bugBox" hidden style="background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:12px;padding:10px 12px">
-          <label for="bugNote" class="sm" style="font-weight:700;white-space:nowrap">무엇이 이상한가요?</label>
-          <input id="bugNote" maxlength="300" placeholder="예) 맞게 썼는데 가격이 다르다고 나와요" style="width:100%;margin:6px 0;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink)">
-          <div class="vbtn"><button id="bugSend" type="button" style="white-space:nowrap">보내기</button><button id="bugCopy" type="button" style="white-space:nowrap">복사만</button><button id="bugX" type="button" style="white-space:nowrap">닫기</button></div>
-          <p class="sm" id="bugMsg" style="margin:6px 0 0"></p>
-          <p class="sm mut" style="margin:6px 0 0">보내는 것: 매물번호·검수 결과·읽어 온 광고 원문·사무소 이름 → 검수기 만든 곳(디테일랩). 사용 코드·비밀번호·인증키는 보내지 않습니다.</p>
-        </div>
+        <div class="vbtn"><button id="again" type="button">고친 뒤 다시 검수</button><button id="copy" type="button">결과 복사</button><button id="print" type="button" style="white-space:nowrap">인쇄·PDF 저장</button></div>
       </div>
     </div>
 
-    <h2 style="font-size:24px;margin:28px 0 0">지적 사항 <span class="sm mut" id="fromLab">(부동산뱅크)</span></h2>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:28px 0 0"><h2 style="font-size:24px;margin:0">지적 사항 <span class="sm mut" id="fromLab">(부동산뱅크)</span></h2><button id="bug" type="button" class="bugBtn">⚠ 검수 오류 신고</button></div>
+    <div id="bugBox" hidden class="bugBox">
+      <label for="bugNote" style="font-weight:700;white-space:nowrap">무엇이 이상한가요?</label>
+      <input id="bugNote" maxlength="300" placeholder="예) 맞게 썼는데 가격이 다르다고 나와요">
+      <div class="bugRow"><button id="bugSend" type="button" class="pri">보내기</button><button id="bugCopy" type="button">복사만</button><button id="bugX" type="button">닫기</button><span class="sm" id="bugMsg"></span></div>
+      <p class="sm mut" style="margin:8px 0 0">보내는 것: 매물번호·검수 결과·읽어 온 광고 원문·사무소 이름 → 검수기 만든 곳(디테일랩). 사용 코드·비밀번호·인증키는 보내지 않습니다.</p>
+    </div>
     <div id="findings"></div>
 
     <section id="bld" class="card" hidden style="margin-top:28px">
@@ -210,22 +214,22 @@ tr.diff.i td{background:color-mix(in srgb,var(--amb) 16%,transparent)}
   </details>
 </div></main>
 <footer class="band sm mut" style="word-break:keep-all;border-top:1px solid var(--line);padding:18px 0"><div class="wrap">부동산 매물광고 검수기 · 디테일랩(대표 이승빈 · 사업자등록번호&nbsp;739-16-02903 · 경기도 부천시 원미구 원미로124번길 33-23, 601호 · 전화&nbsp;010-9189-1324 · <a href="mailto:balpum79@gmail.com">balpum79@gmail.com</a> · 호스팅&nbsp;GitHub) · <a href="https://pf.kakao.com/_BxlxgxmX" target="_blank" rel="noopener">카카오톡&nbsp;문의</a> · <a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보처리방침</a> · 자동 검수 결과는 참고용이며 법적 적합성을 보증하지 않습니다.</div></footer>
-<script src="js/bridge.js?v=2.6.134"></script>
-<script src="js/engine.js?v=2.6.134"></script>
-<script src="js/kb.js?v=2.6.134"></script>
-<script src="js/extract.js?v=2.6.134"></script>
-<script src="js/daangn.js?v=2.6.134"></script>
-<script src="js/serve.js?v=2.6.134"></script>
-<script src="js/cps.js?v=2.6.134"></script>
-<script src="js/naver.js?v=2.6.134"></script>
-<script src="js/pages.js?v=2.6.134"></script>
-<script src="js/plats.js?v=2.6.134"></script>
-<script src="js/xlsx.js?v=2.6.134"></script>
-<script src="js/report.js?v=2.6.134"></script>
-<script src="js/office.js?v=2.6.134"></script>
-<script src="js/license.js?v=2.6.134"></script>
-<script src="js/bld.js?v=2.6.134"></script>
-<script src="js/kapt.js?v=2.6.134"></script>
-<script src="js/app.js?v=2.6.134"></script>
+<script src="js/bridge.js?v=2.6.135"></script>
+<script src="js/engine.js?v=2.6.135"></script>
+<script src="js/kb.js?v=2.6.135"></script>
+<script src="js/extract.js?v=2.6.135"></script>
+<script src="js/daangn.js?v=2.6.135"></script>
+<script src="js/serve.js?v=2.6.135"></script>
+<script src="js/cps.js?v=2.6.135"></script>
+<script src="js/naver.js?v=2.6.135"></script>
+<script src="js/pages.js?v=2.6.135"></script>
+<script src="js/plats.js?v=2.6.135"></script>
+<script src="js/xlsx.js?v=2.6.135"></script>
+<script src="js/report.js?v=2.6.135"></script>
+<script src="js/office.js?v=2.6.135"></script>
+<script src="js/license.js?v=2.6.135"></script>
+<script src="js/bld.js?v=2.6.135"></script>
+<script src="js/kapt.js?v=2.6.135"></script>
+<script src="js/app.js?v=2.6.135"></script>
 </body>
 </html>
