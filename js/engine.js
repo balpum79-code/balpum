@@ -101,6 +101,7 @@ function detectType(P){
   if(/오피스텔/.test(u+' '+hk+' '+kd))return 'officetel';
   if(/다가구|다중/.test(hk))return 'multi';
   if(/^(단독|전원|한옥)/.test(hk))return 'house';
+  if(/^(아파트|주상복합|재건축|재개발)/.test(kd))return 'apt'; /* 매물종류가 아파트면 건축물용도가 업무·판매시설(주상복합)이어도 아파트 — 저/중/고 층수를 상가처럼 "위반"으로 잡던 것(2.6.129, 다른 사무소 제보) */
   if(/다가구|다중주택/.test(u))return 'multi';
   if(/아파트|공동주택|다세대|연립|빌라|도시형/.test(u))return 'apt';
   if(/단독/.test(u))return 'house';
@@ -407,8 +408,8 @@ function check(text,S,forceType){
       if(!dongNum&&T!=='multi'&&!/^(거래유형|매매가|매물가|보증금)\t/m.test(t))add({id:'B1c',lv:'r',cat:'명시사항',t:'동 표시를 확인하세요',b:'명시사항 고시 제6조1호나목 (지번과 동, 층수)',fix:'동이 있는 단지·건물이면 "101동"처럼 동을 쓰세요.'});
     }
     if(T==='house'&&!hasJibun&&!hasDongRi)add({id:'B1d',lv:'v',cat:'명시사항',t:'단독주택 소재지가 부족합니다',d:av,b:'명시사항 고시 제6조1호가목',fine:50,fix:'지번을 쓰고, 의뢰인이 원하지 않으면 동·리까지 쓰세요.'});
-    else if(T==='house'&&!hasJibun&&!jibunElsewhere)add({id:'B1h',lv:'r',cat:'명시사항',t:'단독주택 지번이 없습니다 — 의뢰인이 원하지 않은 경우만 허용',d:av,b:'명시사항 고시 제6조1호가목 (지번 포함이 원칙, 의뢰인이 원하지 않으면 읍·면·동·리까지)',fix:'의뢰인이 비공개를 원한 기록(문자·메모)을 보관하세요. 아니면 지번을 쓰세요(부동산뱅크는 "지번 노출" 체크). 다가구는 이 예외가 없습니다.'});
-    ok('소재지',av);
+    const houseNoJ=T==='house'&&!hasJibun&&!jibunElsewhere&&hasDongRi; /* 단독주택 지번 생략은 의뢰인 요청 시 허용(고시 제6조1호가목) — 알림 안 함(2.6.129) */
+    ok('소재지',houseNoJ?av+' (지번 생략 — 의뢰인이 원하면 허용)':av,houseNoJ);
   }
   // 층
   const RENT=P.deal==='전세'||P.deal==='월세'||P.deal==='단기임대'||P.deal==='임대';
@@ -420,7 +421,7 @@ function check(text,S,forceType){
       else miss('해당 층','B1e','해당 층수가 없습니다','명시사항 고시 제6조1호나·다목 (층수 포함)','"8층"처럼 층수를 쓰세요.');}
     else if(/저|중|고/.test(c)){
       if(T==='biz'){list.push({g:'매물',k:'해당 층',ok:false,v:c});add({id:'B1f',lv:'v',cat:'명시사항',t:'주택이 아닌 건물(상가·사무실·근생 등)은 층수를 저/중/고로 쓸 수 없습니다',d:'해당층: '+c,b:'명시사항 고시 제6조1호다목 (층수 포함) · 문답 Q13',fine:50,fix:'정확한 층수를 쓰세요.'});}
-      else{ok('해당 층',c+'층',true);add({id:'B1g',lv:'r',cat:'명시사항',t:'층수를 저/중/고로 대체했습니다',d:'해당층: '+c,b:'명시사항 고시 제6조1호나목 (주택·준주택(오피스텔 포함, 2025.1.1~)은 의뢰인이 원하지 않는 경우만 허용)',fix:'의뢰인의 비공개 요청 기록(문자·메모)을 보관하세요.'});}
+      else{ok('해당 층',c+'층 (의뢰인이 원하면 허용)',true);} /* 주택·오피스텔 저/중/고는 의뢰인 요청 시 허용(고시 제6조1호나목) — 위반이 아니라 알림 안 함(2.6.129) */
     }else ok('해당 층',c+'층');
   }
   // 면적
