@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사무소 매물 일괄 점검 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.136">
+<link rel="stylesheet" href="css/style.css?v=2.6.137">
 <link rel="icon" href="data:,">
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -32,7 +32,7 @@ table.res tr.cur td{background:var(--pan)}
 /* 인쇄·PDF 저장(2.6.136): 결과 표만 — 단추·설정·보고서 칸은 숨김 */
 @media print{
   :root{color-scheme:light}
-  .top .wrap>:not(h1),#start,.ctl,.bar,#eta,#repBox,footer,details,select,input,.x,table.res button,table.res .hide-p{display:none!important}
+  .top .wrap>:not(h1),#start,.ctl,.bar,#eta,#repBox,footer,details,select,input,.x,table.res button,table.res .hide-p,table.res a.ed,#runNote{display:none!important}
   .tally button{border:1px solid #999!important;background:none!important;color:#000!important}
   #printStamp{display:block!important}
   table.res{font-size:12px}table.res tr{break-inside:avoid}
@@ -119,7 +119,7 @@ table.res tr.cur td{background:var(--pan)}
       <button type="button" class="x" id="clrBtn">점검 목록 지우기</button>
       <span class="sm" id="ctlMsg"></span>
     </div>
-    <p class="sm mut" style="margin-top:8px">차단을 피하려고 매물 사이를 쉬어 갑니다(부동산뱅크 약 10초, 네이버 4~5초). 결과는 <b>① 광고업체 매물 → ② 당근 매물 → ③ 두 광고 비교</b> 순서로 나옵니다(설정에 당근 중개소 번호가 있을 때 ②·③). 이 탭은 점검이 끝날 때까지 닫지 마세요(다른 탭에서 일해도 됩니다). 차단되면 10분 쉬었다가 저절로 이어서 합니다.</p>
+    <p class="sm mut" id="runNote" style="margin-top:8px">차단을 피하려고 매물 사이를 쉬어 갑니다(부동산뱅크 약 10초, 네이버 4~5초). 결과는 <b>① 광고업체 매물 → ② 당근 매물 → ③ 두 광고 비교</b> 순서로 나옵니다(설정에 당근 중개소 번호가 있을 때 ②·③). 이 탭은 점검이 끝날 때까지 닫지 마세요(다른 탭에서 일해도 됩니다). 차단되면 10분 쉬었다가 저절로 이어서 합니다.</p>
     <h2 style="font-size:22px;margin:22px 0 0">① 광고업체 매물 <span class="sm mut" style="font-weight:400">네이버부동산 광고 — 부동산뱅크·포스 등에서 고칩니다</span></h2>
     <div class="tally" role="group" aria-label="결과 걸러 보기">
       <button type="button" data-f="all" aria-pressed="true">전체<b id="cAll">0</b></button>
@@ -150,23 +150,23 @@ table.res tr.cur td{background:var(--pan)}
   </section>
 </div></main>
 <footer class="band sm mut" style="word-break:keep-all;border-top:1px solid var(--line);padding:18px 0"><div class="wrap">부동산 매물광고 검수기 · 디테일랩(대표 이승빈 · 사업자등록번호&nbsp;739-16-02903 · 경기도 부천시 원미구 원미로124번길 33-23, 601호 · 전화&nbsp;010-9189-1324 · <a href="mailto:balpum79@gmail.com">balpum79@gmail.com</a> · 호스팅&nbsp;GitHub) · <a href="https://pf.kakao.com/_BxlxgxmX" target="_blank" rel="noopener">카카오톡&nbsp;문의</a> · <a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보처리방침</a> · 자동 검수 결과는 참고용이며 법적 적합성을 보증하지 않습니다.</div></footer>
-<script src="js/bridge.js?v=2.6.136"></script>
-<script src="js/engine.js?v=2.6.136"></script>
-<script src="js/kb.js?v=2.6.136"></script>
-<script src="js/extract.js?v=2.6.136"></script>
-<script src="js/daangn.js?v=2.6.136"></script>
-<script src="js/serve.js?v=2.6.136"></script>
-<script src="js/cps.js?v=2.6.136"></script>
-<script src="js/naver.js?v=2.6.136"></script>
-<script src="js/office.js?v=2.6.136"></script>
-<script src="js/license.js?v=2.6.136"></script>
-<script src="js/xlsx.js?v=2.6.136"></script>
-<script src="js/report.js?v=2.6.136"></script>
-<script src="js/bld.js?v=2.6.136"></script>
-<script src="js/kapt.js?v=2.6.136"></script>
-<script src="js/plats.js?v=2.6.136"></script>
-<script src="js/pages.js?v=2.6.136"></script>
-<script src="js/notify.js?v=2.6.136"></script>
-<script src="js/batch.js?v=2.6.136"></script>
+<script src="js/bridge.js?v=2.6.137"></script>
+<script src="js/engine.js?v=2.6.137"></script>
+<script src="js/kb.js?v=2.6.137"></script>
+<script src="js/extract.js?v=2.6.137"></script>
+<script src="js/daangn.js?v=2.6.137"></script>
+<script src="js/serve.js?v=2.6.137"></script>
+<script src="js/cps.js?v=2.6.137"></script>
+<script src="js/naver.js?v=2.6.137"></script>
+<script src="js/office.js?v=2.6.137"></script>
+<script src="js/license.js?v=2.6.137"></script>
+<script src="js/xlsx.js?v=2.6.137"></script>
+<script src="js/report.js?v=2.6.137"></script>
+<script src="js/bld.js?v=2.6.137"></script>
+<script src="js/kapt.js?v=2.6.137"></script>
+<script src="js/plats.js?v=2.6.137"></script>
+<script src="js/pages.js?v=2.6.137"></script>
+<script src="js/notify.js?v=2.6.137"></script>
+<script src="js/batch.js?v=2.6.137"></script>
 </body>
 </html>
