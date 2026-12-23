@@ -146,14 +146,15 @@ async function bldFetch(x,P,opts){
         if(x&&!x.ho)x.ho=(e.jibun+' '+(e.dtl||'')).trim();
         try{if(x&&x.no){const mm=BLD_LS.get('bankDetail',{})||{};if(!mm[x.no]){mm[x.no]=(e.jibun+' '+(e.dtl||'')).trim().slice(0,80);BLD_LS.set('bankDetail',mm);}}}catch(er){}}}}}
   /* 그래도 없으면 공개 화면 지도 위치(좌표)로 그 자리 필지를 찾음 — 로그인 없이, 직원 PC·다른 업체도 (2.6.121). 찾은 필지의 동·리가 광고 소재지와 다르면(지도 핀이 엉뚱한 곳) 쓰지 않음 */
-  if(!a&&x&&x.coord&&opts.vwKey){const s0=String(src||'').trim();const um=(s0.match(/([가-힣0-9]+(?:동|리|가))$/)||[])[1]||'';
+  let why='';if(!a){why=!(x&&x.coord)?'NOCOORD':!opts.vwKey?'NOVWKEY':'';} /* 왜 못 찾았는지 화면에 정확히(2.6.134) */
+  if(!a&&x&&x.coord&&opts.vwKey){const s0=String(src||'').trim();const um=(s0.match(/([가-힣0-9]+(?:동|리|가))$/)||[])[1]||'';if(!um)why='NODONG';
     if(um){const g=await vwParcelAt(x.coord.x,x.coord.y,opts.vwKey).catch(()=>({err:'NET'}));
       if(g&&g.pnu){const san=g.pnu.charAt(10)==='2',bun=+g.pnu.slice(11,15),ji=+g.pnu.slice(15,19);const jb=(san?'산 ':'')+bun+(ji?'-'+ji:'');
         const same=new RegExp('(^|\\s)'+um+'(\\s|$)').test(String(g.addr||''))||!g.addr;
         if(same&&bun>0){srcUsed=s0+' '+jb;a=bldAddr(srcUsed);if(a){alt='map';edCd=g.pnu.slice(0,10);}}
         else if(!same)return {err:'MAPDIFF',addr:src+' (지도 위치: '+String(g.addr||'').slice(0,60)+')'};}
-      else if(g&&g.err&&!g.off)return {err:'NOJIBUN',addr:src,vw:g.err};}}
-  if(!a)return {err:'NOJIBUN',addr:src};
+      else if(g&&g.err&&!g.off)return {err:'NOJIBUN',addr:src,vw:g.err,why:'VWFAIL'};}}
+  if(!a)return {err:'NOJIBUN',addr:src,why:why||(typeof opts.edit==='function'?'':'')};
   let cd=opts.regionCd||edCd||'';if(!cd)cd=await bldRegion(a,key);
   const pq={sigunguCd:cd.slice(0,5),bjdongCd:cd.slice(5,10),platGbCd:a.san?'1':'0',bun:String(a.bun).padStart(4,'0'),ji:String(a.ji).padStart(4,'0')};
   const pk='bldD2:'+Object.values(pq).join('-');const IDB=BLD_IDB();let hit=null;if(IDB&&!opts.force)hit=(await IDB.get(pk).catch(()=>null))||null;if(!hit)hit=BLD_LS.get(pk,null);
@@ -403,7 +404,7 @@ function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.o
 /* 한 매물: 조회 + 대조. 실패해도 검수는 계속(오류는 J.err로) */
 async function bldFor(x,P,opts){
   try{const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
-    const D=await bldFetch(x,P,Object.assign({},opts,{vwKey:vk}));if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr,vw:D.vw||''};
+    const D=await bldFetch(x,P,Object.assign({},opts,{vwKey:vk}));if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr,vw:D.vw||'',why:D.why||''};
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
     if(D.alt==='map'&&J.out)for(const o of J.out)if(o.lv==='v'){o.lv='w';o.t=o.t+' (지도 위치로 찾은 대장)';}
@@ -413,6 +414,7 @@ async function bldFor(x,P,opts){
     return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
-function bldErrText(e){if(!e)return '';if(e==='NOJIBUN')return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. 매물 지도 위치로 찾으려면 설정에 브이월드 인증키가 있어야 하고, 지도 위치를 표시하지 않은 매물은 찾을 수 없습니다. 부동산뱅크 매물은 이 PC 크롬이 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로도 찾습니다(확장 프로그램 2.6.1 이상).';if(e==='MAPDIFF')return '광고 화면에 지번이 없고, 매물 지도 위치가 광고 소재지와 다른 동을 가리켜 대장을 찾지 않았습니다. 지도 위치(핀)를 확인하세요.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
+function bldErrText(e,why){if(!e)return '';if(e==='NOJIBUN'){const W={NOCOORD:'이 광고 화면에서는 매물 지도 위치(좌표)를 읽지 못했습니다(지도 위치를 표시하지 않은 매물, 또는 아직 지도 위치를 읽지 못하는 플랫폼 화면 — 지금은 부동산뱅크 화면만 읽음).',NOVWKEY:'이 PC에 브이월드 인증키가 없어 지도 위치로 찾지 못했습니다(대표가 "사무소 설정"에 넣고 저장하면 모든 PC에 반영).',VWFAIL:'브이월드가 응답하지 않아 지도 위치로 찾지 못했습니다(잠시 뒤 다시 검수).',NODONG:'소재지의 동·리 이름을 읽지 못해 지도 위치로 찾지 못했습니다.'};
+  return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. '+(W[why]||'')+' 부동산뱅크 매물은 이 PC 크롬이 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로도 찾습니다(확장 프로그램 2.6.1 이상).';}if(e==='MAPDIFF')return '광고 화면에 지번이 없고, 매물 지도 위치가 광고 소재지와 다른 동을 가리켜 대장을 찾지 않았습니다. 지도 위치(핀)를 확인하세요.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
 if(typeof module!=="undefined")module.exports={bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
