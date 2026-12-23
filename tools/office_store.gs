@@ -145,6 +145,7 @@ function deliver_(id, n, title, lines, link) {
 function dres_(d) { return { ok: d.sent > 0, err: d.sent ? '' : (d.errs[0] || 'OFF'), part: d.sent && d.errs.length ? d.errs[0] : '', via: d.via }; }
 function notifyPost_(b) {
   const op = String(b.op || ''), id = String(b.id || ''), auth = String(b.auth || '');
+  if (op === 'report') return report_(b);
   if (op === 'kdone') return kdone_(b);
   if (!HEX64.test(id)) return json_({ ok: false, err: 'BAD' });
   if (op === 'notify') return notify_(id, b);
@@ -195,4 +196,38 @@ function notify_(id, b) {
   return json_(dres_(deliver_(id, n, title, clean_(b.lines), SITE + 'batch.html')));
 }
 /* 편집기에서 한 번 실행 → 메일 보내기·외부 연결(카카오) 권한 허용 창이 뜸 */
-function setup() { MailApp.getRemainingDailyQuota(); PropertiesService.getScriptProperties().getKeys(); UrlFetchApp.getRequest('https://kauth.kakao.com/oauth/token'); }
+function setup() { Session.getEffectiveUser().getEmail(); SpreadsheetApp.getActiveSpreadsheet().getUrl(); MailApp.getRemainingDailyQuota(); PropertiesService.getScriptProperties().getKeys(); UrlFetchApp.getRequest('https://kauth.kakao.com/oauth/token'); }
+
+/* ── 검수 오류 신고 (검수기 2.6.133) ─────────────────────────────
+   검수 결과 화면의 [검수 오류 신고]로 보낸 내용을 이 시트의 "검수 오류 신고" 탭에 한 줄씩 쌓고, 이 계정 메일로 알림.
+   - 로그인·비밀번호 없이 받음 → 칸마다 길이 제한, 하루 300건, 같은 매물·같은 내용은 10분에 1번, 메일은 하루 50통까지
+   - 받는 것: 검수기·확장 버전, 플랫폼, 매물번호·제목, 판정·지적 목록, 사무소 이름, 신고 내용, 읽어 온 광고 원문(공개된 광고 글)
+   - 사용 코드·비밀번호·인증키는 받지 않음 */
+const REPORT_SHEET = '검수 오류 신고';
+function rsheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); let s = ss.getSheetByName(REPORT_SHEET);
+  if (!s) { s = ss.insertSheet(REPORT_SHEET); s.appendRow(['받은 시각', '사무소', '검수기', '확장', '플랫폼', '매물번호', '제목', '판정', '지적', '신고 내용', '광고 원문', '처리']); s.setFrozenRows(1); }
+  return s;
+}
+/* 수식으로 바뀌지 않게(=·+·-·@로 시작하면 ' 붙임) */
+function cell_(v, n) { let t = String(v == null ? '' : v).replace(/\r/g, '').slice(0, n); if (/^[=+\-@]/.test(t)) t = "'" + t; return t; }
+function report_(b) {
+  const p = props_(); const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'); const ck = 'rep:' + day; const cnt = Number(p.getProperty(ck) || 0);
+  if (cnt >= 300) return json_({ ok: false, err: 'LIMIT' });
+  const note = String(b.note || '').trim().slice(0, 500); const no = String(b.no || '').slice(0, 40); const office = String(b.office || '').slice(0, 60);
+  const cache = CacheService.getScriptCache(); const dk = 'r' + hex_(no + '|' + note + '|' + office).slice(0, 40);
+  if (cache.get(dk)) return json_({ ok: true, dup: true });
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    rsheet_().appendRow([Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), cell_(office, 60), cell_(b.v, 20), cell_(b.ext, 20), cell_(b.site, 20), cell_(no, 40), cell_(b.title, 120), cell_(b.verdict, 60), cell_(b.res, 800), cell_(note, 500), cell_(b.text, 6000), '']);
+    p.setProperty(ck, String(cnt + 1)); cache.put(dk, '1', 600);
+  } finally { lock.releaseLock(); }
+  try {
+    const me = Session.getEffectiveUser().getEmail();
+    if (me && cnt < 50) MailApp.sendEmail({ to: me, name: '매물광고 검수기',
+      subject: '[매물광고 검수기] 검수 오류 신고 — ' + (office || '사무소 미상') + ' · ' + no,
+      body: '신고 내용: ' + (note || '(없음)') + '\n매물: ' + String(b.site || '').slice(0, 20) + ' ' + no + ' ' + String(b.title || '').slice(0, 80) + '\n지적: ' + String(b.res || '').slice(0, 300)
+        + '\n\n모든 신고: ' + SpreadsheetApp.getActiveSpreadsheet().getUrl() + ' ("' + REPORT_SHEET + '" 탭)\nClaude에게 "의견 시트 확인해"라고 하면 읽고 고칩니다.' });
+  } catch (x) {}
+  return json_({ ok: true });
+}

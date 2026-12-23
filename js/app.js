@@ -352,7 +352,23 @@ async function runUrl(k){
 $('#pasteGo').addEventListener('click',()=>{runPaste().catch(()=>status('붙여넣은 글을 검수하지 못했습니다.',true));});
 $('#noco-opt').addEventListener('click',e=>{e.preventDefault();openOptions();});
 $('#optBtn').addEventListener('click',e=>{e.preventDefault();if(EXT.ready)openOptions();else status('설정은 확장 프로그램에서 합니다. 먼저 확장 프로그램을 설치하세요.',true);});
-$('#bug').addEventListener('click',async()=>{const r=CUR&&CUR.r;const lines=['[검수기 오류·개선 의견]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'매물번호: '+(CUR?CUR.no:'-')+' '+(CUR?$('#pTitle').textContent:''),'판별: '+(r?TYPEN[r.type]+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'-'),'결과: '+(r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'-'),'','무엇이 이상한가요? → (여기에 적어 주세요)','','[읽어 온 광고 원문 — 오검수 원인 확인용]',String((CUR&&CUR.x&&CUR.x.text)||'').slice(0,5000)]; /* 다른 사무소 제보를 바로 재현하도록 원문도(2.6.132) */try{await navigator.clipboard.writeText(lines.join('\n'));$('#bug').textContent='복사됨 — 대표에게 보내 주세요';setTimeout(()=>$('#bug').textContent='오류·개선 의견 복사',2500);}catch(e){$('#bug').textContent='복사 안 됨';}});
+/* 검수 오류 신고(2.6.133): 결과 화면에서 한 줄 적고 [보내기] → 검수기 만든 곳(디테일랩) 구글 시트 "검수 오류 신고" 탭 + 메일 알림. 안 되면 [복사만]으로 카톡 */
+function bugData(){const r=CUR&&CUR.r;const site=(CUR&&CUR.site&&CUR.site.name)||'부동산뱅크';const note=String(($('#bugNote')||{}).value||'').trim();
+  return {note,site,no:CUR?String(CUR.no||''):'',title:String(($('#pTitle')||{}).textContent||'').trim(),verdict:String(($('#vTitle')||{}).textContent||'').trim(),
+    res:r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'',type:r?(TYPEN[r.type]||'')+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'',office:(CO&&CO.name)||'',text:String((CUR&&CUR.x&&CUR.x.text)||'').slice(0,5000)};}
+function bugLines(d){return ['[검수기 오류 신고]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'사무소: '+(d.office||'-'),'매물: '+d.site+' '+(d.no||'-')+' '+d.title,'판별: '+(d.type||'-'),'결과: '+(d.res||'-'),'','무엇이 이상한가요? → '+(d.note||'(여기에 적어 주세요)'),'','[읽어 온 광고 원문 — 오검수 원인 확인용]',d.text].join('\n');}
+const bugMsg=(t,err)=>{const m=$('#bugMsg');if(m){m.textContent=t||'';m.style.color=err?'var(--red)':'';}};
+$('#bug').addEventListener('click',()=>{const b=$('#bugBox');if(!b)return;b.hidden=!b.hidden;bugMsg('');if(!b.hidden)setTimeout(()=>{const n=$('#bugNote');if(n)n.focus();},0);});
+$('#bugX').addEventListener('click',()=>{$('#bugBox').hidden=true;});
+$('#bugCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(bugLines(bugData()));bugMsg('복사했습니다 — 카톡 등으로 대표님께 보내 주세요.');}catch(e){bugMsg('복사가 안 됐습니다.',true);}});
+$('#bugSend').addEventListener('click',async()=>{const d=bugData();if(!CUR||!CUR.r){bugMsg('먼저 검수하세요.',true);return;}
+  if(typeof OFFICE_URL==='undefined'||!OFFICE_URL){bugMsg('보내는 곳이 설정돼 있지 않습니다 — [복사만]을 눌러 카톡으로 보내 주세요.',true);return;}
+  const btn=$('#bugSend');btn.disabled=true;bugMsg('보내는 중…');
+  try{const ctl=typeof AbortController!=='undefined'?new AbortController():null;const tm=setTimeout(()=>{if(ctl)ctl.abort();},20000);
+    const r=await fetch(OFFICE_URL,{method:'POST',body:JSON.stringify(Object.assign({op:'report',v:APP_VERSION,ext:EXT.version||''},d)),signal:ctl?ctl.signal:undefined});clearTimeout(tm);const j=await r.json();
+    if(j&&j.ok){bugMsg('보냈습니다. 고쳐지면 검수 화면을 새로 고침(F5)한 뒤 다시 검수해 보세요.');$('#bugNote').value='';}
+    else bugMsg(j&&j.err==='LIMIT'?'오늘은 신고가 너무 많아 받지 못했습니다 — [복사만]으로 보내 주세요.':'보내지 못했습니다 — [복사만]을 눌러 카톡으로 보내 주세요.',true);}
+  catch(e){bugMsg('보내지 못했습니다 — [복사만]을 눌러 카톡으로 보내 주세요.',true);}finally{btn.disabled=false;}});
 /* ── 당근부동산 같은 매물 ── */
 let DG=null,DGRUN=0;
 const dgMsg=(h,err)=>{const m=$('#dgMsg');m.innerHTML=h||'';m.style.color=err?'var(--red)':'';};
