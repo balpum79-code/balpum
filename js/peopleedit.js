@@ -33,7 +33,7 @@ function peInit(ta,opt){
     d.querySelector('.peX').addEventListener('click',()=>{d.remove();if(!box.querySelector('.peRow'))add(null);sync();});
     box.insertBefore(d,addBtn);if(focus)n.focus();};
   addBtn.addEventListener('click',()=>add(null,true));
-  const load=()=>{box.querySelectorAll('.peRow').forEach(r=>r.remove());const rs=peParse(ta.value);(rs.length?rs:[null]).forEach(r=>add(r));};
+  const load=()=>{box.querySelectorAll('.peRow').forEach(r=>r.remove());const rs=peParse(ta.value);(rs.length?rs:[null]).forEach(r=>add(r));if(rs.length)ta.value=peSerialize(rs);}; /* 불러올 때 번호 모양도 맞춤(저장하면 그대로 반영) */
   load();return {load};
 }
 /* 인증키 접기 — inp: 키 입력칸, ok: {at}이면 작동 확인된 키 */
