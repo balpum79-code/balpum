@@ -167,12 +167,12 @@ function parse(text,forceType,S){
   // 층
   P.floor={};
   if(f.wfloor){const v=f.wfloor.v.replace(/\s/g,'');const m=v.match(/^(-?\d*)\/(-?\d*)/);if(m){const a=m[1]===''?null:Math.abs(+m[1]),b=m[2]===''?null:Math.abs(+m[2]);if(/^지상/.test(f.wfloor.label)){P.floor.total=a;P.floor.under=b;}else{P.floor.under=a;P.floor.total=b;}}P.floor.wholeRaw=f.wfloor.v;}
-  if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
+  if(f.floor&&!(f.wfloor&&!/^\S*해당층\s*\/\s*총층/.test(f.floor.label))){const m=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?\s*\/\s*(?:총|전체|최고)?\s*(\d+)\s*층?/);if(m){P.floor.cur=m[1].replace(/\s/g,'');P.floor.total=+m[2];}else{const m2=f.floor.v.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층?/);if(m2)P.floor.cur=m2[1].replace(/\s/g,'');}}
   if(P.floor.cur&&/^-\d+$/.test(P.floor.cur))P.floor.cur='지하'+P.floor.cur.slice(1);
   if(P.floor.total==null&&!f.wfloor){const fm=t.match(/(반지하|지하\s*\d+|B\s*\d+|-\d+|\d+|저|중|고)\s*층\s*\/\s*(\d+)\s*층/);if(fm){P.floor.total=+fm[2];if(!P.floor.cur)P.floor.cur=fm[1].replace(/\s/g,'');}}
   /* 블로그·문자 글: 소재지 줄의 "102동 12층"도 해당 층으로 */
   if(!P.floor.cur&&!f.floor&&f.addr){const m=String(f.addr.v).match(/(?:^|\s)(지하\s*\d+|B\s*\d+|\d{1,3})\s*층(?![\d가-힣/])/);if(m)P.floor.cur=m[1].replace(/\s/g,'');}
-  if(P.floor.total==null){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/총\s*(\d+)\s*층|(?<!지하\s*)(?<!\d)(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
+  if(P.floor.total==null){const tv=f.total?f.total.v:'';const m=(tv||t).match(tv?/(\d+)/:/(?:총|전체)\s*(\d+)\s*층|(?<!지하\s*)(?<!\d)(\d+)\s*층\s*(?:짜리\s*)?(?:건물|단독\s*주택|주택|다가구|상가\s*주택|빌딩|규모)|지상\s*(\d+)\s*층\s*(?:[,/·]?\s*지하\s*\d+\s*층|건물|규모|단독|주택|빌딩|전체)/);if(m)P.floor.total=+(m[1]||m[2]||m[3]);}
   /* 건물 전체 광고의 "지상 2층" — 플랫폼에 총 층수 칸이 없어(당근 "건물 전체") 설명에 쓴 경우 */
   if(P.floor.total==null&&/건물\s*전체|전체\s*(?:매매|임대)|통\s*(?:매매|임대)|단독\s*주택\s*전부/.test(t)){const m=t.match(/지상\s*(\d+)\s*층/);if(m)P.floor.total=+m[1];}
   /* 지상층 없는 지하 건물(대장 지상 0층·지하 N층 — 지하층은 건축법 시행령 제119조①9호상 층수에 안 들어감): 해당층 지하 + 총층 0, 또는 글에 "지상층 없음" → 총 층수를 적은 것으로 봄(2.6.35) */
@@ -241,7 +241,7 @@ const KW=[
   /* 문장 단위(2.6.111): 임대차·전세·세입자 계약, 공사·리모델링·인테리어 계약, 분양·다른 호수 이야기는 이 매물이 계약됐다는 말이 아님 */
   keep:h=>{const t=h.text,i=t.indexOf(h.hit);const a2=Math.max(t.lastIndexOf('.',i),t.lastIndexOf('!',i),t.lastIndexOf('?',i));const r2=t.slice(i);const e=r2.search(/[.!?]/);const sg=t.slice(a2+1,e<0?t.length:i+e);
     return !/임대차|전세|월세|임차|세입자|임대\s*(?:중|계약)|승계|공사|리모델링|인테리어|시공|수리|도배|분양|다른\s*(?:호|호수|매물|세대|동)|옆\s*(?:호|집|세대)|같은\s*(?:단지|건물)\s*다른|\d+\s*호\s*(?:는|은)|관리\s*(?:업체|계약)|보증보험|대출|중개\s*(?:계약|의뢰)/.test(sg);}},
- {id:'C3',re:/최고(?!층)|최상(?!층)|최저가|유일|넘버\s*원|No\.?\s*1|업계\s*1\s*위|무조건|확정\s*수익|역대급|끝판왕|절대(?!\s*면적)/,lv:'w',t:'근거 없는 최상급·단정 표현',b:'법 제18조의2④2호(사실을 과장되게 하는 광고) · 부당광고 고시 제4조①(열거되지 않아도 위반 가능) · 표시광고법 제3조',fine:300,fix:'객관적 근거가 없으면 빼고, 사실 위주로 쓰세요. 예) "관리 상태 양호", "매물 보유 다수"'},
+ {id:'C3',re:/최고(?!층)|최상(?!층)|최저가|유일(?!무이)|넘버\s*원|No\.?\s*1|업계\s*1\s*위|무조건|확정\s*수익|역대급|끝판왕|절대(?!\s*면적)/,lv:'w',t:'근거 없는 최상급·단정 표현',b:'법 제18조의2④2호(사실을 과장되게 하는 광고) · 부당광고 고시 제4조①(열거되지 않아도 위반 가능) · 표시광고법 제3조',fine:300,fix:'객관적 근거가 없으면 빼고, 사실 위주로 쓰세요. 예) "관리 상태 양호", "매물 보유 다수"'},
  {id:'C5',re:/무융자|융자\s*(?:없음|없는|0|제로|無)|융자금\s*없|근저당\s*없|깨끗한\s*등기|(?<=(?:권리|등기|융자|근저당|압류|대출|빚)[^\n.!]{0,15})깨끗한\s*(?:집|매물)|깨끗한\s*(?:집|매물)(?=[^\n.!]{0,12}(?:권리|등기|융자|근저당|압류))|안전\s*매물|안심\s*매물/,lv:'w',t:'권리관계(융자·근저당) 단정 표현',b:'부당광고 고시 제6조①·제7조 — 2026 적발 사례: "융자금 없음" 광고 매물에 근저당 12억',fine:300,fix:'광고 직전 등기부를 떼서 확인하고, 확인일을 함께 적으세요. 예) "융자 없음(2026.12.4 등기부 확인)"'},
  {id:'C5b',re:/보증보험\s*(?:가능|가입)|HUG|안심전세|전세\s*(?:자금)?\s*대출\s*가능|버팀목|디딤돌|신생아\s*특례/,
   keep:h=>{const t=h.text,i=t.indexOf(h.hit);const sg=t.slice(i,i+h.hit.length+14);return !/불가|안\s*됨|안\s*돼|안\s*되|어렵|제외|제한|불가능|확인\s*(?:필요|요망|후)|요건|조건|심사|개인별|사전\s*확인/.test(sg)&&!/불가|불가능|안\s*됩니다|어렵습니다/.test(segOf(t,h.hit));}, /* "버팀목전세대출불가"는 가능 단정이 아님 */
@@ -597,7 +597,7 @@ function check(text,S,forceType){
   // "최고·최상" 같은 주관적 과장, 사무소 소개 문장("○○ 최고의 매물 보유")은 권고 — 법 제18조의2④는 중개대상물 표시·광고에 대한 규정
   const c3=hits=>{
     const OFF=/보유|중개\s*법인|공인\s*중개사|중개\s*사무소|부동산\s*(?:사무소|중개)|저희|당사|상담|친절|고객|서비스|최선|노력|책임\s*중개|전문\s*중개|경력|노하우|만족|신뢰/;
-    const STRONG=/최저가|유일|넘버\s*원|No\.?\s*1|업계\s*1\s*위|확정\s*수익|무조건\s*(?:대출|수익|가능|보장|입주|당첨|상승|오름)/;
+    const STRONG=/최저가|유일(?!무이)|넘버\s*원|No\.?\s*1|업계\s*1\s*위|확정\s*수익|무조건\s*(?:대출|수익|가능|보장|입주|당첨|상승|오름)/;
     const COND=h=>{const sg=segOf(h.text,h.hit);return /컨디션|상태|관리|수리|교체|리모델링|인테리어|도배|장판|깨끗/.test(sg)&&!/수익|가격|시세|입지|투자|위치|조건|요충지|가치/.test(sg);}; /* "보일러 모두 교체로 내부 컨디션 최상"은 상태 설명(2.6.115) */
     hits=hits.filter(h=>STRONG.test(h.text)||OFF.test(h.text)||!COND(h));if(!hits.length)return;
     const prop=hits.filter(h=>!OFF.test(h.text)),strong=prop.filter(h=>STRONG.test(h.text)),office=hits.filter(h=>OFF.test(h.text));

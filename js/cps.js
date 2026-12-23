@@ -64,7 +64,7 @@ function fosExtract(html,url){
   const pm=t3.match(/^(\S+)\s*(.*)$/);const D=pm?cpDeal(pm[1],pm[2]):null;
   const rows=[];
   {const sp=t2?[...t2.querySelectorAll('span')].map(cpText).find(s=>/[\d.\-]+\s*\/\s*[\d.\-]+\s*㎡/.test(s)):'';cpArea(t2?cpText(t2).split(/단위/)[0]:'',sp||'',rows);}
-  {const fl=V('해당층/총층');const m=fl.match(/^\s*(.+?)\s*\/\s*(\d+)\s*층?/);rows.push(['해당층/총층',m?m[1].replace(/층$/,'')+' / '+m[2]+'층':fl]);}
+  {const fl=V('해당층/총층');const m=fl.match(/^\s*(.+?)\s*\/\s*(?:총|전체|최고)?\s*(\d+)\s*층?/);rows.push(['해당층/총층',m?m[1].replace(/층$/,'')+' / '+m[2]+'층':fl]);}
   {const rb=V('방수/욕실수');const m=rb.match(/(\d+)\s*\/\s*(\d+)/);if(m){rows.push(['방수',m[1]+'개']);rows.push(['욕실수',m[2]+'개']);}}
   rows.push(['해당동',V('해당동')],['방향',V('방향')],['입주가능일',V('입주가능일')],['사용승인일',V('사용승인일')],['융자금',V('융자금')],['권리금',V('권리금')],['현재업종',V('현업종')||V('현재업종')],
     ['총주차대수',V('총주차대수')?V('총주차대수')+(/대/.test(V('총주차대수'))?'':'대'):(/불가|없음/.test(V('주차가능여부'))?'주차 '+V('주차가능여부'):'')],['주차가능여부',V('주차가능여부')],['세대당주차대수',V('세대당주차대수')],
@@ -97,7 +97,7 @@ function mkExtract(html,url){
   const az=d.querySelector('.AreaZone');const azT=cpText(az);const av=cpText(az&&az.querySelector('.RateInfo'));
   const kind=V('세부종류')||V('매물종류')||'';const use=V('건축물용도');
   const rows=[];cpArea(azT.split(/\(|단위/)[0],av,rows);
-  {const fl=V('해당층/총층');const m=fl.match(/^\s*(.+?)\s*\/\s*(\d+)\s*층?/);rows.push(['해당층/총층',m?m[1].replace(/층$/,'')+' / '+m[2]+'층':fl]);}
+  {const fl=V('해당층/총층');const m=fl.match(/^\s*(.+?)\s*\/\s*(?:총|전체|최고)?\s*(\d+)\s*층?/);rows.push(['해당층/총층',m?m[1].replace(/층$/,'')+' / '+m[2]+'층':fl]);}
   {const rb=V('방수/욕실수');const m=rb.match(/(\d+)\s*\/\s*(\d+)/);if(m){rows.push(['방수',m[1]+'개']);rows.push(['욕실수',m[2]+'개']);}}
   const park=V('총주차대수');
   /* 매경은 방향을 "남서 (거실기준)"처럼 "향" 없이 보여 줌 → "남서향 (거실기준)" */

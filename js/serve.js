@@ -64,7 +64,7 @@ function serveExtract(pg){
   else if(yd||bj){if(yd&&yd[0]!=='-')put('연면적',yd[0]+' ㎡');if(yd&&yd[1]!=='-')put('대지면적',yd[1]+' ㎡');if(bj&&bj[1]!=='-')put('전용면적',bj[1]+' ㎡');if(bj&&bj[0]!=='-')put('건축면적',bj[0]+' ㎡');}
   else if(hA){if(hA[1]!=='-')put('전용면적',hA[1]+' ㎡');if(hA[0]!=='-')put('공급/계약면적',hA[0]+' ㎡');}
   if(R['대지면적'])put('대지면적',R['대지면적']);if(R['연면적'])put('연면적',R['연면적']);if(R['토지면적'])put('토지면적',R['토지면적']);
-  {const fl=R['해당층/총층']||'';const m=fl.match(/^\s*(.+?)\s*[|\/]\s*(\d+)\s*층?/);const g=(R['지상총층/지하총층']||'').match(/^\s*(\d+)\s*\|\s*(\d+)/);
+  {const fl=R['해당층/총층']||'';const m=fl.match(/^\s*(.+?)\s*[|\/]\s*(?:총|전체|최고)?\s*(\d+)\s*층?/);const g=(R['지상총층/지하총층']||'').match(/^\s*(\d+)\s*\|\s*(\d+)/);
     if(m)put('해당층/총층',m[1].replace(/층$/,'')+' / '+m[2]+'층');else if(g)put('지상층/지하층',g[1]+'층 / '+(+g[2]?'지하 '+g[2]+'층':'지하 없음')); /* 건물 전체(빌딩·상가건물): 뱅크와 같은 이름표 → 건물 전체로 판별 */else put('해당층/총층',fl);}
   {const rb=R['방/욕실']||head.find(l=>/방\s*\d+\s*개/.test(l))||'';const r=(rb.match(/방\s*(\d+)/)||[])[1];const b=(rb.match(/욕실(?:수)?\s*(\d+)/)||[])[1];if(r!=null)put('방수',r+'개');if(b!=null)put('욕실수',b+'개');}
   put('방향',R['방향']);

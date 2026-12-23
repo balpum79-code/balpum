@@ -67,7 +67,7 @@ function nvExtract(pg){
   const rows=[];
   {const ex=num(B['전용면적']);if(ex)rows.push(['전용면적',ex+' ㎡']);const sp=num(B['공급면적']||B['계약면적']);if(sp)rows.push(['공급/계약면적',sp+' ㎡']);
     for(const k of ['대지면적','연면적','건축면적','토지면적'])if(num(B[k]||G[k]))rows.push([k,num(B[k]||G[k])+' ㎡']);}
-  {const fl=B['해당층/총층']||'';const m=fl.match(/^\s*(.+?)\s*\/\s*(\d+)\s*층?/);if(m)rows.push(['해당층/총층',m[1].replace(/층$/,'')+' / '+m[2]+'층']);else if(fl)rows.push(['해당층/총층',fl]);}
+  {const fl=B['해당층/총층']||'';const m=fl.match(/^\s*(.+?)\s*\/\s*(?:총|전체|최고)?\s*(\d+)\s*층?/);if(m)rows.push(['해당층/총층',m[1].replace(/층$/,'')+' / '+m[2]+'층']);else if(fl)rows.push(['해당층/총층',fl]);}
   {const rb=B['방수/욕실수']||'';const m=rb.match(/(\d+)\s*\/\s*(\d+)/);if(m){rows.push(['방수',m[1]+'개']);rows.push(['욕실수',m[2]+'개']);}if(B['화장실 수'])rows.push(['화장실수',B['화장실 수']]);}
   {const h=B['향']||'';const m=h.match(/^\((.+?)\)\s*(.+)$/);rows.push(['방향',m?m[2]+' ('+m[1]+')':h]);}
   rows.push(['복층여부',B['복층여부']&&B['복층여부']!=='단층'?B['복층여부']:''],['주차가능여부',B['주차가능여부']],['총주차대수',B['총주차대수']||G['주차']],['입주가능일',B['입주가능일']],
