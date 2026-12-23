@@ -69,8 +69,13 @@ function getField(lines,labels){
 function krw(s){
   if(!s)return null;
   s=String(s).replace(/,/g,'').replace(/\s+/g,'');
-  let m=s.match(/(\d+(?:\.\d+)?)억(?:(\d+(?:\.\d+)?)(천만|천|백만|만)?)?/);
-  if(m){let v=parseFloat(m[1])*10000;if(m[2]){let n=parseFloat(m[2]);const u=m[3]||'';if(u==='천'||u==='천만')n*=1000;else if(u==='백만')n*=100;else if(u==='만'){}else if(n<10)n*=1000;v+=n;}return Math.round(v);}
+  /* 만 단위 한글 섞인 수: "1천1백" = 1100, "2천3백5십" = 2350, "5000" = 5000 (2.6.130 — "1억1천1백만원"을 1억1천으로 읽던 것) */
+  const part=r=>{if(!r)return 0;if(/^\d+(?:\.\d+)?$/.test(r))return parseFloat(r);let t=0;const re=/(\d+(?:\.\d+)?)(천|백|십)?/g;let q;while((q=re.exec(r))){if(!q[0])break;t+=parseFloat(q[1])*(q[2]==='천'?1000:q[2]==='백'?100:q[2]==='십'?10:1);}return t;};
+  let m=s.match(/(\d+(?:\.\d+)?)억((?:\d+(?:\.\d+)?(?:천|백|십)?)*)(만)?/);
+  if(m){let v=parseFloat(m[1])*10000;const r=m[2]||'';
+    if(r){let n=part(r);if(/^\d+(?:\.\d+)?$/.test(r)&&!m[3]&&parseFloat(r)<10)n=parseFloat(r)*1000; /* "1억2" = 1억2천 */v+=n;}
+    return Math.round(v);}
+  m=s.match(/((?:\d+(?:\.\d+)?(?:천|백|십))+\d*)만/);if(m)return Math.round(part(m[1])); /* "1천1백만", "5천만" */
   m=s.match(/(\d+(?:\.\d+)?)(천만|천)/);if(m)return Math.round(parseFloat(m[1])*1000);
   m=s.match(/(\d+(?:\.\d+)?)만/);if(m)return Math.round(parseFloat(m[1]));
   m=s.match(/(\d{4,})/);if(m)return +m[1];
@@ -667,7 +672,7 @@ function check(text,S,forceType){
   /* ---- D. 같은 광고 안 불일치 ---- */
   // 가격
   if(P.price!=null&&P.rent==null){
-    const pr=findAllLines(P,/(?:매매\s*가격|매매가|매물\s*가격|매물가|가격|매매)\s*[:：]?\s*(\d[\d.,]*\s*억(?:\s*[\d,.]+\s*(?:천만|천|만)?)?(?:\s*원)?|\d[\d,]{3,}\s*만\s*원?)/,fl);
+    const pr=findAllLines(P,/(?:매매\s*가격|매매가|매물\s*가격|매물가|가격|매매)\s*[:：]?\s*(\d[\d.,]*\s*억(?:\s*[\d,.]+\s*(?:천만|천|백만|백|십|만)?)*(?:\s*원)?|(?:\d+\s*[천백십]\s*)+\d*\s*만\s*원?|\d[\d,]{3,}\s*만\s*원?)/,fl); /* "1억1천1백만원"·"5천5백만원"도 끝까지 */
     for(const x of pr){if(OTHER_RE.test(segOf(x.text,x.m[0])))continue;const v=krw(x.m[1]);if(v&&Math.abs(v-P.price)/P.price>0.005){add({id:'D1',lv:'v',cat:'불일치',t:'광고 안의 가격이 서로 다릅니다',d:'가격란 '+man(P.price)+' / 본문 "'+x.m[1].trim()+'"',mark:x.m[1],b:'부당광고 고시 제6조①1호 (의뢰 가격과 다른 가격) — 300만원',fine:300,fix:'본문 가격을 현재 의뢰 가격으로 고치세요. 다른 플랫폼 광고도 함께 확인하세요.'});break;}}
   }
   // 면적
