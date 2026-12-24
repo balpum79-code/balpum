@@ -248,7 +248,11 @@ function bldUseCls(s){s=String(s||'');const c=new Set();
   if(/근린생활|근생/.test(s)&&!c.has('근생1')&&!c.has('근생2'))c.add('근생');
   for(const [re,k] of [[/숙박/,'숙박'],[/판매시설/,'판매'],[/공장/,'공장'],[/창고/,'창고'],[/교육연구/,'교육연구'],[/의료시설/,'의료'],[/노유자/,'노유자'],[/문화\s*및\s*집회|문화집회/,'문화집회'],[/종교/,'종교'],[/운동시설/,'운동'],[/위락/,'위락'],[/자동차\s*관련/,'자동차'],[/위험물/,'위험물'],[/동\s*[·ㆍ]?\s*식물/,'동식물']])if(re.test(s))c.add(k);
   return c;}
-function bldUseOk(ad,reg){if(!ad.size||!reg.size)return null;for(const a of ad){if(reg.has(a))return true;if(a==='근생'&&(reg.has('근생1')||reg.has('근생2')))return true;if((a==='근생1'||a==='근생2')&&reg.has('근생'))return true;}return false;}
+/* 제1종·제2종 근린생활시설은 같은 근린생활시설로 봄(2.6.152 대표 12.24) — 같은 근린생활시설군이고, 용도제한에 맞는 범위의 1·2종 상호 용도변경은 대장 기재내용 변경 신청도 하지 않아도 됨(건축법 제19조③ 단서·시행령 제14조④2호) → 대장 종과 실제 쓰는 종이 다를 수 있음 */
+const BLD_KN=new Set(['근생','근생1','근생2']);
+function bldUseOk(ad,reg){if(!ad.size||!reg.size)return null;for(const a of ad){if(reg.has(a))return true;if(BLD_KN.has(a)&&[...reg].some(r=>BLD_KN.has(r)))return true;}return false;}
+/* 광고 종과 대장 종이 다른 근생(1↔2)이면 표에 덧붙일 말 */
+function bldKnNote(uv,regTxt){const a=bldUseCls(uv),r=bldUseCls(regTxt);const ak=a.has('근생1')&&!a.has('근생2')?1:a.has('근생2')&&!a.has('근생1')?2:0,rk=r.has('근생1')&&!r.has('근생2')?1:r.has('근생2')&&!r.has('근생1')?2:0;return ak&&rk&&ak!==rk?' (광고 제'+ak+'종 — 1·2종은 같은 근린생활시설로 봄: 1·2종끼리 바꿔 쓰는 것은 대장 기재변경 신청 없이 가능)':'';}
 const bldYmd=s=>{s=String(s||'').replace(/\D/g,'');return s.length===8&&+s>19000000?{y:+s.slice(0,4),m:+s.slice(4,6),d:+s.slice(6,8)}:null;};
 const bldYmdTxt=d=>d?d.y+'.'+String(d.m).padStart(2,'0')+'.'+String(d.d).padStart(2,'0'):'';
 /* 주차대수 — 공공데이터는 자주식·기계식(옥내·옥외) 칸과 총주차수(totPkngCnt) 칸이 따로 있고, 두 값이 열람본과 각각 다를 수 있음
@@ -326,7 +330,7 @@ function bldJudge(P,D,x){
   let flrFu=[];if(!P.whole&&!unitUse&&D.flr&&P.floor&&P.floor.cur){const c0=String(P.floor.cur);const un=/^지하/.test(c0);const n0=+c0.replace(/\D/g,'');let fr0=D.flr.filter(r=>bldFlrOn(r,n0,un));if(adDong)fr0=fr0.filter(r=>!r.dongNm||bldDongNo(r.dongNm)===adDong);flrFu=[...new Set(fr0.map(r=>[r.mainPurpsCdNm,r.etcPurps].filter(Boolean).join(' · ')).filter(Boolean))];}
   {let ok=bldUseOk(coarse?gen(bldUseCls(uv)):bldUseCls(uv),coarse?gen(bldUseCls(regUse.join(' '))):bldUseCls(regUse.join(' ')));
    if(ok===false&&collPart){const a0=bldUseCls(uv);const resA=a0.has('공동')||a0.has('단독');if(!resA)ok=null;}
-   if(ok===false&&flrFu.length)ok=null; /* 층 용도로 대조(R5) */ /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':flrFu.length?'건축물 용도(건물 전체)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / '),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
+   if(ok===false&&flrFu.length)ok=null; /* 층 용도로 대조(R5) */ /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':flrFu.length?'건축물 용도(건물 전체)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / ')+(ok?bldKnNote(uv,regUse.join(' ')):''),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
     if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK,bk:BK,av:uv});}
   // 관리비 확인 불가 사유(단독주택 가목)인데 대장이 다가구·다중주택
   {const reg=regUse.join(' ');const fc=((P.fee&&P.fee.raw)||'')+' '+(P.feeCtx||'');
@@ -417,7 +421,7 @@ function bldJudge(P,D,x){
     let fr=D.flr.filter(r=>bldFlrOn(r,n,under));if(adDong)fr=fr.filter(r=>!r.dongNm||bldDongNo(r.dongNm)===adDong);
     if(fr.length){const frU=fr.filter(r=>!/연면적\s*제외/.test([r.mainPurpsCdNm,r.etcPurps].join(' ')));const fu=[...new Set((frU.length?frU:fr).map(r=>[...new Set([r.mainPurpsCdNm,r.etcPurps].map(v=>String(v||'').trim()).filter(Boolean))].join(' · ')))];const ok=bldUseOk(bldUseCls(uv),bldUseCls(fu.join(' ')));
       const fk=fu.map(bldKindOf),kinds=[...new Set(fu.map(bldKindTxt).filter(Boolean))];
-      rows.push({k:cur+'층 용도',ad:uv||'—',reg:fk.join(' / '),j:ok==null?'참고':ok?'같음':'다름'});
+      rows.push({k:cur+'층 용도',ad:uv||'—',reg:fk.join(' / ')+(ok?bldKnNote(uv,fu.join(' ')):''),j:ok==null?'참고':ok?'같음':'다름'});
       /* 일반건축물 일부 임대: 광고 전용면적이 그 층 바닥면적 합계보다 크면 있을 수 없는 값(제프로 "전용면적(층초과)" 비교 12.15) */
       {const av=P.areas&&P.areas.excl&&P.areas.excl.val;const fa=Math.round(fr.reduce((s2,r)=>s2+(bldNum(r.area)||0),0)*100)/100;
         if(av!=null&&fa>0){const over=av>fa*1.02+0.5;rows.push({k:cur+'층 바닥면적',ad:av+'㎡',reg:fa+'㎡ (층별개요 합계)',j:over?'다름':'참고'});
