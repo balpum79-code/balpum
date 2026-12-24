@@ -118,9 +118,9 @@ function draw(){
     const title=(r&&r.title)||it.name||'';
     /* 매물마다 오류 신고(2.6.142): 이 매물을 낱개 검수 화면으로 열고 신고 칸을 바로 펼침 — 일괄 점검 결과도 함께 보냄 */
     const bq=r&&(r.st==='ok'||r.st==='err')?(r.st==='err'?'못 읽음:'+(r.err||''):((r.ids&&r.ids.length?r.ids:(r.top||[]).map(o=>o.id)).slice(0,20).join(',')||'통과')):'';
-    const bug=bq?'<div><a class="bugLink" href="'+H(noLink(it)+'&bug='+encodeURIComponent(bq))+'" target="_blank" rel="noopener" title="이 매물을 낱개 검수 화면으로 열어 신고합니다">⚠ 오류 신고</a></div>':'';
-    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(it.cp?(e=>e?'<div><a class="sm ed" data-win="'+H(it.cp)+'_edit_'+H(it.no)+'" href="'+H(e.u)+'" target="_blank" rel="noopener">'+H(e.t)+'</a></div>':'')(cpEdit(it,r)):'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+bug+'</td></tr>';
-  }).join('')||'<tr><td colspan="6" class="mut">해당하는 매물이 없습니다.</td></tr>';
+    const bug=bq?'<a class="bugLink" href="'+H(noLink(it)+'&bug='+encodeURIComponent(bq))+'" target="_blank" rel="noopener" title="이 매물을 낱개 검수 화면으로 열어 오류를 신고합니다">오류 신고</a>':'';
+    return '<tr'+(it.no===CURNO?' class="cur"':'')+'><td class="n">'+(i+1)+'</td><td class="n"><a href="'+H(noLink(it))+'" target="_blank" rel="noopener">'+H(it.no)+'</a>'+(it.cp?(e=>e?'<div><a class="sm ed" data-win="'+H(it.cp)+'_edit_'+H(it.no)+'" href="'+H(e.u)+'" target="_blank" rel="noopener">'+H(e.t)+'</a></div>':'')(cpEdit(it,r)):'')+(r&&r.gbn?'<div><a class="sm ed" data-win="bp_edit_'+H(it.no)+'" href="'+H(agencyEditUrl(it.no,r.gbn))+'" target="_blank" rel="noopener">수정 ↗</a></div>':'')+'</td><td class="hide-m">'+H([it.deal,it.kind].filter(Boolean).join(' · '))+'</td><td>'+H(title)+(it.addr?'<div class="sm mut">'+H(addrFix(it.addr))+'</div>':'')+'</td><td class="n">'+chip+'</td><td>'+iss+'</td><td class="n hide-p">'+bug+'</td></tr>';
+  }).join('')||'<tr><td colspan="7" class="mut">해당하는 매물이 없습니다.</td></tr>';
   document.querySelectorAll('#rows a.ed').forEach(armEditLink);
   drawDg();drawCmp();
 }
