@@ -296,6 +296,11 @@ const bldFlrOn=(r,n,under)=>bldNum(r&&r.flrNo)===n&&/지하/.test((r&&r.flrGbCdN
 /* 대장 세부 용도(소매점·학원 등)가 몇 종 근린생활시설인지(bldUseCls의 건축법 시행령 별표1 대응) — 용도 이름에 종이 없을 때만 붙임 */
 function bldKindTxt(s){s=String(s||'');if(/제?\s*[12]\s*종/.test(s))return '';const c=bldUseCls(s);const k1=c.has('근생1'),k2=c.has('근생2');return k1&&!k2?'제1종 근린생활시설':k2&&!k1?'제2종 근린생활시설':'';}
 const bldKindOf=s=>{const k=bldKindTxt(s);return k?String(s)+' → '+k:String(s);};
+/* 광고 글에 적힌 여러 호실 면적(예: "201호( 118.45㎡)와 202호(118.45㎡)를 합한 면적") — 지번이 다른 호실을 함께 내놓은 매물은 대장을 한 곳만 찾으므로
+   광고 전용면적이 그 합계와 같고 그중 한 호실이 이 대장과 맞으면 지적하지 않음, 합계와 다르면 합계를 알려 줌 (2.6.154 — 147616047 원미동 94-4 201호 + 94-7 2층) */
+function bldTextUnits(t){const m=new Map();for(const z of String(t||'').matchAll(/([A-Za-z]?\d{1,4})\s*호\s*[(（\[]?\s*(?:전용\s*(?:면적)?\s*[:：]?\s*)?(\d{1,4}(?:\.\d{1,3})?)\s*(?:㎡|m²|m2|제곱미터)/g)){const h=z[1].replace(/^0+(?=\d)/,'');if(!m.has(h))m.set(h,+z[2]);}
+  if(m.size<2)return null;const ps=[...m].map(([h,a])=>({h,a}));return {ps,sum:Math.round(ps.reduce((a,p)=>a+p.a,0)*100)/100,txt:ps.map(p=>p.h+'호 '+p.a+'㎡').join(' + ')};}
+function bldTuCheck(TU,av,vals){if(!TU||av==null)return null;const same=Math.abs(TU.sum-av)<=0.05;const hit=TU.ps.find(p=>vals.some(v=>Math.abs(v-p.a)<=0.05));return {same,hit,ok:same&&!!hit};}
 /* 세부 용도(소매점 등)의 종과 광고 종이 다를 때 알려 주는 권고(과태료 없음) */
 function bldKnTip(id,uv,where,regs,kn){const nm=[...new Set(regs.map(r=>String(r).split(' · ')[0].trim()).filter(Boolean))].join(', ');
   const last=nm.charCodeAt(nm.length-1),jo=last>=0xAC00&&last<=0xD7A3&&(last-0xAC00)%28===0?'는':'은';
@@ -418,12 +423,16 @@ function bldJudge(P,D,x){
           const cs=[...new Set([ex0+noPk,ex0+all].map(v=>Math.round(v*100)/100))];const sok=cs.some(v=>Math.abs(v-sv)<=Math.max(0.5,v*0.01));
           rows.push({k:'공급·계약면적('+hoAd+'호)',ad:sv+'㎡',reg:cs.map(v=>v+'㎡').join(' / ')+' (전유 '+ex0+' + 공용'+(cs.length>1?', 주차장 등 제외 / 포함':'')+')',j:sok?'같음':'다름'});
           if(!sok)out.push({id:'R8s',bk:BK,av:String(sv),lv:'w',cat:'대장 대조',t:'공급·계약면적이 건축물대장 전유+공용 면적과 다릅니다 — 확인하세요',d:'광고 '+sv+'㎡ / 대장 '+(huNm.size===1?String(hu[0].hoNm||'').trim():hoAd+'호')+' 전유 '+ex0+'㎡ + 공용 = '+cs.join(' 또는 ')+'㎡',b:'부당광고 고시 제6조 (면적을 사실과 다르게 표시) · 명시사항 고시 제6조2호 (전용면적이 기본, 공급·계약면적은 함께 쓸 때 정확하게)',fix:'집합건축물대장(전유공용면적)으로 공급(계약)면적을 확인해 고치세요. 아파트는 보통 전용+주거공용(공급면적), 상가·오피스텔은 공용 전체를 더한 계약면적을 씁니다. 확인이 어려우면 공급·계약면적은 빼고 전용면적만 써도 됩니다.'+CHK});}}
-      if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'전용면적이 건축물대장 '+hoAd+'호 전유면적('+hv.join(', ')+'㎡)과 다릅니다',d:'광고 '+av+'㎡ / 대장 '+hoAd+'호 '+hv.join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적) · 부당광고 고시 제6조',fine:300,fix:'집합건축물대장(전유부) '+hoAd+'호의 전용면적('+hv[0]+'㎡)으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지, 호수가 맞는지도 확인하세요.'+CHK,bk:BK+'#'+hoAd,av:String(av)});}
+      const TU1=!ok?bldTextUnits((x&&x.text)||P.text):null,tc1=bldTuCheck(TU1,av,hv);
+      if(tc1&&tc1.ok)rows.push({k:'여러 호실',ad:av+'㎡',reg:'광고 설명 '+TU1.txt+' = '+TU1.sum+'㎡ — 이 대장에서 '+hoAd+'호 '+tc1.hit.a+'㎡ 확인, 나머지 호실은 다른 지번·다른 대장일 수 있어 그 대장으로 확인하세요',j:'참고'});
+      if(!ok&&!(tc1&&tc1.ok))out.push({id:'R8',lv:'w',cat:'대장 대조',t:'전용면적이 건축물대장 '+hoAd+'호 전유면적('+hv.join(', ')+'㎡)과 다릅니다',d:'광고 '+av+'㎡ / 대장 '+hoAd+'호 '+hv.join(', ')+'㎡'+(TU1?' · 광고 설명의 호실 합계 '+TU1.txt+' = '+TU1.sum+'㎡':''),b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적) · 부당광고 고시 제6조',fine:300,fix:(TU1&&!tc1.same?'여러 호실을 함께 내놓았으면 전용면적 칸에 호실별 대장 전유면적의 합계('+TU1.sum+'㎡)를 쓰세요 — 지금 '+av+'㎡. ':'')+'집합건축물대장(전유부) '+hoAd+'호의 전용면적('+hv[0]+'㎡)으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지, 호수가 맞는지도 확인하세요.'+CHK,bk:BK+'#'+hoAd,av:String(av)});}
     else{
     const onFl=fl!=null?ex.filter(e=>bldFlrOn(e,fl,false)):ex;const pool=onFl.length?onFl:ex;
     let vals=[...new Set(pool.map(e=>bldNum(e.area)).filter(v=>v))];{const g={};for(const e of pool){const k=bldHoKey(e.hoNm);if(k)(g[k]=g[k]||[]).push(e);}for(const k in g){const z=bldHoSum(g[k]);if(z.n>=2)vals.push(z.sum);}}vals=[...new Set(vals)].sort((a,b)=>a-b); /* 호실별 전유 합계도 후보 */
-    if(vals.length){const okPart=part&&vals.some(v=>av<v-0.1);const ok=okPart||vals.some(v=>Math.abs(v-av)<=0.05);rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':'')+(okPart?' — "일부" 임대':''),j:okPart?'참고':ok?'같음':'다름',id:'R8',bk:BK+'#f'+(fl==null?'':fl),av:String(av)});
-      if(!ok)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'광고한 전용면적과 같은 호실이 대장 데이터에 없습니다'+(onFl.length&&fl!=null?' ('+fl+'층)':''),d:'광고 '+av+'㎡ / 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적)',fine:300,fix:'집합건축물대장(전유부)의 해당 호실 전용면적으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지도 확인하세요.'+CHK,bk:BK+'#f'+(fl==null?'':fl),av:String(av)});}
+    if(vals.length){const okPart=part&&vals.some(v=>av<v-0.1);const ok=okPart||vals.some(v=>Math.abs(v-av)<=0.05);const TU=!ok?bldTextUnits((x&&x.text)||P.text):null,tc=bldTuCheck(TU,av,vals);
+      rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':'')+(okPart?' — "일부" 임대':''),j:okPart||(tc&&tc.ok)?'참고':ok?'같음':'다름',id:'R8',bk:BK+'#f'+(fl==null?'':fl),av:String(av)});
+      if(tc&&tc.ok)rows.push({k:'여러 호실',ad:av+'㎡',reg:'광고 설명 '+TU.txt+' = '+TU.sum+'㎡ — 이 대장'+(fl!=null?'('+fl+'층)':'')+'에서 '+tc.hit.a+'㎡ 확인, 나머지 호실은 다른 지번·다른 대장일 수 있어 그 대장으로 확인하세요',j:'참고'});
+      if(!ok&&!(tc&&tc.ok))out.push({id:'R8',lv:'w',cat:'대장 대조',t:'광고한 전용면적과 같은 호실이 대장 데이터에 없습니다'+(onFl.length&&fl!=null?' ('+fl+'층)':''),d:'광고 '+av+'㎡ / 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡'+(TU?' · 광고 설명의 호실 합계 '+TU.txt+' = '+TU.sum+'㎡':''),b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적)',fine:300,fix:(TU&&!tc.same?'여러 호실을 함께 내놓았으면 전용면적 칸에 호실별 대장 전유면적의 합계('+TU.sum+'㎡)를 쓰세요 — 지금 '+av+'㎡. ':'')+'집합건축물대장(전유부)의 해당 호실 전용면적으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지도 확인하세요.'+CHK,bk:BK+'#f'+(fl==null?'':fl),av:String(av)});}
     }
   }
   // 해당 층 용도(일반건축물 일부 임대: 상가주택·다가구 등)
@@ -495,4 +504,4 @@ async function bldFor(x,P,opts){
 function bldErrText(e,why){if(!e)return '';if(e==='NOJIBUN'){const W={NOCOORD:'이 광고 화면에서는 매물 지도 위치(좌표)를 읽지 못했습니다(지도 위치를 표시하지 않은 매물, 또는 아직 지도 위치를 읽지 못하는 플랫폼 화면 — 지금은 부동산뱅크 화면만 읽음).',NOVWKEY:'이 PC에 브이월드 인증키가 없어 지도 위치로 찾지 못했습니다(대표가 "사무소 설정"에 넣고 저장하면 모든 PC에 반영).',VWFAIL:'브이월드가 응답하지 않아 지도 위치로 찾지 못했습니다(잠시 뒤 다시 검수).',NODONG:'소재지의 동·리 이름을 읽지 못해 지도 위치로 찾지 못했습니다.'};
   return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. '+(W[why]||'')+' 부동산뱅크 매물은 이 PC 크롬이 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로도 찾습니다(확장 프로그램 2.6.1 이상).';}if(e==='MAPDIFF')return '광고 화면에 지번이 없고, 매물 지도 위치가 광고 소재지와 다른 동을 가리켜 대장을 찾지 않았습니다. 지도 위치(핀)를 확인하세요.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
-if(typeof module!=="undefined")module.exports={bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
+if(typeof module!=="undefined")module.exports={bldTextUnits,bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
