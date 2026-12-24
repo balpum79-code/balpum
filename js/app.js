@@ -355,9 +355,15 @@ $('#pasteGo').addEventListener('click',()=>{runPaste().catch(()=>status('붙여�
 $('#noco-opt').addEventListener('click',e=>{e.preventDefault();openOptions();});
 $('#optBtn').addEventListener('click',e=>{e.preventDefault();if(EXT.ready)openOptions();else status('설정은 확장 프로그램에서 합니다. 먼저 확장 프로그램을 설치하세요.',true);});
 /* 검수 오류 신고(2.6.133): 결과 화면에서 한 줄 적고 [보내기] → 검수기 만든 곳(디테일랩) 구글 시트 "검수 오류 신고" 탭 + 메일 알림. 안 되면 [복사만]으로 카톡 */
+/* 검수 오류 신고에는 다른 사무소 매물의 실제 주소가 드러나지 않게 지번·도로명 건물번호·호수 숫자를 0으로 가림(2.6.145) — 검수 자체는 원래 주소로 함 */
+function bugMask(s){const z=m=>m.replace(/\d/g,'0');return String(s||'')
+  .replace(/([가-힣]\d*(?:동|리|가))(\s*)(산\s*)?(\d{1,5}(?:-\d{1,5})?)(?!\d|-\d|[.,]\d|\s*(?:층|호|동(?![가-힣])|㎡|m|평|만|억|천|년|월|일|개|대|세대|분|km|번\s*출구|단지|차|명|원|%))/g,(m,a,b,c,d)=>a+b+(c||'')+z(d))
+  .replace(/([가-힣\d]*[가-힣](?:로|길))(\s*)(\d{1,5}(?:-\d{1,5})?)(?!\d|-\d|[.,]\d|\s*(?:층|㎡|m|평|만|억|천|년|월|일|개|대|분|km|명|원|%|번길|가길|길))/g,(m,a,b,d)=>a+b+z(d))
+  .replace(/(?<![\d-])\d{1,5}-\d{1,5}(?![\d-])(?!\s*(?:층|호|평|㎡|m|년|월|일|분|세|명|개|대|%))/g,z) /* "539-1, 539-2"처럼 동 이름 없이 이어 쓴 지번 */
+  .replace(/(\d{2,5})(\s*호)(?![가-힣])/g,(m,d,h)=>z(d)+h);}
 function bugData(){const r=CUR&&CUR.r;const site=(CUR&&CUR.site&&CUR.site.name)||'부동산뱅크';const note=String(($('#bugNote')||{}).value||'').trim();
-  return {note,site,no:CUR?String(CUR.no||''):'',title:String(($('#pTitle')||{}).textContent||'').trim(),verdict:String(($('#vTitle')||{}).textContent||'').trim(),
-    res:r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'',type:r?(TYPEN[r.type]||'')+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'',office:(CO&&CO.name)||'',text:String((CUR&&CUR.x&&CUR.x.text)||'').slice(0,5000),batch:BUGQ?String(BUGQ).slice(0,300):''};}
+  return {note,site,no:CUR?String(CUR.no||''):'',title:bugMask(String(($('#pTitle')||{}).textContent||'').trim()),verdict:String(($('#vTitle')||{}).textContent||'').trim(),
+    res:r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'',type:r?(TYPEN[r.type]||'')+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'',office:(CO&&CO.name)||'',text:bugMask(String((CUR&&CUR.x&&CUR.x.text)||'').slice(0,5000)),batch:BUGQ?String(BUGQ).slice(0,300):''};}
 function bugLines(d){return ['[검수기 오류 신고]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'사무소: '+(d.office||'-'),'매물: '+d.site+' '+(d.no||'-')+' '+d.title,'판별: '+(d.type||'-'),'결과: '+(d.res||'-'),...(d.batch?['일괄 점검 결과: '+d.batch]:[]),'','무엇이 이상한가요? → '+(d.note||'(여기에 적어 주세요)'),'','[읽어 온 광고 원문 — 오검수 원인 확인용]',d.text].join('\n');}
 const bugMsg=(t,err)=>{const m=$('#bugMsg');if(m){m.textContent=t||'';m.style.color=err?'var(--red)':'';}};
 $('#bug').addEventListener('click',()=>{const b=$('#bugBox');if(!b)return;b.hidden=!b.hidden;bugMsg('');if(!b.hidden)setTimeout(()=>{const n=$('#bugNote');if(n)n.focus();},0);});
