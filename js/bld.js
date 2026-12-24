@@ -61,7 +61,8 @@ function vwErrText(e){return e==='DOWN'?'브이월드가 점검 중이거나 접
 
 function bldKeyNorm(k){k=String(k||'').trim().replace(/\s+/g,'');if(/%[0-9A-F]{2}/i.test(k)){try{k=decodeURIComponent(k);}catch(e){}}return k;}
 /* co: 회사 기준값(app.js·batch.js의 CO — 블록 안 변수라 넘겨 받음) */
-function bldKeyGet(co){const c=(co&&co.bldKey)||'';return bldKeyNorm(c||BLD_LS.get('bldKey',''));}
+let BLD_RAW_LAST=''; /* 설정에 적힌 그대로의 키(인코딩 키 %2B… 포함) — 설정 화면 "작동 확인됨" 비교용(2.6.141) */
+function bldKeyGet(co){const c=(co&&co.bldKey)||'';const raw=String(c||BLD_LS.get('bldKey','')||'').trim();BLD_RAW_LAST=raw;return bldKeyNorm(raw);}
 function bldKeyFrom(co){return (co&&co.bldKey)?'company':(BLD_LS.get('bldKey','')?'pc':'');}
 
 /* 소재지 → {sido, sgg[], umd, san, bun, ji}. 괄호 안 지번("(원미동 151-6)")도 읽음 */
@@ -405,7 +406,7 @@ function bldPost(r,J){if(!J||!J.ok&&!J.out)return r;const dropC6=!!J.resBld&&r.o
 async function bldFor(x,P,opts){
   try{const vk=(opts&&opts.vwKey!=null)?opts.vwKey:vwKeyGet();
     const D=await bldFetch(x,P,Object.assign({},opts,{vwKey:vk}));if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr,vw:D.vw||'',why:D.why||''};
-    if(typeof keyMark==='function'&&opts&&opts.key)keyMark('bld',opts.key); /* 설정 화면에서 "작동 확인됨"으로 접기 */
+    if(typeof keyMark==='function'&&opts&&opts.key)keyMark('bld',BLD_RAW_LAST&&bldKeyNorm(BLD_RAW_LAST)===opts.key?BLD_RAW_LAST:opts.key); /* 인코딩 키를 넣었으면 그 모양 그대로 기록해야 설정 화면과 맞음 */ /* 설정 화면에서 "작동 확인됨"으로 접기 */
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
     if(D.alt==='map'&&J.out)for(const o of J.out)if(o.lv==='v'){o.lv='w';o.t=o.t+' (지도 위치로 찾은 대장)';}
