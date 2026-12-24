@@ -375,6 +375,11 @@ $('#dgOnlyGo').addEventListener('click',async()=>{
   $('#pin').value='';if(!(CO&&String(CO.daangn||'').trim())){$('#dgOnlyMsg').textContent='확장 프로그램 설정에 당근부동산 중개소 번호를 넣어 주세요.';return;}
   B={items:[],at:Date.now(),dgOnly:true};RES={};$('#start').hidden=true;$('#run').hidden=false;draw();await runAll(false);});
 $('#retryBtn').addEventListener('click',()=>runAll(true));
+/* 진행 막대·단추 묶음 상단 고정(2.6.160 대표 12.24 "한참 내렸는데 멈추려면 맨 위로 올려야") — 붙으면 줄인 모양. 줄어든 높이만큼 아래 여백을 줘서 표가 튀거나 붙었다 떨어졌다 하지 않게 */
+(()=>{const bar=$('#runBar'),top=$('#runTop');if(!bar||!top||typeof IntersectionObserver==='undefined')return;
+  const set=on=>{if(on===bar.classList.contains('stuck'))return;if(on){const nx=bar.nextElementSibling,y=()=>nx?nx.offsetTop:0;const y0=y();bar.classList.add('stuck');let m=0;for(let i=0;i<2;i++){m=Math.max(0,m+y0-y());bar.style.marginBottom=m+'px';}}else{bar.classList.remove('stuck');bar.style.marginBottom='';}};
+  new IntersectionObserver(es=>{const e=es[es.length-1];set(!e.isIntersecting&&e.boundingClientRect.top<0);}).observe(top);
+  $('#topBtn').addEventListener('click',()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}));})();
 $('#stopBtn').addEventListener('click',()=>{STOP=true;$('#stopBtn').disabled=true;status('멈추는 중…');});
 
 /* "부천시 원미구춘의동" → "부천시 원미구 춘의동" (관리자 목록 칸의 줄바꿈이 붙어서 생긴 것) */
