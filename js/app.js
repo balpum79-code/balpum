@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s);
 const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 대장 대조 지적의 확인 단추 이름 — 무엇을 확인했는지 바로 알게(대표 12.23) */
 const OKL={R1:'대장 사용승인일과 같음',R2:'대장 층수와 같음',R2u:'대장 층수와 같음',R3:'대장 용도와 같음',R4:'대장 용도 확인 — 사유 맞음',R5:'대장 층 용도와 같음',R6:'대장 주차대수와 같음',R7:'대장 면적과 같음',R7f:'대장 면적 확인 — 맞음',R8:'대장 전용면적과 같음',R8s:'대장 공급면적과 같음',R8m:'상세설명에 이미 씀',R9:'위반건축물 표시 삭제(시정완료)'};
+const BUGQ=(()=>{try{return new URLSearchParams(location.search).get('bug');}catch(e){return null;}})();let BUGOPENED=false; /* 일괄 점검 표의 [오류 신고]로 열린 경우(2.6.142) */
 let CO=null,ME='',CUR=null,FORCE=false,FORCE_BLD=false,FROMHIST=false,REPFILL=null,RERENDER=false,PREV=null;
 const GN={v:'위반 — 고치세요',i:'중요 — 같은 매물인데 두 광고가 서로 다름',w:'위반 소지·확인 필요',r:'권고'};
 const pad=n=>String(n).padStart(2,'0');
@@ -44,6 +45,7 @@ function render(no,x,r,url){
   const site=x.site||{id:'bank',name:'부동산뱅크'};const r0=r;
   {const k=typeof platOf==='function'?platOf(site,x):'bank';if(typeof skipApply==='function')r=skipApply(r,k,String(no||''));}
   CUR={no,x,r,url,at:new Date(),site,r0};
+  if(BUGQ!==null&&!BUGOPENED){BUGOPENED=true;setTimeout(()=>{const b=$('#bugBox'),g=$('#bug');if(!b)return;b.hidden=false;bugMsg('일괄 점검에서 연 매물입니다 — 이상한 지적을 적고 [보내기]를 누르세요.');if(g)g.scrollIntoView({block:'center'});const n=$('#bugNote');if(n)n.focus({preventScroll:true});},400);}
   $('#empty').hidden=true;$('#res').hidden=false;
   const f=x.fields;
   $('#pTitle').textContent=(x.title||'').replace(/\s+-\s+.*$/,'')||('매물 '+no);
@@ -355,8 +357,8 @@ $('#optBtn').addEventListener('click',e=>{e.preventDefault();if(EXT.ready)openOp
 /* 검수 오류 신고(2.6.133): 결과 화면에서 한 줄 적고 [보내기] → 검수기 만든 곳(디테일랩) 구글 시트 "검수 오류 신고" 탭 + 메일 알림. 안 되면 [복사만]으로 카톡 */
 function bugData(){const r=CUR&&CUR.r;const site=(CUR&&CUR.site&&CUR.site.name)||'부동산뱅크';const note=String(($('#bugNote')||{}).value||'').trim();
   return {note,site,no:CUR?String(CUR.no||''):'',title:String(($('#pTitle')||{}).textContent||'').trim(),verdict:String(($('#vTitle')||{}).textContent||'').trim(),
-    res:r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'',type:r?(TYPEN[r.type]||'')+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'',office:(CO&&CO.name)||'',text:String((CUR&&CUR.x&&CUR.x.text)||'').slice(0,5000)};}
-function bugLines(d){return ['[검수기 오류 신고]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'사무소: '+(d.office||'-'),'매물: '+d.site+' '+(d.no||'-')+' '+d.title,'판별: '+(d.type||'-'),'결과: '+(d.res||'-'),'','무엇이 이상한가요? → '+(d.note||'(여기에 적어 주세요)'),'','[읽어 온 광고 원문 — 오검수 원인 확인용]',d.text].join('\n');}
+    res:r?r.out.map(o=>o.id+'('+o.lv+')').join(', '):'',type:r?(TYPEN[r.type]||'')+(r.P.whole?' 건물 전체':'')+' '+(r.P.deal||''):'',office:(CO&&CO.name)||'',text:String((CUR&&CUR.x&&CUR.x.text)||'').slice(0,5000),batch:BUGQ?String(BUGQ).slice(0,300):''};}
+function bugLines(d){return ['[검수기 오류 신고]','검수기 '+APP_VERSION+' / 기준 '+RULES_DATE+' / 확장 '+(EXT.version||'없음'),'사무소: '+(d.office||'-'),'매물: '+d.site+' '+(d.no||'-')+' '+d.title,'판별: '+(d.type||'-'),'결과: '+(d.res||'-'),...(d.batch?['일괄 점검 결과: '+d.batch]:[]),'','무엇이 이상한가요? → '+(d.note||'(여기에 적어 주세요)'),'','[읽어 온 광고 원문 — 오검수 원인 확인용]',d.text].join('\n');}
 const bugMsg=(t,err)=>{const m=$('#bugMsg');if(m){m.textContent=t||'';m.style.color=err?'var(--red)':'';}};
 $('#bug').addEventListener('click',()=>{const b=$('#bugBox');if(!b)return;b.hidden=!b.hidden;bugMsg('');if(!b.hidden)setTimeout(()=>{const n=$('#bugNote');if(n)n.focus();},0);});
 $('#bugX').addEventListener('click',()=>{$('#bugBox').hidden=true;});
@@ -365,7 +367,7 @@ $('#bugSend').addEventListener('click',async()=>{const d=bugData();if(!CUR||!CUR
   if(typeof OFFICE_URL==='undefined'||!OFFICE_URL){bugMsg('보내는 곳이 설정돼 있지 않습니다 — [복사만]을 눌러 카톡으로 보내 주세요.',true);return;}
   const btn=$('#bugSend');btn.disabled=true;bugMsg('보내는 중…');
   try{const ctl=typeof AbortController!=='undefined'?new AbortController():null;const tm=setTimeout(()=>{if(ctl)ctl.abort();},20000);
-    const r=await fetch(OFFICE_URL,{method:'POST',body:JSON.stringify(Object.assign({op:'report',v:APP_VERSION,ext:EXT.version||''},d)),signal:ctl?ctl.signal:undefined});clearTimeout(tm);const j=await r.json();
+    const r=await fetch(OFFICE_URL,{method:'POST',body:JSON.stringify(Object.assign({op:'report',v:APP_VERSION,ext:EXT.version||''},d,d.batch?{res:(d.res||'')+' / 일괄 점검: '+d.batch}:{})),signal:ctl?ctl.signal:undefined});clearTimeout(tm);const j=await r.json();
     if(j&&j.ok){bugMsg('보냈습니다. 고쳐지면 검수 화면을 새로 고침(F5)한 뒤 다시 검수해 보세요.');$('#bugNote').value='';}
     else bugMsg(j&&j.err==='LIMIT'?'오늘은 신고가 너무 많아 받지 못했습니다 — [복사만]으로 보내 주세요.':'보내지 못했습니다 — [복사만]을 눌러 카톡으로 보내 주세요.',true);}
   catch(e){bugMsg('보내지 못했습니다 — [복사만]을 눌러 카톡으로 보내 주세요.',true);}finally{btn.disabled=false;}});
