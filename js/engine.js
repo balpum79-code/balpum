@@ -330,6 +330,14 @@ function findAllLines(P,re,skip){const out=[];for(let i=0;i<P.lines.length;i++){
 
 function parseList(s){return String(s||'').split(/\n|,/).map(x=>x.trim()).filter(Boolean).map(x=>{const ph=(x.match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/)||[])[0]||'';const name=x.replace(ph,'').replace(/[^가-힣A-Za-z]/g,'').trim();return {name,d:digits(ph),raw:x};});}
 
+/* "예시 문구 복사"에 넣을 글 (2.6.159 대표 12.24 "기본사항이 틀렸다면 예시 문구는 없어도 돼 — 상세설명에 넣을 것만")
+   등록 칸이 있는 매물 화면(부동산뱅크·당근·네이버 등): 상세설명에 붙여 넣을 문구만. 칸 지적(EX_FIELD)은 단추 없음 — 고치는 법이 "상세설명에 쓰세요"인 것은 남김.
+   등록 칸이 없는 글(블로그·카페·문자·붙여 넣은 글): 모두 본문에 쓰므로 그대로 */
+const EX_FORM=/^(?:매물번호|매물종류|거래유형|매매가|보증금\/월세|전세가|소재지)\t/m;
+const EX_FIELD=/^(?:A[1-578]b?|A7b|B1\w?|B2\w?|B3[a-d]|B4[auw]|B5\w?|B6|B7\w?|B8x?|B9[ab]?|B10|B11[a-hjk]?|B12\w?|D2b?|D3|D4|D8|D9m?|D12|KP\d|R\d\w?)$/;
+/* 고치는 법 안의 따옴표 예시("…") 중 광고에 바로 쓸 만한 가장 긴 것 — 따옴표를 앞에서부터 짝지어 읽음(짧은 "없음" 뒤 설명글을 예시로 잘못 잡던 것) */
+function exQuote(fix){const xs=[...String(fix||'').matchAll(/["“]([^"“”]*)["”]/g)].map(m=>m[1].trim()).filter(x=>x.length>=8&&x.length<=260&&(/\d/.test(x)||x.length>=12));return xs.sort((a,b)=>b.length-a.length)[0]||'';}
+function exCopy(o,text){if(!o)return '';if(o.ex)return o.ex;const q=exQuote(o.fix);if(!q||!EX_FORM.test(String(text||'')))return q;return EX_FIELD.test(o.id)&&!/상세\s*설명|매물\s*설명|설명란/.test(String(o.fix||''))?'':q;}
 function check(text,S,forceType){
   const P=parse(text,forceType,S);
   const out=[];const list=[];
@@ -514,7 +522,7 @@ function check(text,S,forceType){
       if(r.b==null&&!r.bShared&&/^(거래유형|매매가|보증금)\t/m.test(t)){list.push({g:'매물',k:'화장실 수',ok:'warn',v:'화면에 안 보임'});add({id:'B8b',lv:'w',cat:'명시사항',t:'화장실 수가 매물 화면에 보이지 않습니다 — 등록 칸 확인',b:'명시사항 고시 제6조8호 (비주택은 방 수만 생략 가능)'+(P.whole?' · 감시센터 문답(건물 전체 매매는 건물 전체 화장실 수)':'')+' · 국토부 관리비 문답 10(플랫폼 칸에 안 나오면 상세설명에 표시)',fix:/^정보제공\t/m.test(t)?'네이버 매물 화면에 욕실(화장실) 수가 없습니다. 매물을 올린 프로그램의 욕실(화장실)수 칸을 채웠는지 확인하세요. 칸이 없거나 채워도 화면에 안 나오면 상세설명에 "화장실 '+(P.whole?'총 ○개(건물 전체)':'○개(전용 ○ / 공용 ○)')+'"를 쓰세요. 그러면 이 확인은 사라집니다.':'부동산뱅크 자체 매물 화면은 상가건물·빌딩 등에서 욕실(화장실)수 칸 값을 보여 주지 않습니다(네이버로 보낸 매물 화면에는 나옵니다 — 2026.12.18 확인). 등록 화면 욕실(화장실)수에 넣은 숫자가 '+(P.whole?'건물 전체 화장실 수':'실제 사용할 수 있는 화장실 수')+'와 맞는지 확인하세요. 화면에도 보이게 하려면 매물 브리핑에 "화장실 '+(P.whole?'총 ○개(건물 전체)':'○개(전용 ○ / 공용 ○)')+'"를 함께 쓰세요. 그러면 이 확인은 사라집니다.'});}
       else if(r.b==null&&!r.bShared&&P.whole){list.push({g:'매물',k:'화장실 수',ok:'warn',v:''});add({id:'B8b',lv:'w',cat:'명시사항',t:'건물 전체 화장실 수를 적으세요',b:'명시사항 고시 제6조8호 · 감시센터 문답(상가건물 전체 매매는 건물 전체 화장실 수 기재)',fine:50,fix:'건축물 현황도로 확인한 건물 전체 화장실 수를 쓰세요. 예) "화장실 층별 2개, 총 8개"'});}
       else if(r.b==null&&!r.bShared){list.push({g:'매물',k:'화장실 수',ok:false,v:''});add({id:'B8b',lv:'v',cat:'명시사항',t:'상가·사무실도 화장실 수를 적어야 합니다',b:'명시사항 고시 제6조8호 (비주택은 방 수만 생략 가능) · 현장 과태료 사례',fine:50,fix:'호실 안에 없으면 공용화장실 수를 쓰세요. 예) "전용 0 / 공용 남녀 각 1(3층)" — 문답 Q21'});}
-      else if(r.b===0&&!r.bShared){ok('화장실 수','0',true);add({id:'B8c',lv:'w',cat:'명시사항',t:'화장실 "0개" — 공용화장실을 적으세요',b:'국토부 문답 Q21 (공용화장실 개수 기재) · 현장 과태료 사례',fine:50,fix:'"전용 0 / 공용 남녀 각 1(3층)"처럼 공용화장실을 함께 쓰세요.'});}
+      else if(r.b===0&&!r.bShared){ok('화장실 수','0',true);add({id:'B8c',lv:'w',cat:'명시사항',t:'화장실 "0개" — 공용화장실을 적으세요',b:'국토부 문답 Q21 (공용화장실 개수 기재) · 현장 과태료 사례',fine:50,fix:'상세설명에 "전용 0 / 공용 남녀 각 1(3층)"처럼 공용화장실을 함께 쓰세요.'});}
       else ok('화장실 수',r.bShared?'공용':String(r.b));
     }
     // 사용승인일
@@ -802,7 +810,7 @@ function check(text,S,forceType){
       D4:'방향: '+O+'향 (거실 기준)',C20:'입주가능일: '+O+'월 '+O+'일 (또는 즉시입주 / '+O+'월 초순·중순·하순)',D9:'입주가능일: '+O+'월 '+O+'일 (또는 즉시입주 / '+O+'월 초순·중순·하순)',D9m:'입주가능일: '+O+'월 '+O+'일 (또는 즉시입주 / '+O+'월 초순·중순·하순)',
       C25:'※ 숙박시설(생활숙박시설) — 주거용 사용·전입신고 불가'};
     const quoted=f=>{const re=/["“]([^"”]{8,260})["”]/g;let m;while((m=re.exec(String(f||''))))if(/\d/.test(m[1])||m[1].length>=12)return true;return false;};
-    for(const o of out)if(!o.ex&&EXM[o.id]&&!quoted(o.fix))o.ex=EXM[o.id];}
+    if(!EX_FORM.test(t))for(const o of out)if(!o.ex&&EXM[o.id]&&!quoted(o.fix))o.ex=EXM[o.id];} /* 등록 칸이 없는 글(블로그·문자 등)만 — 매물 등록 화면은 칸만 고치면 됨(2.6.159) */
   out.sort((a,b)=>LVO[a.lv]-LVO[b.lv]);
   const cnt={v:out.filter(o=>o.lv==='v').length,w:out.filter(o=>o.lv==='w').length,r:out.filter(o=>o.lv==='r').length};
   const maxV=Math.max(0,...out.filter(o=>o.lv==='v'&&o.fine).map(o=>o.fine));
@@ -890,4 +898,4 @@ function crossJudge(rw,pa,pb){
   return I(k+' 항목이 두 광고에서 다릅니다','');
 }
 
-if(typeof module!=='undefined')module.exports={officeScan,mediaPost,isNonListing,crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};
+if(typeof module!=='undefined')module.exports={exCopy,exQuote,officeScan,mediaPost,isNonListing,crossJudge,LVN,parse,check,compare,krw,won,findDir,parseDate,TYPEN,RULES_DATE};
