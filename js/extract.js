@@ -49,6 +49,8 @@ function bankFormLines(f,text){if(!f||typeof parse!=='function')return '';let P=
   if(f.park&&!(P.f&&P.f.park))L.push('총주차대수\t'+f.park+(f.parkOk?' (주차 '+f.parkOk+')':''));
   if(f.parkPer&&!/세대\s*당\s*주차/.test(text))L.push('세대당 주차대수\t'+f.parkPer);
   if(f.viol&&!/위반\s*건축물/.test(text))L.push('위반건축물\t'+f.viol);
+  /* 부동산뱅크 "위반 건축물 여부"(필수 선택: 해당됨/해당없음)가 "선택안함"이면 확인 필요(B4u) — 수정 화면을 읽었을 때만 앎 (2.6.158 대표 12.24) */
+  else if(!f.viol&&!f.direct&&(f.jibun||f.bath||f.park||f.parkOk||f.parkPer)&&!/위반\s*건축물/.test(text))L.push('위반건축물 여부\t선택안함'); /* 관리자 목록 탭에서 수정 화면 전체를 읽은 경우만(직접 읽기 f.direct는 지번만이라 모름, 로그인 안 됨이면 빈 값) */
   return L.join('\n');}
 function bankFormInsert(text,add){text=String(text||'');if(!add)return text;const i=text.search(/^매물\s*브리핑\s*$/m);return i>=0?text.slice(0,i)+add+'\n'+text.slice(i):text+'\n'+add;}
 function bankFormGet(no){try{const m=(typeof LS!=='undefined'?LS.get('bankForm',{}):{})||{};const e=m[String(no)];return e&&Date.now()-e.at<3*864e5?e.f:null;}catch(e){return null;}}

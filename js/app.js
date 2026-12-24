@@ -200,11 +200,11 @@ async function run(no){
     const st=FORCE?null:await getStash(no);
     if(st&&st.html){url=st.url;html=st.html;}
     else{const g=await bankFetch(no);url=g.url;html=g.html;}
-    FORCE=false;
+    const F0=FORCE;FORCE=false;
     const x=bankExtract(html);
     if(!x.ok)throw new Error('PARSE');
     x.no=x.no||String(no);x.ho=x.ho||((LS.get('bankDetail',{})||{})[String(no)]||''); /* 관리자 목록의 동·층·호 → 전유부 호수 대조 */
-    const bf=typeof bankFormGet==='function'?bankFormGet(no):null;if(bf){const add=bankFormLines(bf,x.text);if(add)x.text=bankFormInsert(x.text,add);} /* 일괄 점검 때 읽은 수정 화면 값(3일) */
+    const bf=typeof bankFormGet==='function'&&!F0?bankFormGet(no):null; /* "고친 뒤 다시 검수"는 수정 화면을 새로 읽음(2.6.158) */if(bf){const add=bankFormLines(bf,x.text);if(add)x.text=bankFormInsert(x.text,add);} /* 일괄 점검 때 읽은 수정 화면 값(3일) */
     /* 수정 화면(관리자, GET만)은 필요할 때 한 번만 읽음 — 공개 화면에 안 나오는 칸 보충·지번(건축물대장 조회) (2.6.120, 확장 2.6.1) */
     let EF;const getEF=async()=>{if(EF===undefined){EF=typeof readAgencyEdit==='function'?await readAgencyEdit(no,gbnFrom(url)):null;if(EF&&(EF.bath||EF.park||EF.parkPer||EF.viol))bankFormPut(no,EF);}return EF;};
     const sel=$('#type').value;let r=check(x.text,CO,sel==='auto'?x.type:sel);
