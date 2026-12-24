@@ -251,8 +251,11 @@ function bldUseCls(s){s=String(s||'');const c=new Set();
 /* 제1종·제2종 근린생활시설은 같은 근린생활시설로 봄(2.6.152 대표 12.24) — 같은 근린생활시설군이고, 용도제한에 맞는 범위의 1·2종 상호 용도변경은 대장 기재내용 변경 신청도 하지 않아도 됨(건축법 제19조③ 단서·시행령 제14조④2호) → 대장 종과 실제 쓰는 종이 다를 수 있음 */
 const BLD_KN=new Set(['근생','근생1','근생2']);
 function bldUseOk(ad,reg){if(!ad.size||!reg.size)return null;for(const a of ad){if(reg.has(a))return true;if(BLD_KN.has(a)&&[...reg].some(r=>BLD_KN.has(r)))return true;}return false;}
-/* 광고 종과 대장 종이 다른 근생(1↔2)이면 표에 덧붙일 말 */
-function bldKnNote(uv,regTxt){const a=bldUseCls(uv),r=bldUseCls(regTxt);const ak=a.has('근생1')&&!a.has('근생2')?1:a.has('근생2')&&!a.has('근생1')?2:0,rk=r.has('근생1')&&!r.has('근생2')?1:r.has('근생2')&&!r.has('근생1')?2:0;return ak&&rk&&ak!==rk?' (광고 제'+ak+'종 — 1·2종은 같은 근린생활시설로 봄: 1·2종끼리 바꿔 쓰는 것은 대장 기재변경 신청 없이 가능)':'';}
+/* 근생 종 비교(2.6.153 대표 12.24): 대장에 "제1종·제2종 근린생활시설"이라고 적혀 있으면 광고도 똑같이(다르면 확인 필요),
+   소매점·학원 등 세부 용도로만 적혀 있으면 그 업종이 몇 종인지 알려 줌(권고). 대장 글 한 줄씩 보고 1종·2종이 섞여 있으면 비교 안 함.
+   "기타제1종근린생활시설" 등은 종을 정하지 않은 코드라 적힌 종으로 보지 않음(2.6.98) */
+function bldKnSide(s){s=String(s||'');const c=bldUseCls(s);const h1=c.has('근생1'),h2=c.has('근생2');if(h1===h2)return {k:0};const t=s.replace(/기타\s*제?\s*[12]\s*종\s*근린\s*생활\s*시설/g,'');return {k:h1?1:2,ex:/[12]\s*종\s*근(?:린|생)/.test(t)};}
+function bldKnCmp(uv,regs){const a=bldKnSide(uv);if(!a.k)return null;const rs=(Array.isArray(regs)?regs:[regs]).map(bldKnSide).filter(z=>z.k);const ks=new Set(rs.map(z=>z.k));if(ks.size!==1)return null;const rk=[...ks][0];if(rk===a.k)return null;return {ak:a.k,rk,ex:rs.some(z=>z.ex)};}
 const bldYmd=s=>{s=String(s||'').replace(/\D/g,'');return s.length===8&&+s>19000000?{y:+s.slice(0,4),m:+s.slice(4,6),d:+s.slice(6,8)}:null;};
 const bldYmdTxt=d=>d?d.y+'.'+String(d.m).padStart(2,'0')+'.'+String(d.d).padStart(2,'0'):'';
 /* 주차대수 — 공공데이터는 자주식·기계식(옥내·옥외) 칸과 총주차수(totPkngCnt) 칸이 따로 있고, 두 값이 열람본과 각각 다를 수 있음
@@ -293,6 +296,10 @@ const bldFlrOn=(r,n,under)=>bldNum(r&&r.flrNo)===n&&/지하/.test((r&&r.flrGbCdN
 /* 대장 세부 용도(소매점·학원 등)가 몇 종 근린생활시설인지(bldUseCls의 건축법 시행령 별표1 대응) — 용도 이름에 종이 없을 때만 붙임 */
 function bldKindTxt(s){s=String(s||'');if(/제?\s*[12]\s*종/.test(s))return '';const c=bldUseCls(s);const k1=c.has('근생1'),k2=c.has('근생2');return k1&&!k2?'제1종 근린생활시설':k2&&!k1?'제2종 근린생활시설':'';}
 const bldKindOf=s=>{const k=bldKindTxt(s);return k?String(s)+' → '+k:String(s);};
+/* 세부 용도(소매점 등)의 종과 광고 종이 다를 때 알려 주는 권고(과태료 없음) */
+function bldKnTip(id,uv,where,regs,kn){const nm=[...new Set(regs.map(r=>String(r).split(' · ')[0].trim()).filter(Boolean))].join(', ');
+  const last=nm.charCodeAt(nm.length-1),jo=last>=0xAC00&&last<=0xD7A3&&(last-0xAC00)%28===0?'는':'은';
+  return {id,lv:'r',cat:'대장 대조',t:where+' "'+nm+'"'+jo+' 제'+kn.rk+'종 근린생활시설입니다 — 광고는 제'+kn.ak+'종',d:'광고 용도 '+uv+' / '+where+' '+regs.map(bldKindOf).join(', '),b:'건축법 시행령 별표1 제3호(제1종)·제4호(제2종) — 대장에 종 없이 세부 용도만 적혀 있어 그 업종의 종으로 봄',fix:'대장 기준으로는 "제'+kn.rk+'종 근린생활시설('+nm+')"입니다. 지금 실제 업종이 제'+kn.ak+'종이면(1·2종끼리 바꿔 쓰는 것은 대장 기재변경 신청 없이 가능 — 건축법 시행령 제14조④2호) 그대로 두어도 되고, 아니면 제'+kn.rk+'종으로 맞추세요.'};}
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
@@ -329,9 +336,12 @@ function bldJudge(P,D,x){
   /* 건물 일부(층) 광고는 표제부 주용도가 아니라 그 층의 용도로 판단 — 층별개요가 있으면 표제부와 달라도 R3로 잡지 않고 층 용도(R5)로만 대조 (대표 12.23: 1층 2종근생 상가를 주용도 다가구라고 "다름"으로 잡던 것) */
   let flrFu=[];if(!P.whole&&!unitUse&&D.flr&&P.floor&&P.floor.cur){const c0=String(P.floor.cur);const un=/^지하/.test(c0);const n0=+c0.replace(/\D/g,'');let fr0=D.flr.filter(r=>bldFlrOn(r,n0,un));if(adDong)fr0=fr0.filter(r=>!r.dongNm||bldDongNo(r.dongNm)===adDong);flrFu=[...new Set(fr0.map(r=>[r.mainPurpsCdNm,r.etcPurps].filter(Boolean).join(' · ')).filter(Boolean))];}
   {let ok=bldUseOk(coarse?gen(bldUseCls(uv)):bldUseCls(uv),coarse?gen(bldUseCls(regUse.join(' '))):bldUseCls(regUse.join(' ')));
+   const knR=ok&&!coarse?bldKnCmp(uv,regUse):null;if(knR&&knR.ex)ok=false; /* 대장에 종이 적혀 있으면 똑같이 */
    if(ok===false&&collPart){const a0=bldUseCls(uv);const resA=a0.has('공동')||a0.has('단독');if(!resA)ok=null;}
-   if(ok===false&&flrFu.length)ok=null; /* 층 용도로 대조(R5) */ /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':flrFu.length?'건축물 용도(건물 전체)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].join(' / ')+(ok?bldKnNote(uv,regUse.join(' ')):''),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
-    if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK,bk:BK,av:uv});}
+   if(ok===false&&flrFu.length)ok=null; /* 층 용도로 대조(R5) */ /* 상가·사무실 호실은 건물 주용도와 달라도 표제부로는 판단 안 함(주거로 광고한 경우는 그대로 대조) */rows.push({k:unitUse?'건축물 용도(호실)':flrFu.length?'건축물 용도(건물 전체)':'건축물 용도',ad:uv||'—',reg:[...new Set(regUse)].map(bldKindOf).join(' / ')+(knR&&!knR.ex?' (광고 제'+knR.ak+'종)':''),j:ok==null?'참고':ok?'같음':'다름',id:'R3',bk:BK,av:uv});
+    if(knR&&!knR.ex)out.push(bldKnTip('R3k',uv,'대장'+(unitUse?' 호실':'')+' 용도',[...new Set(regUse)],knR));
+    if(ok===false&&knR&&knR.ex)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 대장과 다릅니다 — 대장은 제'+knR.rk+'종 근린생활시설'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4,fine:300,fix:'대장에 적힌 대로 "제'+knR.rk+'종 근린생활시설"로 고치세요.'+CHK,bk:BK,av:uv});
+    else if(ok===false)out.push({id:'R3',lv,cat:'대장 대조',t:'건축물 용도가 건축물대장 데이터와 다릅니다 — 대장으로 확인하세요'+AMBN,d:'광고 '+uv+' / 대장 '+[...new Set(regUse)].join(' / '),mark:uv,b:B4+' — 2026 적발 1위: 건축물 용도 거짓 기재',fine:300,fix:'건축물대장의 주용도(또는 기타용도)대로 고치세요.'+CHK,bk:BK,av:uv});}
   // 관리비 확인 불가 사유(단독주택 가목)인데 대장이 다가구·다중주택
   {const reg=regUse.join(' ');const fc=((P.fee&&P.fee.raw)||'')+' '+(P.feeCtx||'');
     if(/다가구|다중주택/.test(reg)&&/가목의?\s*단독주택/.test(fc))out.push({id:'R4',bk:BK,av:String(reg||'').slice(0,40),lv:'w',cat:'대장 대조',t:'관리비 확인 불가 사유(단독주택 가목)가 대장과 맞지 않습니다 — 대장상 '+(reg.match(/다가구주택|다가구|다중주택/)||[''])[0],d:'대장 '+reg,mark:'단독주택',b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인(표시 생략은 별표1 제1호 가목 단독주택만)',fine:50,fix:'다가구·다중주택은 관리비를 표시해야 합니다. 관리비 금액·비목을 쓰거나, 없으면 "관리비 없음"으로 바꾸세요.'});}
@@ -419,14 +429,15 @@ function bldJudge(P,D,x){
   // 해당 층 용도(일반건축물 일부 임대: 상가주택·다가구 등)
   if(D.flr&&P.floor&&P.floor.cur){const cur=P.floor.cur;const under=/^지하/.test(cur);const n=+String(cur).replace(/\D/g,'');
     let fr=D.flr.filter(r=>bldFlrOn(r,n,under));if(adDong)fr=fr.filter(r=>!r.dongNm||bldDongNo(r.dongNm)===adDong);
-    if(fr.length){const frU=fr.filter(r=>!/연면적\s*제외/.test([r.mainPurpsCdNm,r.etcPurps].join(' ')));const fu=[...new Set((frU.length?frU:fr).map(r=>[...new Set([r.mainPurpsCdNm,r.etcPurps].map(v=>String(v||'').trim()).filter(Boolean))].join(' · ')))];const ok=bldUseOk(bldUseCls(uv),bldUseCls(fu.join(' ')));
+    if(fr.length){const frU=fr.filter(r=>!/연면적\s*제외/.test([r.mainPurpsCdNm,r.etcPurps].join(' ')));const fu=[...new Set((frU.length?frU:fr).map(r=>[...new Set([r.mainPurpsCdNm,r.etcPurps].map(v=>String(v||'').trim()).filter(Boolean))].join(' · ')))];let ok=bldUseOk(bldUseCls(uv),bldUseCls(fu.join(' ')));const kn=ok?bldKnCmp(uv,fu):null;if(kn&&kn.ex)ok=false;
       const fk=fu.map(bldKindOf),kinds=[...new Set(fu.map(bldKindTxt).filter(Boolean))];
-      rows.push({k:cur+'층 용도',ad:uv||'—',reg:fk.join(' / ')+(ok?bldKnNote(uv,fu.join(' ')):''),j:ok==null?'참고':ok?'같음':'다름'});
+      rows.push({k:cur+'층 용도',ad:uv||'—',reg:fk.join(' / ')+(kn&&!kn.ex?' (광고 제'+kn.ak+'종)':''),j:ok==null?'참고':ok?'같음':'다름'});
+      if(kn&&!kn.ex)out.push(bldKnTip('R5k',uv,'대장 '+cur+'층 용도',fu,kn));
       /* 일반건축물 일부 임대: 광고 전용면적이 그 층 바닥면적 합계보다 크면 있을 수 없는 값(제프로 "전용면적(층초과)" 비교 12.15) */
       {const av=P.areas&&P.areas.excl&&P.areas.excl.val;const fa=Math.round(fr.reduce((s2,r)=>s2+(bldNum(r.area)||0),0)*100)/100;
         if(av!=null&&fa>0){const over=av>fa*1.02+0.5;rows.push({k:cur+'층 바닥면적',ad:av+'㎡',reg:fa+'㎡ (층별개요 합계)',j:over?'다름':'참고'});
           if(over)out.push({id:'R7f',bk:BK,av:String(av),lv:'w',cat:'대장 대조',t:'광고 전용면적('+av+'㎡)이 대장의 '+cur+'층 바닥면적 합계('+fa+'㎡)보다 큽니다',d:'광고 '+av+'㎡ / 대장 '+cur+'층 '+fa+'㎡',b:'명시사항 고시 제6조2호 (건축물대장상 면적) · 부당광고 고시 제6조 (면적을 사실과 다르게 표시)',fine:300,fix:'그 층에서 실제로 임대하는 부분의 면적으로 고치세요. 여러 층을 함께 내놓았다면 해당 층을 모두 적고 면적 합계가 맞는지 확인하세요.'+CHK});}}
-      if(ok===false)out.push({id:'R5',bk:BK,av:String(uv||''),lv:'w',cat:'대장 대조',t:'광고한 층('+cur+'층)의 대장 용도는 "'+fu.join(', ')+'"'+(kinds.length===1?'('+kinds[0]+')':'')+'입니다',d:'광고 용도 '+uv+' / 대장 '+cur+'층 '+fk.join(', ')+(kinds.length?' (건축법 시행령 별표1 '+kinds.map(k=>/제1종/.test(k)?'제3호 제1종 근린생활시설':'제4호 제2종 근린생활시설').join('·')+')':''),mark:uv,b:B4+' · 층별개요'+(kinds.length?' · 건축법 시행령 별표1(용도별 건축물의 종류)':''),fine:300,fix:(kinds.length===1?'광고 용도를 "'+kinds[0]+'('+fu[0].split(' · ')[0]+')"로 고치세요. ':'그 층의 대장 용도대로 표시하세요. ')+'근린생활시설을 주거용으로 쓰는 경우 위반건축물·용도변경 여부를 먼저 확인하세요.'});}}
+      if(ok===false)out.push({id:'R5',bk:BK,av:String(uv||''),lv:'w',cat:'대장 대조',t:'광고한 층('+cur+'층)의 대장 용도는 "'+fu.join(', ')+'"'+(kinds.length===1?'('+kinds[0]+')':'')+'입니다'+(kn&&kn.ex?' — 광고 제'+kn.ak+'종':''),d:'광고 용도 '+uv+' / 대장 '+cur+'층 '+fk.join(', ')+(kinds.length?' (건축법 시행령 별표1 '+kinds.map(k=>/제1종/.test(k)?'제3호 제1종 근린생활시설':'제4호 제2종 근린생활시설').join('·')+')':''),mark:uv,b:B4+' · 층별개요'+(kinds.length?' · 건축법 시행령 별표1(용도별 건축물의 종류)':''),fine:300,fix:(kn&&kn.ex?'대장에 적힌 대로 "제'+kn.rk+'종 근린생활시설"로 고치세요. ':kinds.length===1?'광고 용도를 "'+kinds[0]+'('+fu[0].split(' · ')[0]+')"로 고치세요. ':'그 층의 대장 용도대로 표시하세요. ')+'근린생활시설을 주거용으로 쓰는 경우 위반건축물·용도변경 여부를 먼저 확인하세요.'});}}
   // 세대·가구·호수(참고)
   {const s=mains.map(t=>[bldNum(t.hhldCnt)?t.hhldCnt+'세대':'',bldNum(t.fmlyCnt)?t.fmlyCnt+'가구':'',bldNum(t.hoCnt)?t.hoCnt+'호':''].filter(Boolean).join(' ')).filter(Boolean);if(s.length)rows.push({k:'세대·가구·호수',ad:'',reg:[...new Set(s)].join(' / '),j:'참고'});}
   // 위반 표시(서비스에 항목이 생기면 잡히도록)
