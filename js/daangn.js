@@ -34,10 +34,13 @@ function dgFeeDetail(html,no){try{
   let rid='';if(no){const m=html.match(new RegExp('__typename:"Article",originalId:"'+no+'"[\\s\\S]{0,4000}?\\bid:"([\\w-]+)"'));if(m)rid=m[1];}
   const I=dgFeeInfo(html,no);
   const re=rid?new RegExp('__id:"client:'+rid+':includeManageCostOptionV3:\\d+"[^}]*\\}','g'):/__typename:"ArticleManageCostOptionDetail"[^}]*\}/g;
+  /* "10만원 미만 혹은 의뢰인이 세부 내역 미제공"을 체크하면(manageCostDetailIsDisclosed:false) 체크한 포함 항목이 payOption "USED"로 옴 — 별도 부과가 아니라 포함 항목(금액 없이)
+     (2.6.156 대표 12.24: 5405349 등 "공용, 기타(계단청소비…)" 포함인데 "별도 부과"로 읽어 B11g "포함 비목을 적으세요") */
+  const nd=/manageCostDetailIsDisclosed:(?:!1|false)\b/.test(I.seg);const tot=+((I.seg.match(/totalManageCost:"?([\d.]+)/)||[])[1]||NaN);
   const inc=[],sep=[];for(const m of html.matchAll(re)){const o=m[0];const op=(o.match(/option:"(\w+)"/)||[])[1];const pay=(o.match(/payOption:"?(\w+)"?/)||[])[1];const fc=(o.match(/fixedCost:"?([\d.]+)"?/)||[])[1];const cn=(o.match(/customOptionName:"([^"]+)"/)||[])[1];
-    const nm=cn||DG_FEE[op]||op;if(!nm||pay==='NONE')continue;if(pay==='FIXED'||pay==='INCLUDED')inc.push(nm+(fc?' '+fc+'만원':''));else sep.push(nm);}
+    const nm=(op==='ETC'&&cn?'기타('+cn+')':cn)||DG_FEE[op]||op;if(!nm||pay==='NONE')continue;if(pay==='FIXED'||pay==='INCLUDED'||nd)inc.push(nm+(fc?' '+fc+'만원':''));else sep.push(nm);}
   if(!I.ct&&!inc.length&&!sep.length)return '';
-  return [I.typ?'부과방식 : '+I.typ:'',I.why?'확인 불가 사유 : '+I.why:'',I.period?'관리비 기준 : '+I.period:'',I.basis?'부과 기준 : '+I.basis:'',inc.length?'포함항목(사용료) : '+inc.join(', '):'',sep.length?'별도 부과 : '+sep.join(', ')+' (사용량에 따라)':'',I.desc?'관리비 설명 : '+I.desc.replace(/\s+/g,' '):''].filter(Boolean).join(' / ');
+  return [I.typ?'부과방식 : '+I.typ:'',I.why?'확인 불가 사유 : '+I.why:'',nd?'세부 내역 : '+(tot>=10?'의뢰인 미제시(비목별 금액 생략)':'총 관리비 10만원 미만(비목별 금액 생략)'):'',I.period?'관리비 기준 : '+I.period:'',I.basis?'부과 기준 : '+I.basis:'',inc.length?'포함항목(사용료) : '+inc.join(', '):'',sep.length?'별도 부과 : '+sep.join(', ')+' (사용량에 따라)':'',I.desc?'관리비 설명 : '+I.desc.replace(/\s+/g,' '):''].filter(Boolean).join(' / ');
 }catch(e){return '';}}
 
 /* 공개 매물 화면 HTML → 검수용 텍스트(부동산뱅크와 같은 "항목\t값" 형식) */
