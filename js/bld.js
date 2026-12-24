@@ -284,7 +284,7 @@ const bldSameFloor=(a,b)=>!!a&&!!b&&a.u===b.u&&a.n===b.n;
 /* 상세설명의 일괄 문장("107호와108호를 합한 면적", "201호( 118.45㎡)와 202호(118.45㎡)를 합한 면적")에서 호수들 — 사무소 주소("근린생활시설 3호")·"7호선"은 안 읽음 (2.6.156 대표 12.24) */
 const BLD_BUNDLE=/합(?:한|친|쳐|산|계)|일괄|통\s*(?:으로|임대|매매|분양)|함께\s*(?:임대|매매|내놓|사용)|[2-6]\s*개\s*호실|호실\s*(?:모두|전체)/;
 function bldHosText(t){for(const ln of String(t||'').split(/\n|(?<=[.!?。])\s+/)){if(!BLD_BUNDLE.test(ln))continue;
-    const hs=[...new Set([...ln.matchAll(/(?:^|[^\d-])([A-Za-z]?\d{1,4})\s*호(?=\s|$|[와과및,·\/()\[\]를을이가의는은도만에+＋&]|\d)/g)].map(z=>z[1].replace(/^0+(?=\d)/,'')))];
+    const hs=[...new Set([...ln.matchAll(/(?:^|[^\d-])([A-Za-z]?\d{1,4})\s*호(?=\s|$|[와과및,·.:：\/()（\[\]를을이가의는은도만에+＋&]|\d)/g)].map(z=>z[1].replace(/^0+(?=\d)/,'')))];
     if(hs.length>=2&&hs.length<=6)return hs;}
   return [];}
 function bldHosOf(x){const det=String((x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''));const f=(x&&x.fields)||{};
@@ -304,11 +304,36 @@ function bldKindTxt(s){s=String(s||'');if(/제?\s*[12]\s*종/.test(s))return '';
 const bldKindOf=s=>{const k=bldKindTxt(s);return k?String(s)+' → '+k:String(s);};
 /* 광고 글에 적힌 여러 호실 면적(예: "201호( 118.45㎡)와 202호(118.45㎡)를 합한 면적") — 지번이 다른 호실을 함께 내놓은 매물은 대장을 한 곳만 찾으므로
    광고 전용면적이 그 합계와 같고 그중 한 호실이 이 대장과 맞으면 지적하지 않음, 합계와 다르면 합계를 알려 줌 (2.6.154 — 147616047 원미동 94-4 201호 + 94-7 2층) */
-function bldTextUnits(t){const m=new Map();for(const z of String(t||'').matchAll(/([A-Za-z]?\d{1,4})\s*호\s*[(（\[]?\s*(?:전용\s*(?:면적)?\s*[:：]?\s*)?(\d{1,4}(?:\.\d{1,3})?)\s*(?:㎡|m²|m2|제곱미터)/g)){const h=z[1].replace(/^0+(?=\d)/,'');if(!m.has(h))m.set(h,+z[2]);}
-  if(m.size<2)return null;const ps=[...m].map(([h,a])=>({h,a}));return {ps,sum:Math.round(ps.reduce((a,p)=>a+p.a,0)*100)/100,txt:ps.map(p=>p.h+'호 '+p.a+'㎡').join(' + ')};}
+function bldTextUnits(t){const m=new Map();const lotOf=(s,i)=>{const b=s.slice(Math.max(0,i-18),i);const z=b.match(/(\d{1,4}-\d{1,4})(?!.*\d{1,4}-\d{1,4})/);return z?z[1]:'';};
+  for(const ln of String(t||'').split('\n')){
+    /* "201호( 118.45㎡)" "201호.118.45㎡" "201호: 118.45㎡" "201호는 전용 118.45㎡" (2.6.157 148397619 "94-4. (201호.118.45㎡)") */
+    for(const z of ln.matchAll(/([A-Za-z]?\d{1,4})\s*호\s*(?:은|는|이|가)?\s*[.:：,·]?\s*[(（\[]?\s*(?:전용\s*(?:면적)?\s*[:：]?\s*)?(\d{1,4}(?:\.\d{1,3})?)\s*(?:㎡|m²|m2|제곱미터)/g)){const h=z[1].replace(/^0+(?=\d)/,'');if(!m.has(h))m.set(h,{a:+z[2],lot:lotOf(ln,z.index)});}
+    /* "118.45㎡(201호)" */
+    for(const z of ln.matchAll(/(\d{1,4}(?:\.\d{1,3})?)\s*(?:㎡|m²|m2|제곱미터)\s*[(（]\s*([A-Za-z]?\d{1,4})\s*호/g)){const h=z[2].replace(/^0+(?=\d)/,'');if(!m.has(h))m.set(h,{a:+z[1],lot:lotOf(ln,z.index)});}}
+  if(m.size<2)return null;const ps=[...m].map(([h,v])=>({h,a:v.a,lot:v.lot}));const lots=new Set(ps.map(p=>p.lot).filter(Boolean));
+  return {ps,sum:Math.round(ps.reduce((a,p)=>a+p.a,0)*100)/100,txt:ps.map(p=>p.h+'호'+(lots.size>1&&p.lot?'('+p.lot+')':'')+' '+p.a+'㎡').join(' + ')};}
 /* 상세설명에 붙여 쓸 예시 문구(예시 문구 복사 단추, 2.6.155) */
 function bldTuEx(TU){if(!TU)return '';const n=TU.ps.length;return '✔️ 전용면적 '+TU.sum+'㎡ ('+TU.txt+', '+(n===2?'두 호실':'호실 '+n+'개')+' 일괄 임대 — 호실별 건축물대장 전유면적 합계)';}
-function bldTuCheck(TU,av,vals){if(!TU||av==null)return null;const same=Math.abs(TU.sum-av)<=0.05;const hit=TU.ps.find(p=>vals.some(v=>Math.abs(v-p.a)<=0.05));return {same,hit,ok:same&&!!hit};}
+function bldTuCheck(TU,av,here,D,fl){if(!TU||av==null)return null;const here1=(here||[]).filter(e=>/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1'||e.exposPubuseGbCd==null);const vals=[...new Set(here1.map(e=>bldNum(e.area)).filter(v=>v))];const same=Math.abs(TU.sum-av)<=0.05;const cur=D&&D.pq?(+D.pq.bun)+(+D.pq.ji?'-'+(+D.pq.ji):''):'';
+  /* 설명에 호실마다 지번이 있으면(예: "94-4 201호", "94-7 202호") 그 지번 대장(bldLotFetch)으로 각각 대조 (2.6.157) */
+  const eq=(v,a)=>Math.abs(v-a)<=0.05;
+  const res=TU.ps.map(p=>{const other=p.lot&&cur&&p.lot!==cur;if(other&&D.lotRows&&D.lotRows[p.lot]){const R=D.lotRows[p.lot].filter(e=>(/전유/.test(e.exposPubuseGbCdNm||'')||String(e.exposPubuseGbCd)==='1')&&(fl==null||bldFlrOn(e,fl,false)));const byHo=R.filter(e=>bldHoSame(e.hoNm,p.h));const rv=[...new Set((byHo.length?byHo:R).map(e=>bldNum(e.area)).filter(v=>v))];return {p,src:p.lot,rv,chk:!rv.length?'?':rv.some(v=>eq(v,p.a))?'ok':'diff'};}
+    if(other)return {p,src:p.lot,rv:[],chk:'?'};const bh=here1.filter(e=>bldHoSame(e.hoNm,p.h));if(bh.length){const rv=[...new Set(bh.map(e=>bldNum(e.area)).filter(v=>v))];return {p,src:p.lot||'',rv,chk:rv.some(v=>eq(v,p.a))?'ok':'diff',here:1};}
+    /* 설명에 이 지번이라고 적었고 그 층에 같은 면적 호실이 있으면 맞는 것으로(대장 호명칭이 "2층"처럼 호수가 아닐 때 — 94-7 "2층" = 설명의 202호) */
+    const vm=vals.some(v=>eq(v,p.a));return {p,src:p.lot||'',rv:vals,chk:vm?(p.lot&&p.lot===cur&&fl!=null?'ok':'val'):'?'};});
+  const hit=(res.find(r=>r.chk==='ok'||r.chk==='val')||{}).p;
+  return {same,hit,ok:same&&!!hit&&!res.some(r=>r.chk==='diff'),all:res.every(r=>r.chk==='ok'),diff:res.filter(r=>r.chk==='diff'),res,cur};}
+function bldTuRow(TU,tc,av){const lots=tc.res.some(r=>r.src);return {k:'여러 호실',ad:av+'㎡',reg:'광고 설명 '+TU.txt+' = '+TU.sum+'㎡ — '+tc.res.map(r=>r.p.h+'호 '+(r.chk==='ok'?(r.src&&r.src!==tc.cur?r.src+' 대장':'이 대장')+'과 같음':r.chk==='diff'?(r.src&&r.src!==tc.cur?r.src:'이')+' 대장 '+r.rv.join('·')+'㎡':r.chk==='val'?'(이 대장 같은 층에 같은 면적 호실 있음 — 호수 확인)':(r.src?r.src+' 대장 못 찾음':'다른 지번·다른 대장일 수 있음'))).join(', ')+(tc.all?'':lots?'':' (설명에 호실별 지번을 쓰면 그 대장까지 대조)'),j:tc.all?'같음':'참고'};}
+/* 설명에 적힌 다른 지번 호실의 전유부(없으면 층별개요) — 같은 법정동으로 봄, 3곳까지, 1일 보관 */
+async function bldLotFetch(x,P,D,opts){const TU=bldTextUnits((x&&x.text)||(P&&P.text));if(!TU||!D||!D.pq||!opts||!opts.key)return;const cur=(+D.pq.bun)+(+D.pq.ji?'-'+(+D.pq.ji):'');
+  const lots=[...new Set(TU.ps.map(p=>p.lot).filter(l=>l&&l!==cur))].slice(0,3);if(!lots.length)return;D.lotRows={};const IDB=BLD_IDB();
+  for(const l of lots){const [b,j]=l.split('-');const pq2=Object.assign({},D.pq,{bun:String(+b).padStart(4,'0'),ji:String(+j||0).padStart(4,'0')});const ck='bldX:'+Object.values(pq2).join('-');
+    let h=null;if(!opts.force){h=IDB?await IDB.get(ck).catch(()=>null):BLD_LS.get(ck,null);if(h&&Date.now()-h.at>864e5)h=null;}
+    if(!h){let rows=await bldOp('getBrExposPubuseAreaInfo',pq2,opts.key,3).catch(()=>[]);
+      if(!rows.length)rows=(await bldOp('getBrFlrOulnInfo',pq2,opts.key,2).catch(()=>[])).map(r=>Object.assign({},r,{hoNm:'',exposPubuseGbCd:'1',exposPubuseGbCdNm:'전유'}));
+      h={at:Date.now(),rows:rows.map(r=>({hoNm:r.hoNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area}))};
+      if(!(IDB&&await IDB.set(ck,h).catch(()=>false)))BLD_LS.set(ck,h);}
+    D.lotRows[l]=h.rows;}}
 /* 예시 문구(지적의 "예시 문구 복사" 단추, 2.6.156 대표 12.24 "서술형 말고 예시 문구, 확실치 않으면 서식형 — 숫자는 직접 넣음") — 모르는 값은 ○○ */
 const BLD_O='○○';const bldR3=v=>String(Math.round(v*1000)/1000);
 /* 공급·계약면적 예시: 아파트 등 공동주택은 공급면적(전용+주거공용 — 주차장·기계실 등 뺀 값), 그 밖(상가·사무실·오피스텔)은 계약면적(공용 전체) */
@@ -442,15 +467,16 @@ function bldJudge(P,D,x){
           const cs=[...new Set([ex0+noPk,ex0+all].map(v=>Math.round(v*100)/100))];const sok=cs.some(v=>Math.abs(v-sv)<=Math.max(0.5,v*0.01));
           rows.push({k:'공급·계약면적('+hoAd+'호)',ad:sv+'㎡',reg:cs.map(v=>v+'㎡').join(' / ')+' (전유 '+ex0+' + 공용'+(cs.length>1?', 주차장 등 제외 / 포함':'')+')',j:sok?'같음':'다름'});
           if(!sok)out.push({id:'R8s',bk:BK,av:String(sv),lv:'w',cat:'대장 대조',t:'공급·계약면적이 건축물대장 전유+공용 면적과 다릅니다 — 확인하세요',d:'광고 '+sv+'㎡ / 대장 '+(huNm.size===1?String(hu[0].hoNm||'').trim():hoAd+'호')+' 전유 '+ex0+'㎡ + 공용 = '+cs.join(' 또는 ')+'㎡',b:'부당광고 고시 제6조 (면적을 사실과 다르게 표시) · 명시사항 고시 제6조2호 (전용면적이 기본, 공급·계약면적은 함께 쓸 때 정확하게)',ex:bldSupEx(P,ex0,noPk,all,(huNm.size===1?String(hu[0].hoNm||'').trim():hoAd+'호')),fix:'예시 문구로 고치세요. 공동주택은 공급면적(주차장 등 뺀 '+cs[0]+'㎡), 상가·사무실·오피스텔은 계약면적(공용 전체 '+cs[cs.length-1]+'㎡). 공급·계약면적을 빼고 전용면적만 써도 됩니다.'+CHK});}}
-      const TU1=!ok?bldTextUnits((x&&x.text)||P.text):null,tc1=bldTuCheck(TU1,av,hv);
-      if(tc1&&tc1.ok)rows.push({k:'여러 호실',ad:av+'㎡',reg:'광고 설명 '+TU1.txt+' = '+TU1.sum+'㎡ — 이 대장에서 '+hoAd+'호 '+tc1.hit.a+'㎡ 확인, 나머지 호실은 다른 지번·다른 대장일 수 있어 그 대장으로 확인하세요',j:'참고'});
+      const TU1=!ok?bldTextUnits((x&&x.text)||P.text):null,tc1=bldTuCheck(TU1,av,hu,D,null);
+      if(tc1&&tc1.ok)rows.push(bldTuRow(TU1,tc1,av));
       if(!ok&&!(tc1&&tc1.ok))out.push({id:'R8',lv:'w',cat:'대장 대조',t:'전용면적이 건축물대장 '+hoAd+'호 전유면적('+hv.join(', ')+'㎡)과 다릅니다',d:'광고 '+av+'㎡ / 대장 '+hoAd+'호 '+hv.join(', ')+'㎡'+(TU1?' · 광고 설명의 호실 합계 '+TU1.txt+' = '+TU1.sum+'㎡':''),ex:TU1?bldTuEx(TU1):'전용면적 '+(hv.length===1?hv[0]:BLD_O)+'㎡ ('+(huNm.size===1?String(hu[0].hoNm||'').trim():hoAd+'호')+', 집합건축물대장 전유면적)',b:'명시사항 고시 제6조2호 (집합건축물대장의 전유부분 면적) · 부당광고 고시 제6조',fine:300,fix:(TU1&&!tc1.same?'여러 호실을 함께 내놓았으면 전용면적 칸에 호실별 대장 전유면적의 합계('+TU1.sum+'㎡)를 쓰고(지금 '+av+'㎡), 상세설명에 호실별 면적을 함께 적으세요(예시 문구 복사). ':'')+'집합건축물대장(전유부) '+hoAd+'호의 전용면적('+hv[0]+'㎡)으로 고치세요. 공급·계약면적을 전용면적 칸에 쓰지 않았는지, 호수가 맞는지도 확인하세요.'+CHK,bk:BK+'#'+hoAd,av:String(av)});}
     else{
     const onFl=fl!=null?ex.filter(e=>bldFlrOn(e,fl,false)):ex;const pool=onFl.length?onFl:ex;
     let vals=[...new Set(pool.map(e=>bldNum(e.area)).filter(v=>v))];{const g={};for(const e of pool){const k=bldHoKey(e.hoNm);if(k)(g[k]=g[k]||[]).push(e);}for(const k in g){const z=bldHoSum(g[k]);if(z.n>=2)vals.push(z.sum);}}vals=[...new Set(vals)].sort((a,b)=>a-b); /* 호실별 전유 합계도 후보 */
-    if(vals.length){const okPart=part&&vals.some(v=>av<v-0.1);const ok=okPart||vals.some(v=>Math.abs(v-av)<=0.05);const TU=!ok?bldTextUnits((x&&x.text)||P.text):null,tc=bldTuCheck(TU,av,vals);
+    if(vals.length){const okPart=part&&vals.some(v=>av<v-0.1);const ok=okPart||vals.some(v=>Math.abs(v-av)<=0.05);const TU=!ok?bldTextUnits((x&&x.text)||P.text):null,tc=bldTuCheck(TU,av,pool,D,onFl.length?fl:null);
       rows.push({k:'전용면적(전유부)',ad:av+'㎡',reg:(onFl.length&&fl!=null?fl+'층: ':'')+vals.slice(0,8).map(v=>v+'㎡').join(', ')+(vals.length>8?' 외':'')+(okPart?' — "일부" 임대':''),j:okPart||(tc&&tc.ok)?'참고':ok?'같음':'다름',id:'R8',bk:BK+'#f'+(fl==null?'':fl),av:String(av)});
-      if(tc&&tc.ok)rows.push({k:'여러 호실',ad:av+'㎡',reg:'광고 설명 '+TU.txt+' = '+TU.sum+'㎡ — 이 대장'+(fl!=null?'('+fl+'층)':'')+'에서 '+tc.hit.a+'㎡ 확인, 나머지 호실은 다른 지번·다른 대장일 수 있어 그 대장으로 확인하세요',j:'참고'});
+      if(tc&&tc.ok)rows.push(bldTuRow(TU,tc,av));
+      if(tc&&tc.same&&tc.diff.length)out.push({id:'R8',lv:'w',cat:'대장 대조',t:'설명에 적은 호실 면적이 그 지번 대장과 다릅니다',d:tc.diff.map(r=>r.p.h+'호('+r.src+') 광고 '+r.p.a+'㎡ / 대장 '+r.rv.join('·')+'㎡').join(' · '),b:'명시사항 고시 제6조2호 (호실마다 그 대장의 전유부분 면적)',fine:300,fix:'예시 문구로 상세설명과 전용면적 칸을 고치세요.'+CHK,ex:(()=>{const ps=TU.ps.map(p=>{const d=tc.diff.find(r=>r.p===p);return Object.assign({},p,{a:d&&d.rv.length===1?d.rv[0]:p.a});});return bldTuEx(Object.assign({},TU,{ps,sum:Math.round(ps.reduce((a,p)=>a+p.a,0)*100)/100,txt:ps.map(p=>p.h+'호'+(p.lot?'('+p.lot+')':'')+' '+p.a+'㎡').join(' + ')}));})(),bk:BK+'#f'+(fl==null?'':fl),av:String(av)});
       const hosX=!part&&hos.length>=2&&!TU?hos:null;
       if(!ok&&hosX){const units={};for(const z of hps)if(z.ex.length){const e0=z.ex[0];const fn=bldNum(e0.flrNo);units[z.h]={ev:Math.max(...z.ex.map(e=>bldNum(e.area)||0)),flr:(/지하/.test(e0.flrGbCdNm||'')?'지하 ':'')+(fn!=null?fn+'층':'')};}
         const known=hosX.filter(h=>units[h]);
@@ -514,6 +540,7 @@ async function bldFor(x,P,opts){
     const D=await bldFetch(x,P,Object.assign({},opts,{vwKey:vk}));if(D.off)return {off:true};if(D.err)return {err:D.err,addr:D.addr,vw:D.vw||'',why:D.why||''};
     if(typeof keyMark==='function'&&opts&&opts.key)keyMark('bld',BLD_RAW_LAST&&bldKeyNorm(BLD_RAW_LAST)===opts.key?BLD_RAW_LAST:opts.key); /* 인코딩 키를 넣었으면 그 모양 그대로 기록해야 설정 화면과 맞음 */ /* 설정 화면에서 "작동 확인됨"으로 접기 */
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
+    await bldLotFetch(x,P,D,opts).catch(()=>{});
     const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
     if(D.alt==='map'&&J.out)for(const o of J.out)if(o.lv==='v'){o.lv='w';o.t=o.t+' (지도 위치로 찾은 대장)';}
     if(D.dongPick&&J.rows){const k=D.dongPick;const fr=(String(k.from||'').match(/(?:산\s*)?\d{1,4}(?:-\d{1,4})?\s*$/)||[''])[0].trim();
