@@ -55,12 +55,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .menu button:hover,.menu button:focus-visible{background:var(--box2)}
 .menu b{font-size:13px;color:var(--mute);font-weight:700}
 .vbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 2px}
-.vbar .vc{font-size:13.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vseg{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
-.vseg button{min-height:34px;padding:0 12px;border:0;background:none;font-size:13.5px;font-weight:700;color:var(--mute);white-space:nowrap}
+.vseg button{min-height:40px;padding:0 11px;border:0;background:none;font-size:13.5px;font-weight:700;color:var(--mute);white-space:nowrap}
 .vseg button+button{border-left:1px solid var(--line)}
-.vseg button[aria-pressed=true]{background:var(--vi);color:#fff}
-@media (prefers-color-scheme:dark){.vseg button[aria-pressed=true]{color:#160b33}}
+.vseg button[aria-pressed=true]{background:var(--vi-soft);color:var(--vi-ink)}
 #list.s{gap:8px}
 .card.cmp{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:14px}
 .mrow{flex:1;min-width:0;display:grid;gap:2px;text-align:left;border:0;background:none;padding:2px 0;margin:0;color:inherit;cursor:pointer;font:inherit;line-height:1.35}
@@ -77,8 +75,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ai .at .ap{flex:none;font-size:12.5px;color:var(--mute);white-space:nowrap}
 .ai .at .ad{margin-left:auto;flex:none;font-size:12px;color:var(--mute)}
 .ai .am{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vbar .vc{flex:1;min-width:0}
-.lis{flex:none;min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--box1-line);background:var(--box1);color:var(--vi-ink);font-weight:700;font-size:13.5px;white-space:nowrap}
+.lis{flex:1;min-width:0;min-height:50px;padding:0 14px;border-radius:14px;border:0;background:var(--vi);color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;box-shadow:var(--shadow)}
+.lis:active{transform:scale(.985)}
+.lis svg{flex:none}
+.lis b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lis span{flex:none;font-size:14px;font-weight:600;opacity:.85}
+@media (min-width:700px){.lis{flex:0 1 300px}}
+@media (max-width:345px){.lis{font-size:15.5px;padding:0 10px;gap:6px}}
+@media (prefers-color-scheme:dark){.lis{color:#160b33}}
 .card.reading{border-color:var(--vi);box-shadow:0 0 0 3px var(--vi-soft)}
 .rd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;width:calc(100% - 20px);max-width:600px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(20,10,60,.22);padding:10px 10px 8px 14px;display:grid;gap:6px}
 .rdi{display:flex;align-items:center;gap:8px;min-width:0}
@@ -108,8 +112,7 @@ body.rding #list{padding-bottom:150px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:14px;display:flex;align-items:center;gap:5px}
 .chip span{color:var(--mute);font-size:12px}
-.chip[aria-pressed=true]{background:var(--vi);border-color:var(--vi);color:#fff}
-@media (prefers-color-scheme:dark){.chip[aria-pressed=true]{color:#160b33}}
+.chip[aria-pressed=true]{background:var(--vi-soft);border-color:var(--box1-line);color:var(--vi-ink);font-weight:700}
 .chip[aria-pressed=true] span{color:inherit;opacity:.8}
 
 
@@ -258,7 +261,7 @@ body.rding #list{padding-bottom:150px}
   <header class="hdr"><h1>내 용어장</h1><span class="cnt" id="count"></span>
     <button class="sug" id="sugbtn" type="button" hidden>✨ 추천<b id="sugn"></b></button>
     <button class="gear" id="menubtn" type="button" aria-label="메뉴" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <div class="menu" id="menu" role="menu" hidden><button type="button" role="menuitem" data-m="all"><span>📋 전체 단어 보기</span><b id="mcnt"></b></button><button type="button" role="menuitem" data-m="listen"><span>🎧 전체 듣기</span></button><button type="button" role="menuitem" data-m="set"><span>⚙️ 설정</span></button></div>
+    <div class="menu" id="menu" role="menu" hidden><button type="button" role="menuitem" data-m="all"><span>📋 전체 단어 보기</span><b id="mcnt"></b></button><button type="button" role="menuitem" data-m="listen"><span>🎧 전체듣기</span></button><button type="button" role="menuitem" data-m="set"><span>⚙️ 설정</span></button></div>
   </header>
 </div>
 <div class="bar"><div class="wrap">
@@ -268,7 +271,7 @@ body.rding #list{padding-bottom:150px}
   </div>
   <div class="chips" id="chips" role="group" aria-label="분류" hidden></div>
 </div></div>
-<main class="wrap"><p class="empty" id="status" role="status">불러오는 중…</p><div class="vbar" id="vbar" hidden><button type="button" class="lis" id="lisbtn">🎧 듣기</button><span class="vc" id="vcnt"></span><div class="vseg" role="group" aria-label="카드 크기"><button type="button" data-view="s" aria-pressed="true">간단히</button><button type="button" data-view="l" aria-pressed="false">크게</button></div></div><div id="list"></div></main>
+<main class="wrap"><p class="empty" id="status" role="status">불러오는 중…</p><div class="vbar" id="vbar" hidden><button type="button" class="lis" id="lisbtn"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4.6v14.8a.9.9 0 0 0 1.37.77l11.9-7.4a.9.9 0 0 0 0-1.54L8.37 3.83A.9.9 0 0 0 7 4.6z" fill="currentColor"/></svg><b id="lisname">전체듣기</b><span id="vcnt"></span></button><div class="vseg" role="group" aria-label="카드 크기"><button type="button" data-view="s" aria-pressed="true">간단히</button><button type="button" data-view="l" aria-pressed="false">크게</button></div></div><div id="list"></div></main>
 <div class="rd" id="rd" role="region" aria-label="전체 듣기" hidden>
   <div class="rdi"><span class="rdk">🎧 듣는 중</span><b id="rdt"></b><span id="rdn"></span><button type="button" class="rx" data-rd="stop" aria-label="그만 듣기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
   <div class="rdr" id="rdr" role="group" aria-label="읽는 빠르기 고르기" hidden></div>
@@ -432,7 +435,7 @@ const IC_PLAY='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true
 const RD={on:false,paused:false,list:[],i:0,rate:1,loop:false,run:0,lock:null,voice:'ai',noAi:false,warned:false,note:'',vol:1,chime:true,bad:new Set(),fill:0,base:[],shuf:false};
 const VOL_OK=(()=>{try{const t=new Audio();t.volume=.5;return Math.abs(t.volume-.5)<.01}catch(e){return false}})();
 /* AI 음성: 서버가 단어마다 한 번 만들어 둔 음성(16kHz μ-law)을 받아 WAV로 바꿔 이 기기에도 저장(IndexedDB 'au') */
-const VER='12.25-3';
+const VER='12.25-4';
 /* 재생 기록: 화면이 꺼진 동안 무슨 일이 있었는지 폰에만 적어 둠(단어 내용은 적지 않음). 설정의 '재생 기록 복사'로 꺼냄 */
 let dgA=null,dgT=0,dgLast=0,dgN=0;
 function dg(m){try{if(!dgA)dgA=JSON.parse(KV.get('gl-dg')||'[]');dgA.push((dgT?((performance.now()-dgT)/1000).toFixed(1):'-')+' '+m);if(dgA.length>170)dgA.splice(0,dgA.length-170);KV.set('gl-dg',JSON.stringify(dgA))}catch(e){}}
@@ -878,14 +881,14 @@ function render(){
   const rank=n=>{const i=CATS.indexOf(n);return i<0?99:i};
   const names=Object.keys(cs).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'ko'));
   if(cat!=='전체'&&!cs[cat])cat='전체';
-  chips.innerHTML=[['전체',items.length],...names.map(n=>[n,cs[n]])].map(([n,c])=>`<button type="button" class="chip" data-c="${esc(n)}" aria-pressed="${n===cat}">${esc(n)}<span>${c}</span></button>`).join('');
+  chips.innerHTML=[['전체',items.length],...names.map(n=>[n,cs[n]])].map(([n,c])=>`<button type="button" class="chip" data-c="${esc(n)}" aria-pressed="${n===cat}">${esc(n==='전체'?'모두':n)}<span>${c}</span></button>`).join('');
   chips.hidden=!loaded||!items.length;
   $('#vbar').hidden=!loaded||!items.length;
   if(!loaded)return;
   stat.hidden=true;
   const a=filtered(),t=q.value.trim();
   list.classList.toggle('s',view==='s');
-  $('#vcnt').textContent=(t?'찾은 단어 ':cat!=='전체'?cat+' ':'전체 ')+a.length+'개';
+  $('#lisname').textContent=t?'찾은 단어 듣기':cat!=='전체'?cat+' 듣기':'전체듣기';$('#vcnt').textContent=a.length+'개';
   if(a.length){list.innerHTML=a.map(it=>card(it,a.length===1&&!!t)).join('');return}
   list.innerHTML=t
     ?`<div class="empty"><p>‘${esc(t)}’ — 아직 용어장에 없어요.</p><button type="button" class="btn pri" id="addq">이 용어 추가하고 자동으로 채우기</button></div>`
