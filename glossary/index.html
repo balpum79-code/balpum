@@ -312,6 +312,7 @@ body.rding #list{padding-bottom:150px}
       <div class="f" id="vpick"><span class="lb">듣기 목소리</span><div class="vlist" id="vlist"></div><small>'들어보기'로 예시를 듣고 마음에 드는 목소리의 '고르기'를 누르세요. PC·폰에 함께 적용돼요. 음성은 단어마다 한 번씩 만들어 저장하는데, 하루 무료 사용량이 있어 나눠서 만들어요. 아직 없는 목소리는 만들어 둔 다른 목소리로 읽어요. 화면을 끄고 들으려면 AI 목소리를 고르세요(폰 기본 음성은 화면이 꺼지면 멈춰요).</small></div>
       <div class="f"><span class="lb">앱 비밀번호</span><div class="trow"><input id="newpin" type="password" inputmode="numeric" maxlength="8" placeholder="새 비밀번호 (숫자 4~8자리)" autocomplete="off" aria-label="새 비밀번호"><button type="button" class="btn pri" id="pinsave">바꾸기</button></div><small>바꾸면 다른 기기에서는 새 비밀번호로 다시 열어야 해요.</small></div>
       <div class="f"><span class="lb">데이터</span><small>모든 용어는 내 구글 시트에 저장돼요. 시트에서 직접 고치거나 줄을 추가해도 앱에 반영돼요.</small><a class="lnk" id="sheetlink" href="#" target="_blank" rel="noopener" hidden>구글 시트 열기</a></div>
+      <div class="f"><span class="lb">앱 정보</span><small>버전 <b id="ver"></b> · 화면을 껐을 때 소리가 끊기면 아래 단추를 눌러 기록을 보내 주세요. 단어 내용은 담기지 않아요.</small><button type="button" class="btn" id="dgcopy">재생 기록 복사</button></div>
     </div>
   </div>
 </div>
@@ -423,8 +424,22 @@ const IC_PLAY='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true
 const RD={on:false,paused:false,list:[],i:0,rate:1,loop:false,run:0,lock:null,voice:'ai',noAi:false,warned:false,note:'',vol:1,chime:true,bad:new Set(),fill:0,base:[],shuf:false};
 const VOL_OK=(()=>{try{const t=new Audio();t.volume=.5;return Math.abs(t.volume-.5)<.01}catch(e){return false}})();
 /* AI 음성: 서버가 단어마다 한 번 만들어 둔 음성(16kHz μ-law)을 받아 WAV로 바꿔 이 기기에도 저장(IndexedDB 'au') */
+const VER='12.25-2';
+/* 재생 기록: 화면이 꺼진 동안 무슨 일이 있었는지 폰에만 적어 둠(단어 내용은 적지 않음). 설정의 '재생 기록 복사'로 꺼냄 */
+let dgA=null,dgT=0,dgLast=0,dgN=0;
+function dg(m){try{if(!dgA)dgA=JSON.parse(KV.get('gl-dg')||'[]');dgA.push((dgT?((performance.now()-dgT)/1000).toFixed(1):'-')+' '+m);if(dgA.length>170)dgA.splice(0,dgA.length-170);KV.set('gl-dg',JSON.stringify(dgA))}catch(e){}}
+const dgPos=()=>`${AU===dgE[0]?1:2}번 ${AU.currentTime.toFixed(1)}/${(AU.duration||0).toFixed(0)}${AU.paused?' 멈춤':''}${KA&&!KA.paused?' K'+KA.currentTime.toFixed(0):' K없음'} [${RD.i+1}/${RD.list.length}]`;
+const dgEl=(el,n)=>['pause','playing','ended','error','waiting','stalled'].forEach(t=>el.addEventListener(t,()=>{if(RD.on)dg(n+' '+t+' '+el.currentTime.toFixed(1))}));
+function dgStart(){dgT=performance.now();dgLast=dgT;const u=navigator.userAgent,g=r=>(r.exec(u)||[,''])[1];
+  dg(`== ${new Date().toLocaleString('ko-KR')} v${VER} 안드${g(/Android ([\d.]+)/)} 크롬${g(/Chrome\/(\d+)/)}${/SamsungBrowser/.test(u)?' 삼성'+g(/SamsungBrowser\/(\d+)/):''} ${matchMedia('(display-mode: standalone)').matches?'앱':'탭'} ${settings.voice}/${RD.voice} ${RD.list.length}개 반복${RD.loop?1:0} 랜덤${RD.shuf?1:0} ${RD.rate}x 음량${RD.vol}`)}
+setInterval(()=>{const t=performance.now(),d=t-dgLast;dgLast=t;if(!RD.on||RD.paused)return;if(d>4000)dg('앱 잠듦 '+(d/1000).toFixed(1)+'초 '+dgPos());if(document.hidden&&++dgN%10===0)dg('꺼짐 중 '+dgPos())},1000);
+['visibilitychange','freeze','resume'].forEach(t=>document.addEventListener(t,()=>{if(RD.on)dg((t==='visibilitychange'?(document.hidden?'화면 꺼짐':'화면 켜짐'):t)+' '+dgPos()+' 준비'+RD.list.filter(it=>auHas(it)).length+(TR?' '+TR.p.tail+(TR.p.wait||''):' 없음'))}));
+/* 새 버전이 올라와 있으면 듣거나 적는 중이 아닐 때 스스로 새로 고침 */
+async function verCheck(){try{if(RD.on||document.hidden||document.body.classList.contains('lock'))return;const v=(/v([\d.-]+)/.exec(await (await fetch('ver.html',{cache:'no-store'})).text())||[])[1];
+  if(v&&v!==VER&&!RD.on&&!document.body.classList.contains('lock')&&sessionStorage.getItem('gl-rel')!==v){sessionStorage.setItem('gl-rel',v);location.reload()}}catch(e){}}
+setTimeout(verCheck,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(verCheck,800)});
 /* 재생기 두 개: 지금 소리를 내는 것(AU)과 다음에 넘겨받을 것(AX). 이유는 trHand 참고 */
-let AU=new Audio(),AX=new Audio();AU.preload=AX.preload='auto';
+let AU=new Audio(),AX=new Audio();AU.preload=AX.preload='auto';const dgE=[AU,AX];dgEl(AU,'1');dgEl(AX,'2');
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const auMem={},auPend={};let auFin=null;
 /* 섞어 듣기(mixF 여자만 · mixM 남자만 · mixFM 번갈아): 단어마다 여자 음성(f)·남자 음성(m)이 따로 있음.
@@ -461,7 +476,7 @@ function auPrune(){try{if(!KV.db||KV.get('gl-au-v')==='6')return;const st=KV.db.
 let auQuota=false,vSwap=null;
 /* 하루 한도를 다 쓴 동안에는 서버가 '있는 다른 목소리'(alt)를 대신 줌. 폰에는 따로 표시해 두고, auOut 시각이 지나면 다시 제 목소리를 청함 */
 const auOut=()=>+KV.get('gl-au-out')||0,auAlt=new Set();
-async function auLocal(it){const k=auKey(it),b=await auGet(k);if(b)return b;if(Date.now()<auOut()){const a=await auGet(k+'|alt');if(a){auAlt.add(k);return a}}return null}
+async function auLocal(it,any){const k=auKey(it),b=await auGet(k);if(b)return b;if(any||Date.now()<auOut()){const a=await auGet(k+'|alt');if(a){auAlt.add(k);return a}}return null}
 /* 폰에 저장된 음성 또는 서버에서 받아 폰에 저장(같은 단어를 동시에 두 번 받지 않음) */
 async function loadAudio(it){
   const k=auKey(it),g=slotOf(it),vo=settings.voice||'Kore',b=await auLocal(it);if(b)return b;
@@ -619,11 +634,11 @@ function gapPcm(kind){
 const auHas=it=>auMem[auKey(it)]||(isFM()&&auMem[auKey(flipG(it))])||null;
 function trState(it){if(auHas(it))return 'ok';return RD.noAi||RD.bad.has(auKey(it))?(document.hidden?'skip':'no'):'wait'}
 function trPlan(i){
-  const L=RD.list,n=L.length,st={},s=k=>st[k]||(st[k]=trState(L[k])),go=k=>s(k)==='ok'||s(k)==='skip';
+  const L=RD.list,n=L.length,st={},s=k=>st[k]||(st[k]=trState(L[k])),go=k=>s(k)==='ok'||s(k)==='skip'||(RD.loop&&s(k)==='wait'); // 반복이면 아직 없는 단어는 건너뛰고 계속 돎(준비되면 끼워 넣음)
   let from=i,to=i+1;while(from>0&&go(from-1))from--;while(to<n&&go(to))to++;
-  let cnt=0;for(let k=from;k<to;k++){if(s(k)==='ok')cnt++;if(isFM())cnt+=(auMem[auKey(L[k])]?1e-3:0)+(RD.loop&&auMem[auKey(flipG(L[k]))]?1e-3:0)}cnt=cnt.toFixed(3);
+  let cnt=0,wait=0;for(let k=from;k<to;k++){if(s(k)==='ok')cnt++;else if(s(k)==='wait')wait++;if(isFM())cnt+=(auMem[auKey(L[k])]?1e-3:0)+(RD.loop&&auMem[auKey(flipG(L[k]))]?1e-3:0)}cnt=cnt.toFixed(3);
   const full=from===0&&to===n,next=to<n?s(to):'',tail=next==='wait'?'wait':next||RD.loop?'gap':'end';
-  return {from,to,full,tail,hold:!!next||(RD.loop&&!full),sig:[from,to,cnt,tail,RD.chime,RD.rate].join('|')};
+  return {from,to,full,tail,wait,hold:!!next||wait>0||(RD.loop&&!full),sig:[from,to,cnt,tail,RD.chime,RD.rate].join('|')};
 }
 /* 한 바퀴(L의 from~to)를 이어 붙임. s·e·g: 단어마다 시작·끝·다음 단어 직전 시각(초) */
 function trRound(L,p){
@@ -648,7 +663,7 @@ function trBind(el,T){
   el.ontimeupdate=trTick;el.onended=()=>{if(TR===T)trEnd(T.p.to)};
   el.onerror=()=>{if(TR!==T)return;const it=RD.list[RD.i];[it,flipG(it)].forEach(x=>{delete auMem[auKey(x)];RD.bad.add(auKey(x))});trEnd(RD.i)};
   el.onpause=()=>{if(TR===T&&AU===el&&!el.ended&&RD.on&&!RD.paused)rdPause()}; // 전화 등으로 폰이 멈춘 경우
-  el.onplay=()=>{if(TR===T&&RD.on&&RD.paused){RD.paused=false;paintRd();setMS(undefined,'playing')}};
+  el.onplay=()=>{if(TR===T&&RD.on&&RD.paused){RD.paused=false;kaOn();paintRd();setMS(undefined,'playing')}};
 }
 function trPut(el,T,to){
   el.onloadedmetadata=()=>{if(Math.abs(el.currentTime-to)>(el.paused?0.05:0.3))el.currentTime=to;T.ready=true};
@@ -679,21 +694,25 @@ function trTake(h){
     HO=null;const o=AU,was=TR;trUnbind(o);AU=el;AX=o;TR=T;T.ready=true;auFin=null;trBind(el,T);el.loop=RD.loop&&T.p.full;try{o.pause()}catch(e){}
     if(was)setTimeout(()=>URL.revokeObjectURL(was.url),1500);
     wake(T.p.hold);
-  }).catch(()=>{if(HO!==h)return;if(TR){trDrop();TR.rest=Date.now()+1500}else{HO=null;trStart(T,h.to)}});
+  dg('넘김 '+dgPos());
+  }).catch(e=>{dg('넘김 거부 '+(e&&e.name));if(HO!==h)return;if(TR){trDrop();TR.rest=Date.now()+1500}else{HO=null;trStart(T,h.to)}});
 }
-/* 듣기를 누른 순간부터 첫 단어가 나올 때까지 들리지 않는 소리를 틀어 둠 — 누르자마자 화면을 꺼도 이어지게 */
-let holdU='';
-const holding=()=>!!holdU&&!TR&&AU.src===holdU&&!AU.paused;
-function holdOn(){if(TR||HO||holding())return;if(!holdU)holdU=URL.createObjectURL(new Blob([wavHead(TR_R*20),hum(new Int16Array(TR_R*10))],{type:'audio/wav'}));
-  trUnbind(AU);auFin=null;AU.src=holdU;AU.loop=true;try{AU.volume=RD.vol}catch(e){}AU.play().catch(()=>{})}
-function holdOff(){if(holding())try{AU.loop=false;AU.pause()}catch(e){}}
-function trGo(){const T=TR;AU.play().catch(e=>{if(TR===T&&e&&e.name==='NotAllowedError'&&RD.on&&!RD.paused)rdPause()})}
+/* 듣는 동안 내내 '들리지 않는 소리'를 따로 하나 틀어 둠(KA).
+   크롬은 나는 소리가 하나도 없으면 잠금화면 재생 기능을 끄고, 화면이 꺼진 뒤에는 안드로이드가 그것을 다시 켜지 못하게 해 소리가 막힘.
+   단어 음성을 바꾸거나 기다리는 사이에도 이 소리가 끊기지 않으므로 재생 기능이 유지됨. 멈춤·끝냄에만 끔 */
+let KA=null,holdU='';
+function kaOn(){if(RD.voice!=='ai'||!settings.hasKey)return;
+  if(!holdU)holdU=URL.createObjectURL(new Blob([wavHead(TR_R*20),hum(new Int16Array(TR_R*10))],{type:'audio/wav'}));
+  if(!KA){KA=new Audio();KA.loop=true;KA.preload='auto';KA.src=holdU;dgEl(KA,'K')}
+  if(KA.paused)KA.play().catch(e=>dg('K 거부 '+(e&&e.name)))}
+function kaOff(){if(KA)try{KA.pause()}catch(e){}}
+function trGo(){const T=TR;AU.play().catch(e=>{dg('재생 거부 '+(e&&e.name));if(TR===T&&e&&e.name==='NotAllowedError'&&RD.on&&!RD.paused)rdPause()})}
 function trOff(){trDrop();const T=TR;if(!T)return;TR=null;trUnbind(AU);try{AU.pause()}catch(e){}setTimeout(()=>URL.revokeObjectURL(T.url),1500)}
 function trEnd(next){const r=trRes;trRes=null;trOff();if(next!==undefined)RD.i=next;if(r)r()}
-function trPlay(){return new Promise(res=>{trRes=res;if(!holding())return trLoad(RD.i);const T=trBuild(RD.i);trHand(T,trNow(T).s[RD.i],0)})}
+function trPlay(){return new Promise(res=>{trRes=res;trLoad(RD.i)})}
 /* 지금 트는 것보다 나은 음성이 준비됐는지. 화면이 꺼져 있을 때는 넘기는 횟수를 줄이려고, 뒤가 모자랄 때만 넘김 */
 function trNeed(T,i){const p=trPlan(i),n=RD.list.length;if(p.sig===T.p.sig)return false;if(!document.hidden)return true;
-  return (p.to>T.p.to||(p.full&&!T.p.full))&&(p.to===n||T.p.to-1-i<1)}
+  return (p.to>T.p.to||(p.full&&!T.p.full)||(T.p.wait>0&&!p.wait))&&(p.to===n||T.p.to-1-i<1)}
 /* 재생 위치를 따라 '듣는 중' 표시를 바꾸고, 그 사이 음성이 더 준비됐거나 설정이 바뀌었으면 단어 끝 조용한 틈에 새로 이어 붙여 갈아 끼움 */
 function trTick(){
   const T=TR;if(!T||!T.ready||!RD.on||RD.paused||AU.seeking)return;let t=AU.currentTime;
@@ -713,30 +732,33 @@ function trShow(){const it=RD.list[RD.i];markReading(it);setMS(it);paintRd()}
 /* 제 목소리가 아직 없어 다른 목소리로 읽는 단어가 있으면 한 번만 알림 */
 function altNote(){if(RD.warned||!RD.on||Date.now()>=auOut()||!RD.list.some(it=>auAlt.has(auKey(it))))return;RD.warned=true;toast('아직 없는 목소리는 있는 목소리로 읽어요')}
 /* 듣는 목록의 음성 준비: 폰에 저장된 것은 한꺼번에, 없는 것은 2개씩 받아 둠 */
-function rdLocal(){const one=async it=>{const k=auKey(it);if(!auMem[k]){const b=await auLocal(it);if(b)auMem[k]=b}};
+function rdLocal(){const one=async it=>{const k=auKey(it);if(!auMem[k]){const b=await auLocal(it,true);if(b&&!auMem[k])auMem[k]=b}};
   return Promise.all((isFM()&&RD.loop?[...RD.list,...RD.list.map(flipG)]:RD.list).map(one))}
 async function rdLoad(it){try{await getAudio(it);altNote();if(RD.on)paintRd()}catch(e){const c=errCode(e);
   if(/QUOTA|NO_KEY|BAD_KEY/.test(c)){RD.noAi=true;if(!RD.warned){RD.warned=true;toast(/QUOTA/.test(c)?'오늘 AI 음성 사용량을 다 써서 나머지는 폰 기본 음성으로 읽어요':'AI 음성을 쓸 수 없어 폰 기본 음성으로 읽어요')}}
   else RD.bad.add(auKey(it))}}
 async function rdFill(){
   const run=++RD.fill,L=RD.list,q=[...L.slice(RD.i),...L.slice(0,RD.i)];if(isFM())q.push(...q.map(flipG)); // 번갈아 듣기는 반대쪽 음성도 뒤이어 받아 둠
-  const w=async()=>{let it;while(run===RD.fill&&RD.on&&!RD.noAi&&(it=q.shift()))if(!auMem[auKey(it)]&&!RD.bad.has(auKey(it)))await rdLoad(it)};
+  const w=async()=>{let it;while(run===RD.fill&&RD.on&&!RD.noAi&&(it=q.shift())){const k=auKey(it);if(RD.bad.has(k))continue;if(!auMem[k])await rdLoad(it);
+    else if(auAlt.has(k)&&Date.now()>=auOut())try{const b=await loadAudio(it);if(!auAlt.has(k))auMem[k]=b}catch(e){}}};
   await rdLocal();await auBulk(q,()=>run===RD.fill&&RD.on,true);altNote();await Promise.all([w(),w()]);
 }
+/* 처음 들을 때 아직 폰에 없는 단어는 뒤로 미룸 — 화면을 바로 꺼도 저장된 단어들은 한 덩어리로 끝까지 이어지게 */
+function rdReady(){if(TR||RD.i||RD.loop)return;const L=RD.list,a=L.filter(x=>trState(x)!=='wait');if(a.length&&a.length<L.length)RD.list=rdDeal([...a,...L.filter(x=>trState(x)==='wait')])}
 async function rdPlay(){
-  if(TR&&RD.paused){RD.paused=false;paintRd();setMS(undefined,'playing');wake(TR.p.hold);trGo();return} // 멈춘 자리부터 그대로 이어서
+  if(TR&&RD.paused){RD.paused=false;paintRd();setMS(undefined,'playing');wake(TR.p.hold);kaOn();trGo();return} // 멈춘 자리부터 그대로 이어서
   const run=++RD.run,ai=RD.voice==='ai'&&settings.hasKey;RD.paused=false;RD.note='';paintRd();setMS(undefined,'playing');
-  if(ai){holdOn();rdFill();await rdLocal();if(run!==RD.run)return;altNote()}
+  if(ai){kaOn();rdFill();await rdLocal();if(run!==RD.run)return;rdReady();altNote()}
   while(RD.on&&run===RD.run){
     if(RD.i>=RD.list.length){if(RD.loop&&RD.list.length){RD.list=rdNext(RD.list);RD.i=0}else{rdStop('다 들었어요');return}}
     const it=RD.list[RD.i];markReading(it);setMS(it);
     if(ai){
-      if(trState(it)==='wait'){RD.note='음성 준비 중…';paintRd();wake(true);holdOn();await rdLoad(it);if(run!==RD.run)return}
+      if(trState(it)==='wait'){RD.note='음성 준비 중…';paintRd();wake(true);await rdLoad(it);if(run!==RD.run)return}
       const st=trState(it);
       if(st==='ok'){RD.note='';paintRd();await trPlay();if(run!==RD.run)return;continue}
       if(st==='skip'&&RD.list.some(x=>trState(x)==='ok')){RD.i++;continue}
     }
-    holdOff();RD.note=RD.voice==='ai'?'기본 음성':'';paintRd();
+    RD.note=RD.voice==='ai'?'기본 음성':'';paintRd();
     wake(true);
     for(const [t,l] of rdSegs(it)){await utter(t,l);if(run!==RD.run)return;await rdWait(350);if(run!==RD.run)return}
     if(await rdGap(run))return;
@@ -772,10 +794,10 @@ function rdStart(){
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),ai=RD.voice==='ai'&&settings.hasKey;
   try{S.cancel();if(!ai||ios){const p=new SpeechSynthesisUtterance(' ');p.volume=0;S.speak(p)}}catch(e){}
   try{if(ios){AX.src=SILENT;AX.play().catch(()=>{})}if(!ai){AU.src=SILENT;AU.play().catch(()=>{})}}catch(e){}
-  trOff();if(Date.now()>=auOut()){auAlt.forEach(k=>{delete auMem[k]});auAlt.clear()}RD.noAi=false;RD.warned=false;RD.bad.clear();auQuota=false;RD.base=a.slice();RD.list=rdDeal(RD.shuf?rdMix(a):a.slice());RD.i=0;RD.on=true;$('#rd').hidden=false;document.body.classList.add('rding');rdPlay();
+  trOff();RD.noAi=false;RD.warned=false;RD.bad.clear();auQuota=false;RD.base=a.slice();RD.list=rdDeal(RD.shuf?rdMix(a):a.slice());RD.i=0;RD.on=true;$('#rd').hidden=false;document.body.classList.add('rding');dgStart();rdPlay();
 }
 function rdPause(){
-  trDrop();RD.paused=true;if(TR){try{AU.pause()}catch(e){}}else{RD.run++;try{S.cancel()}catch(e){}auHalt();trEnd()}
+  dg('멈춤 '+dgPos());trDrop();RD.paused=true;kaOff();if(TR){try{AU.pause()}catch(e){}}else{RD.run++;try{S.cancel()}catch(e){}auHalt();trEnd()}
   paintRd();wake(false);setMS(undefined,'paused')}
 function rdCut(){RD.run++;try{S.cancel()}catch(e){}trEnd();auHalt()}
 function rdSkip(d){
@@ -786,7 +808,7 @@ function rdSkip(d){
   RD.i=j;rdCut();if(RD.paused){markReading(RD.list[RD.i]);paintRd()}else rdPlay()}
 /* 듣는 중에 목소리를 바꾸면 지금 단어부터 새 목소리로 */
 function rdRevoice(){if(!RD.on)return;rdCut();RD.bad.clear();RD.noAi=false;RD.warned=false;RD.list=rdDeal(RD.list);if(!RD.paused)rdPlay()}
-function rdStop(msg){$('#rdr').hidden=true;$('#rdv').hidden=true;RD.on=false;RD.paused=false;RD.fill++;rdCut();$('#rd').hidden=true;document.body.classList.remove('rding');markReading(null);wake(false);setMS(null,'none');if(msg)toast(msg)}
+function rdStop(msg){$('#rdr').hidden=true;$('#rdv').hidden=true;RD.on=false;RD.paused=false;RD.fill++;dg('끝 '+(msg||'')+' '+dgPos());rdCut();kaOff();$('#rd').hidden=true;document.body.classList.remove('rding');markReading(null);wake(false);setMS(null,'none');if(msg)toast(msg)}
 function filtered(){
   const k=norm(q.value);
   const a=items.filter(it=>cat==='전체'||it.category===cat);
@@ -983,6 +1005,10 @@ function paintSettings(){
   paintVoices();
   const a=$('#sheetlink');if(/^https:\/\//.test(settings.sheetUrl||'')){a.href=settings.sheetUrl;a.hidden=false}
 }
+$('#ver').textContent=VER;
+$('#dgcopy').addEventListener('click',async()=>{if(!dgA)try{dgA=JSON.parse(KV.get('gl-dg')||'[]')}catch(e){dgA=[]}
+  if(!dgA.length){toast('아직 재생 기록이 없어요');return}const x='[재생 기록 v'+VER+']\n'+dgA.join('\n');
+  try{await navigator.clipboard.writeText(x)}catch(e){const a=document.createElement('textarea');a.value=x;setSheet.appendChild(a);a.select();document.execCommand('copy');a.remove()}toast('재생 기록을 복사했어요')});
 function openSet(){paintSettings();setSheet.hidden=false;lockBody();mixCheck()}
 function closeSet(){setSheet.hidden=true;$('#key').value='';pvStop();lockBody()}
 /* AI 목소리 고르기: ▶ 미리듣기(서버가 목소리마다 한 번 만들어 저장한 예시), '고르기'로 바꿈 */
@@ -1225,7 +1251,7 @@ function start(){
   }).catch(e=>{if(!loaded){stat.hidden=false;stat.textContent=errCode(e)==='NO_GAS'?'인터넷 연결을 확인해 주세요.':'앱을 불러오지 못했어요. 새로고침해 주세요.'}});
 }
 render();KV.load().then(()=>{auPrune();accent=KV.get('gl-accent')||'en-US';token=KV.get('gl-token')||'';view=KV.get('gl-view')==='l'?'l':'s';paintView();{const sr=+KV.get('gl-rd-rate');RD.rate=sr>0?RATES.reduce((a,b)=>Math.abs(b-sr)<Math.abs(a-sr)?b:a):1}RD.loop=KV.get('gl-rd-loop')==='1';RD.shuf=KV.get('gl-rd-shuf')==='1';{const sv=parseFloat(KV.get('gl-rd-vol'));RD.vol=sv>=0&&sv<=1?sv:1}RD.chime=KV.get('gl-rd-chime')!=='0';RD.voice=KV.get('gl-rd-voice')==='tts'?'tts':'ai';start()});
-if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!re){re=true;location.reload()}});window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})})}
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!re){re=true;const rl=()=>{if(RD.on||document.body.classList.contains('lock')){setTimeout(rl,3000);return}location.reload()};rl()}});window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})})}
 }
 </script>
 </body>
