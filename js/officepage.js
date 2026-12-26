@@ -5,7 +5,7 @@ const ADS=['부동산뱅크','부동산써브','부동산포스','이실장(매�
 const ALIAS={'이실장':'이실장(매경)','매경부동산':'이실장(매경)','매경':'이실장(매경)'};
 const F={oName:'name',oCeo:'ceo',oReg:'regno',oPh:'phones',oAddr:'addr',oAg:'agents',oAs:'assistants',oDg:'daangn',oSv:'serve',oFos:'fos',oDa:'daara',oBld:'bldKey',oVw:'vwKey'};
 let CO={},CODE='',MODE='',NAVER='';
-/* 관리 화면(admin.html)의 [회사 정보]로 열렸을 때: 고객 사무소의 회사 기준값을 디테일랩이 대신 넣음(2.6.165).
+/* 관리 화면(admin.html)의 [관리 → 회사 정보 대신 넣기]로 열렸을 때: 고객 사무소의 회사 기준값을 디테일랩이 대신 넣음(2.6.165).
    코드는 주소에 싣지 않고 이 브라우저에 잠깐 두었다가 바로 지움. 이 PC(디테일랩·발품)의 회사 기준값·인증키는 절대 채우지 않음 */
 let ADM=null;
 function admTake(){if(new URLSearchParams(location.search).get('admin')!=='1')return null;let a=null;
@@ -67,7 +67,7 @@ $('#chgGo').addEventListener('click',async()=>{const a=$('#c0').value,b=$('#c1')
     document.querySelector('.note').innerHTML='<b>'+String(ADM.name||'고객').replace(/[&<>"]/g,'')+'</b>의 등록증과 직원 명단을 보고 대신 넣는 화면입니다. 저장하면 이 사무소의 모든 PC에 저절로 들어갑니다. 직원 이름·전화번호는 <b>고객 동의를 받은 것만</b> 넣으세요.';
     /* 인증키 칸은 접어 둠 — 디테일랩 키가 자동으로 가므로 보통 비워 둠 */
     const dt=document.createElement('details');dt.className='full';dt.innerHTML='<summary class="sm" style="white-space:nowrap">자기 인증키를 쓰는 사무소만 (보통 비워 둠)</summary>';$('#bxBld').before(dt);$('#bxBld').style.marginTop='10px';$('#bxVw').style.marginTop='14px';dt.append($('#bxBld'),$('#bxVw'));
-    if(!ADM.code){status('관리 화면의 [회사 정보]를 다시 눌러 주세요.',true);return;}
+    if(!ADM.code){status('관리 화면의 [회사 정보 대신 넣기]를 다시 눌러 주세요.',true);return;}
     await load();
     /* 업체 홈 주소 칸은 고른 업체만(값이 있으면 그대로 보임) */
     const HM={oSv:'부동산써브',oFos:'부동산포스',oDa:'산업부동산'};const hm=()=>{for(const [i,n] of Object.entries(HM))$('#'+i).closest('.full').hidden=!$('#'+i).value&&!document.querySelector('.cp[value="'+n+'"]').checked;};

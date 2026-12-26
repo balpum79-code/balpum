@@ -49,10 +49,10 @@ function draw(){
     '<td data-l="상태"><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span></td>'+
     '<td data-l="사용 기한">'+expText(x)+'</td>'+
     '<td data-l="일괄 점검"><span class="'+(x.e.b!==false?'':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span></td>'+
-    '<td class="act">'+(x.code?B('of',i,'회사 정보')+' '+B('ln',i,'안내 복사')+' ':'')+B('mg',i,op?'닫기':'관리')+'</td></tr>'+
+    '<td class="act">'+(x.code?B('ln',i,'안내 글 복사')+' ':'')+B('mg',i,op?'닫기':'관리')+'</td></tr>'+
     '<tr class="sub"'+(op?'':' hidden')+'><td colspan="6"><span class="cv">'+B('ren',i,'이름 바꾸기')+B('tg',i,x.e.on?'사용 정지':'다시 사용')+B('bt',i,x.e.b!==false?'일괄 점검 끄기':'일괄 점검 켜기')+
       '<span class="gap"></span>'+(x.e.exp?B('exinf',i,'무기한으로'):B('ex7',i,'7일 체험으로'))+'<span style="position:relative"><input type="date" data-exp="'+i+'" value="'+H(x.e.exp||'')+'" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0">'+B('exd',i,'기한 날짜 고르기')+'</span>'+
-      '<span class="gap"></span>'+B('del',i,'삭제','del')+'<span class="mut mk">'+H(x.e.t||'')+' 만듦</span></span></td></tr>';}).join('')||'<tr><td colspan="6" class="mut">아직 없습니다.</td></tr>';
+      '<span class="gap"></span>'+(x.code?B('of',i,'회사 정보 대신 넣기'):'')+B('del',i,'삭제','del')+'<span class="mut mk">'+H(x.e.t||'')+' 만듦</span></span></td></tr>';}).join('')||'<tr><td colspan="6" class="mut">아직 없습니다.</td></tr>';
 }
 /* 눌렀다는 표시는 짧게 — 단추 크기가 변하지 않게 */
 function flash(b){const t=b.textContent,w=b.offsetWidth;b.style.minWidth=w+'px';b.textContent='복사됨';setTimeout(()=>{if(b.isConnected){b.textContent=t;b.style.minWidth='';}},1800);}
@@ -88,7 +88,7 @@ $('#rows').addEventListener('change',e=>{const i=e.target.dataset.exp;if(i!=null
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
   const nd=+($('#nExp').value||0);VIEW.unshift({h,e:{on:true,exp:nd?expAdd(nd):'',n:'',c:'',t:licToday(),b:true},name,code}); /* 2.6.31부터 새 코드도 일괄 점검·매일 자동 점검 켜짐(대표 결정 12.14) — 끄려면 관리 화면에서 */draw();dirty();
-  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 저장한 뒤 그 줄의 [회사 정보]로 고객 정보를 넣고, [안내 복사]로 카톡에 보내세요.';
+  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 저장한 뒤 그 줄의 [안내 글 복사]를 눌러 카톡으로 보내세요. 회사 정보는 고객 대표가 직접 넣습니다.';
   $('#nName').value='';$('#nExp').value='';});
 $('#save').addEventListener('click',async()=>{
   const lost=VIEW.filter(x=>x.lost&&(!x.name||!x.code)).length;

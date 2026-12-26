@@ -1,4 +1,4 @@
-/* 시작 링크(start.html#사용코드) — 고객이 링크를 열면 ① 설치 확인 ② 사용 코드 저장(이 브라우저 + 확장 프로그램 설정) ③ 회사 정보·인증키 받기까지 저절로 (2.6.165)
+/* 시작 링크(start.html#사용코드) — 고객이 링크를 열면 ① 설치 확인 ② 사용 코드 저장(이 브라우저 + 확장 프로그램 설정) ③ 인증키 받기까지 저절로. 회사 정보는 고객 대표가 설정에서 한 번 직접 넣음(2.6.167), 그다음 PC부터는 저절로 받음
    코드는 # 뒤에 있어 서버로 가지 않음. 읽은 뒤 주소창에서 지우고, 설치하고 돌아와 새로 불러와도 이어지게 이 탭(sessionStorage)에만 둠 */
 {
 const $=s=>document.querySelector(s);const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -31,11 +31,25 @@ async function connect(code){
   if(!r.ok||(r.state!=='ok'&&r.state!=='offline')){const t=(LIC_TXT[r.state]||LIC_TXT.unknown)(r);step(2,'','<p><b style="color:var(--red)">'+H(t[0])+'</b> 링크를 보낸 곳(디테일랩)에 알려 주세요.</p><p style="margin-top:10px"><button type="button" id="rt">다시 해 보기</button></p>');$('#rt').addEventListener('click',()=>location.reload());return;}
   licSave(code,fresh);licFlag(r);let saved=true;try{await ext('setLicense',{code},6000);}catch(e){saved=false;}
   if(!saved){step(2,'','<p><b style="color:var(--red)">검수기 설정에 저장하지 못했습니다.</b> 이 화면을 새로고침해 주세요.</p><p style="margin-top:10px"><button type="button" id="rt">새로고침</button></p>');$('#rt').addEventListener('click',()=>location.reload());return;}
-  const name=String(fresh.name||'').trim();const bk=!!(fresh.bldKey||LS.get('bldKey','')||((LS.get('bldLic',null)||{}).k));const vk=!!(fresh.vwKey||LS.get('vwKey','')||((LS.get('vwLic',null)||{}).k));
-  const li=(ok,y,n)=>'<li>'+(ok?'<b style="color:#1d8a4e">✓</b> '+y:'<b style="color:var(--amb)">!</b> '+n)+'</li>';
-  step(2,name?'done':'','<ul class="chk">'+li(!!name,'사무소: <b>'+H(name)+'</b>','회사 정보가 아직 없습니다. 링크를 보낸 곳(디테일랩)에 알려 주세요.')+(bk?li(1,'건축물대장 자동 대조'):'')+(vk?li(1,'위반건축물 자동 확인'):'')+'</ul>');
+  /* 저장소에 회사 정보가 있는지: 정말 아직 안 넣은 것(none)과 불러오지 못한 것(err)을 가름 — 이미 넣은 사무소에 또 넣으라고 하지 않게.
+     old: 코드 없이 쓰던 PC에 넣어 둔 회사 정보(무료 기간 사용자) — 설정에 그대로 남아 있어 확인하고 저장만 하면 됨 */
+  let name=String(fresh.name||'').trim(),miss='';const old=(!had||had===code)?String(co.name||'').trim():'';
+  if(!fresh._office&&typeof officeGet==='function'&&(typeof officeOn!=='function'||officeOn())){const o=await officeGet(code,10000);if(o.data&&o.data.name)name=String(o.data.name).trim();else if(o.none){miss='none';name='';}else if(!name)miss='err';}
+  const bk=!!(fresh.bldKey||LS.get('bldKey','')||((LS.get('bldLic',null)||{}).k));const vk=!!(fresh.vwKey||LS.get('vwKey','')||((LS.get('vwLic',null)||{}).k));
+  const lk0=miss==='none'?await getLockState():null;
+  const li=t=>'<li><b style="color:#1d8a4e">✓</b> '+t+'</li>';
+  step(2,name?'done':'','<ul class="chk">'+(name?li('사무소: <b>'+H(name)+'</b>'):li('사용 코드'))+(bk?li('건축물대장 자동 대조'):'')+(vk?li('위반건축물 자동 확인'):'')+'</ul>'
+    +(name?'':miss==='err'?'<p><b style="color:var(--red)">회사 정보를 불러오지 못했습니다.</b> 인터넷 연결을 확인하고 다시 해 보세요.</p><p style="margin-top:10px"><button type="button" id="rt">다시 해 보기</button></p>'
+    /* 회사 정보는 고객 대표가 직접 넣음(2.6.167, 대표 12.26 "그들이 직접 넣는게 좋은거 같은데") — 설정 한 화면에서 비밀번호 정하기 + 회사 기준값 저장 */
+    :'<div class="box" id="coBox"><b>대표님만 한 번 — 회사 정보 넣기</b><ol style="margin:10px 0 0;padding-left:20px;line-height:1.8"><li>아래 단추를 누르면 설정 화면이 열립니다.</li>'+(lk0&&lk0.locked?'<li><b style="font-size:inherit">대표 비밀번호</b>를 넣고 <b style="font-size:inherit">잠금 해제</b>를 누릅니다.</li>':'<li><b style="font-size:inherit">새 비밀번호</b>와 <b style="font-size:inherit">한 번 더</b>에 앞으로 쓸 숫자(4~12자리)를 넣고 <b style="font-size:inherit">비밀번호 정하기</b>를 누릅니다.</li>')+(old?'<li>이 PC에 넣어 둔 <b style="font-size:inherit">'+H(old)+'</b> 정보가 그대로 있습니다. 맞는지 보고 <b style="font-size:inherit">모든 PC에 저장</b>을 누릅니다.</li>':'<li><b style="font-size:inherit">회사 기준값</b> 칸을 등록증대로 채우고 <b style="font-size:inherit">모든 PC에 저장</b>을 누릅니다.</li>')+'<li>이 화면으로 돌아오면 저절로 이어집니다.</li></ol><button type="button" class="big" id="co">회사 정보 넣기</button><p class="sm mut" style="margin-top:12px">직원은 넣지 않아도 됩니다. 대표님이 저장하면 직원 PC에도 저절로 들어옵니다.</p></div>'));
+  if($('#rt'))$('#rt').addEventListener('click',()=>location.reload());
+  if($('#co'))$('#co').addEventListener('click',()=>{let left=false;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')left=true;else if(left)location.reload();});openOptions();});
+  /* 일괄 점검 안내: 이 PC에 대표 비밀번호가 있으면 바로 열기, 없으면(직원 PC·대표의 다른 PC) 한 번 정하는 법 */
+  const lk=name&&r.batch?await getLockState():null;
   step(3,'','<p>네이버 매물번호나 매물 링크를 넣고 검수하세요.</p><form id="go" class="row" style="margin-top:12px;gap:8px"><input id="gn" placeholder="네이버 매물번호 또는 매물 링크" style="flex:1;min-width:14em;min-height:54px;font-size:17px"><button class="pri" style="min-height:54px;padding:0 24px;font-size:17px">검수</button></form>'
-    +'<div class="box"><b>다음부터는</b><p>크롬 오른쪽 위 퍼즐 모양을 누르고 "부동산 매물광고 검수기" 옆의 핀을 눌러 두세요. 검수기 아이콘을 누르면 바로 쓸 수 있습니다.</p>'+(r.batch?'<p style="margin-top:10px"><b style="font-size:15px">대표만</b> — 매물 전체를 한 번에 점검하려면 <button type="button" class="x" id="op" style="white-space:nowrap">설정 열기</button>를 누르고, 받은 대표 비밀번호를 <b style="font-size:15px">새 비밀번호</b>와 <b style="font-size:15px">한 번 더</b> 칸에 똑같이 넣은 뒤 <b style="font-size:15px">비밀번호 정하기</b>를 누르세요. 한 번만 하면 됩니다.</p>':'')+'</div>');
+    +'<div class="box"><b>다음부터는</b><p>크롬 오른쪽 위 퍼즐 모양을 누르고 "부동산 매물광고 검수기" 옆의 핀을 눌러 두세요. 검수기 아이콘을 누르면 바로 쓸 수 있습니다.</p>'
+    +(lk?(lk.locked?'<p style="margin-top:10px"><b style="font-size:15px">대표만</b> — 매물 전체를 한 번에 점검하려면 <a href="batch.html">일괄 점검</a>을 여세요.</p>'
+      :'<p style="margin-top:10px"><b style="font-size:15px">대표만</b> — 이 PC에서 매물 전체를 한 번에 점검하려면 <button type="button" class="x" id="op" style="white-space:nowrap">설정 열기</button>를 누르고, 대표 비밀번호를 <b style="font-size:15px">새 비밀번호</b>와 <b style="font-size:15px">한 번 더</b> 칸에 똑같이 넣은 뒤 <b style="font-size:15px">비밀번호 정하기</b>를 누르세요.</p>'):'')+'</div>');
   $('#go').addEventListener('submit',e=>{e.preventDefault();const v=$('#gn').value.trim();if(!v){$('#gn').focus();return;}const u=new URL('./',location.href);if(/^\d{8,12}$/.test(v))u.searchParams.set('no',v);else u.searchParams.set('url',v);location.href=u.href;});
   if($('#op'))$('#op').addEventListener('click',()=>openOptions());
 }

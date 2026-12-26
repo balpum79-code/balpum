@@ -36,7 +36,7 @@ const licKeepKeys=e=>{const o={};for(const k of ['d','v','s'])if(e&&e[k])o[k]=e[
 /* 고객에게 보내는 시작 링크·안내 글(2.6.165). 코드는 # 뒤에 — 서버로 전송되지 않음 */
 const LIC_SITE='https://balpum79-code.github.io/balpum/';
 const licStartUrl=code=>LIC_SITE+'start.html#'+licNorm(code);
-function licStartText(name,code,pin){return ['[부동산 매물광고 검수기]'+(name?' '+name:'')+' 시작 안내','','1. PC에서 크롬으로 아래 링크를 엽니다.',licStartUrl(code),'2. 화면에 나오는 대로 [크롬 웹 스토어에서 설치]를 누르면 끝입니다.','','· 휴대폰이 아니라 PC에서 열어 주세요.','· 직원 PC도 같은 링크를 열면 됩니다. 직원에게는 링크만 보내세요.',pin?'· 대표 비밀번호: '+pin+' (일괄 점검과 회사 정보를 바꿀 때 대표만 씁니다)':null,'· 이 링크는 이 사무소 전용입니다. 다른 사무소에 보내지 마세요.','','문의: 카카오톡 채널 "디테일랩" https://pf.kakao.com/_BxlxgxmX'].filter(l=>l!=null).join('\n');}
+function licStartText(name,code,pin){return ['[부동산 매물광고 검수기]'+(name?' '+name:'')+' 시작 안내','','1. PC에서 크롬으로 아래 링크를 엽니다.',licStartUrl(code),'2. [크롬 웹 스토어에서 설치]를 누르고, 설치한 뒤 그 화면으로 돌아옵니다.',pin?null:'3. 대표님만 한 번: [회사 정보 넣기]를 눌러 비밀번호를 정하고 회사 정보를 저장합니다.','','· 휴대폰이 아니라 PC에서 열어 주세요.','· 직원 PC는 같은 링크를 열어 설치만 하면 됩니다. 회사 정보는 저절로 들어갑니다.',pin?'· 대표 비밀번호: '+pin+' (일괄 점검과 회사 정보를 바꿀 때 대표만 씁니다)':null,'· 이 링크는 이 사무소 전용입니다. 다른 사무소에 보내지 마세요.','','문의: 카카오톡 채널 "디테일랩" https://pf.kakao.com/_BxlxgxmX'].filter(l=>l!=null).join('\n');}
 async function licLoad(){try{const r=await fetch('licenses.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 /* → {ok, state:'ok'|'grace'|'offline'|'nocode'|'unknown'|'off'|'expired'|'offline-block', exp, until, batch}
    batch: 이 코드로 일괄 점검을 쓸 수 있는지(관리 화면의 "일괄 점검" 켜기). 예전에 만든 코드(b 칸 없음)는 켜진 것으로 봄. 코드 없이 쓰는 기간에는 일괄 점검 안 됨 */
@@ -61,12 +61,14 @@ async function licCheck(co,codeOverride){
   try{localStorage.setItem(LIC_OK,JSON.stringify({h,at:Date.now(),b:batch}));}catch(x){}
   return {ok:true,state:'ok',exp:e.exp||'',batch};
 }
+/* 코드를 어디서 받는지(2.6.167) — 무료 기간에 코드 없이 쓰던 사람이 연락할 곳을 알 수 있게 */
+const LIC_ASK='코드가 없으면 <a href="https://pf.kakao.com/_BxlxgxmX" target="_blank" rel="noopener" style="white-space:nowrap">카카오톡으로 신청하기</a>';
 const LIC_TXT={
-  grace:r=>['사용 코드를 넣어 주세요.',r.until+'까지는 코드 없이 쓸 수 있고, 그 뒤에는 코드가 있어야 검수할 수 있습니다.'],
-  nocode:()=>['사용 코드가 필요합니다.','대표(관리자)에게 받은 사용 코드를 넣어 주세요.'],
+  grace:r=>[(+r.until.slice(5,7))+'월 '+(+r.until.slice(8,10))+'일까지 무료로 쓸 수 있습니다.','그 뒤에도 쓰려면 사용 코드가 필요합니다. '+LIC_ASK],
+  nocode:()=>['사용 코드가 필요합니다.','받은 코드가 있으면 아래에 넣어 주세요. '+LIC_ASK],
   unknown:()=>['사용 코드가 맞지 않습니다.','코드를 다시 확인하거나 대표(관리자)에게 문의하세요.'],
   off:()=>['이 사무소의 검수기 사용이 중지되었습니다.','다시 쓰려면 대표(관리자)에게 문의하세요.'],
-  expired:r=>['사용 기간이 끝났습니다 ('+r.exp+').','연장하려면 대표(관리자)에게 문의하세요.'],
+  expired:r=>['사용 기간이 끝났습니다 ('+r.exp+').','계속 쓰려면 '+LIC_ASK.replace('코드가 없으면 ','').replace('신청하기','문의하기')+'를 눌러 주세요.'],
   'offline-block':()=>['사용 코드를 확인하지 못했습니다.','인터넷 연결을 확인한 뒤 새로고침해 주세요.'],
 };
 /* 일괄 점검 화면: 일괄 점검이 켜진 사용 코드가 있어야 함. 막아야 하면 true(안내 상자 #lic에 코드 넣는 칸) */
