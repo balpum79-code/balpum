@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>사용 코드 관리 — 부동산 매물광고 검수</title>
-<link rel="stylesheet" href="css/style.css?v=2.6.165">
+<link rel="stylesheet" href="css/style.css?v=2.6.166">
 <link rel="icon" href="icons/admin-192.png">
 <link rel="manifest" href="admin.webmanifest">
 <link rel="apple-touch-icon" href="icons/admin-mask-192.png">
@@ -13,10 +13,21 @@
 <meta name="apple-mobile-web-app-title" content="검수기 관리">
 <style>
 .note{margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pan)}
-table.lic{width:100%;border-collapse:collapse;margin-top:14px}
-table.lic th,table.lic td{border-top:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:middle}
-table.lic th{font-size:13px;color:var(--mut);font-weight:600}
-table.lic th,table.lic td.sm,table.lic td:last-child{white-space:nowrap}
+table.lic{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+table.lic th,table.lic td{border:0;border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:middle;white-space:nowrap}
+table.lic th{font-size:13px;color:var(--mut);font-weight:600;padding:7px 8px}
+/* 사무소마다 한 줄: 이름은 줄바꿈 없이(아주 길면 …), 단추는 작게 */
+table.lic td.nm{font-weight:700;max-width:19em;overflow:hidden;text-overflow:ellipsis}
+table.lic td.act{text-align:right}
+@media (min-width:901px) and (max-width:1100px){table.lic td.nm{max-width:14em}}
+table.lic .sw{min-height:28px;padding:0 9px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:7px;line-height:1}
+table.lic .sw:hover{border-color:var(--ink)}
+table.lic .code{font-size:14px}
+table.lic tr.sub td{border-top:0;padding:0 8px 10px}
+table.lic tr.sub .cv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:var(--pan);border-radius:8px}
+table.lic tr.sub .gap{width:10px}
+table.lic tr.sub .mk{margin-left:auto;font-size:12.5px}
+table.lic .del{color:#c00000}
 /* 1. 연결 설정: 연결되면 접힘(2.6.71) */
 #setupBox>summary.setsum{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:20px}
 #setupBox>summary.setsum::-webkit-details-marker{display:none}
@@ -34,24 +45,20 @@ table.lic th,table.lic td.sm,table.lic td:last-child{white-space:nowrap}
 .hint{margin:6px 0 0}
 p,li{word-break:keep-all}
 .form2>div:has(> button),.form2 .row{align-self:start;padding-top:26px}
-/* 휴대폰: 표를 사무소별 카드로(항목 이름은 한 줄) — 2.6.68 */
-@media (max-width:720px){
+/* 휴대폰: 사무소별 카드(항목 이름은 한 줄) — 2.6.68, 2.6.166 */
+@media (max-width:900px){
  table.lic thead{display:none}
  table.lic,table.lic tbody,table.lic tr,table.lic td{display:block;width:auto}
- table.lic tr{border:1px solid var(--line);border-radius:12px;padding:4px 14px 8px;margin-top:12px;background:#fff}
- table.lic td{border-top:0;padding:7px 0;display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;white-space:normal!important}
- table.lic td[data-l]::before{content:attr(data-l);flex:0 0 5.6em;color:var(--mut);font-size:13px;font-weight:600;white-space:nowrap;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;letter-spacing:0}
- table.lic td>.cv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex:1;min-width:0}
- table.lic .cv>span{white-space:nowrap}
- table.lic td:first-child{font-weight:700;font-size:16px;border-bottom:1px solid var(--line);padding:10px 0 9px;margin-bottom:2px}
- table.lic td:last-child{justify-content:flex-end;padding-top:4px}
- table.lic td:last-child,table.lic td[colspan]{border:0}
- table.lic .sw{min-height:34px;padding:0 10px}
-}
-@media (max-width:300px){
- table.lic td[data-l]{display:block}
- table.lic td[data-l]::before{display:block;margin-bottom:4px}
- table.lic td>.cv{display:flex}
+ table.lic tr[hidden]{display:none}
+ table.lic tr:not(.sub){border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px}
+ table.lic td{border-top:0;padding:3px 0;display:flex;align-items:center;gap:8px}
+ table.lic td[data-l]::before{content:attr(data-l);flex:0 0 5.2em;color:var(--mut);font-size:13px;font-weight:600;white-space:nowrap;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;letter-spacing:0}
+ table.lic td.nm{display:block;max-width:none;font-size:16px;padding-bottom:6px}
+ table.lic td.act{padding-top:8px}
+ table.lic .sw{min-height:34px;padding:0 11px;font-size:14px}
+ table.lic tr.sub td{padding:6px 0 0;display:block}
+ table.lic tr.sub .gap{display:none}
+ table.lic tr.sub .mk{margin-left:0;width:100%}
 }
 .form2 label{overflow:hidden;text-overflow:ellipsis}
 </style>
@@ -104,13 +111,13 @@ p,li{word-break:keep-all}
   <section id="main" hidden>
     <h2 style="margin-top:26px">2. 사무소별 사용 코드</h2>
     <details class="note sm" style="line-height:1.8"><summary><b>이렇게 쓰세요</b></summary>
-      · <b>새 사무소에 팔 때:</b> ① 아래 "새 사무소 추가"에 이름 → 코드 만들기 → <b>변경 저장</b> ② 그 줄의 <b>회사 정보 넣기</b>로 고객 정보를 대신 넣기 ③ 저장 뒤 나오는 <b>안내 글 복사</b>를 카톡으로 보내기. 고객은 링크를 열어 설치만 하면 됩니다.<br>
-      · <b>무료 체험으로 줄 때:</b> "새 사무소 추가"에서 사용 기한을 <b>7일 무료 체험</b>으로 고르고 코드 만들기 → <b>변경 저장</b>. 기한이 지나면 그 사무소 검수가 저절로 막힙니다. 계속 쓰면 그 줄 <b>무기한</b>, 안 쓰면 <b>삭제</b> → <b>변경 저장</b>.<br>
-      · <b>입금이 안 되면:</b> 그 줄의 <b>정지</b> → <b>변경 저장</b>. 10분쯤 뒤 그 사무소의 모든 PC에서 검수가 막힙니다. 다시 열 때는 <b>재개</b> → <b>변경 저장</b>.<br>
-      · <b>일괄 점검:</b> 새로 만든 코드는 <b>켜짐</b>(일괄 점검·매일 자동 점검 가능)입니다. 일괄 점검을 쓰지 않을 사무소 줄만 <b>끄기</b> → <b>변경 저장</b>.<br>
+      · <b>새 사무소에 팔 때:</b> ① 아래 "새 사무소 추가"에 이름 → 코드 만들기 → <b>변경 저장</b> ② 그 줄의 <b>회사 정보</b>로 고객 정보를 대신 넣기 ③ 저장 뒤 나오는 <b>안내 글 복사</b>를 카톡으로 보내기. 고객은 링크를 열어 설치만 하면 됩니다.<br>
+      · <b>무료 체험으로 줄 때:</b> "새 사무소 추가"에서 사용 기한을 <b>7일 무료 체험</b>으로 고르고 코드 만들기 → <b>변경 저장</b>. 기한이 지나면 그 사무소 검수가 저절로 막힙니다. 계속 쓰면 그 줄 <b>관리</b> → <b>무기한으로</b>, 안 쓰면 <b>관리</b> → <b>삭제</b> → <b>변경 저장</b>.<br>
+      · <b>입금이 안 되면:</b> 그 줄의 <b>관리</b> → <b>사용 정지</b> → <b>변경 저장</b>. 10분쯤 뒤 그 사무소의 모든 PC에서 검수가 막힙니다. 다시 열 때는 <b>관리</b> → <b>다시 사용</b> → <b>변경 저장</b>.<br>
+      · <b>일괄 점검:</b> 새로 만든 코드는 <b>켜짐</b>(일괄 점검·매일 자동 점검 가능)입니다. 일괄 점검을 쓰지 않을 사무소만 <b>관리</b> → <b>일괄 점검 끄기</b> → <b>변경 저장</b>.<br>
       · 무엇을 바꾸든 마지막에 <b>변경 저장</b>을 눌러야 반영됩니다.
     </details>
-    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th style="white-space:nowrap">사용 기한</th><th style="white-space:nowrap">일괄 점검</th><th>만든 날</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table class="lic"><thead><tr><th>사무소</th><th>사용 코드</th><th>상태</th><th>사용 기한</th><th>일괄 점검</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     <details id="svcBox" style="margin-top:18px"><summary style="font-size:16px;white-space:nowrap">고객에게 내려줄 인증키 <span id="svcState" class="sm mut" style="font-weight:400"></span></summary>
       <p class="sm" style="margin:8px 0 0">여기에 한 번 넣으면 사용 중인 모든 사무소가 인증키를 따로 받지 않아도 건축물대장·위반건축물을 자동으로 대조합니다. 자기 키를 이미 넣은 사무소는 그 키를 그대로 씁니다. 키는 사무소마다 그 사무소 코드로 잠가 저장합니다.</p>
       <div class="form2" id="svc"></div>
@@ -127,8 +134,8 @@ p,li{word-break:keep-all}
     <p style="margin-top:18px"><button type="button" id="save" class="pri">변경 저장</button> <span id="saveMsg" class="sm"></span></p>
   </section>
 </div></main>
-<script src="js/bridge.js?v=2.6.165"></script>
-<script src="js/license.js?v=2.6.165"></script>
-<script src="js/admin.js?v=2.6.165"></script>
+<script src="js/bridge.js?v=2.6.166"></script>
+<script src="js/license.js?v=2.6.166"></script>
+<script src="js/admin.js?v=2.6.166"></script>
 </body>
 </html>

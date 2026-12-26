@@ -37,28 +37,34 @@ async function unlock(pass){   // 돌려주는 값: 풀지 못한 사무소 수
 }
 /* 사용 기한(exp, 'YYYY-MM-DD', 그날까지 사용 가능 — license.js: today>exp면 막힘). 2.3.4에서 뺐다가 2.6.67에 다시 넣음(대표 요청 12.16: 무료 체험 후 계속 쓰면 무기한, 아니면 삭제) */
 const expAdd=n=>{const d=new Date(Date.now()+9*3600*1000);d.setUTCDate(d.getUTCDate()+n-1);return d.toISOString().slice(0,10);};
-function expCell(x,i){const ex=x.e.exp||'';const pick='<input type="date" data-exp="'+i+'" value="'+H(ex)+'" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0"><button type="button" class="sw" data-exd="'+i+'">날짜</button>';
-  if(!ex)return '<span class="on">무기한</span> <button type="button" class="sw" data-ex7="'+i+'">7일 체험</button> '+pick;
+function expText(x){const ex=x.e.exp||'';if(!ex)return '무기한';
   const left=Math.round((Date.parse(ex)-Date.parse(licToday()))/864e5)+1;
-  const st=left<=0?'<span class="offs">기한 끝남</span>':'<span'+(left<=3?' style="color:var(--amb,#b45309);font-weight:700"':'')+'>'+H(ex.slice(0,4)===licToday().slice(0,4)?ex.slice(5).replace('-','.'):ex.replace(/-/g,'.'))+'까지 · '+left+'일</span>';
-  return st+' <button type="button" class="sw" data-exinf="'+i+'">무기한</button> '+pick;}
+  return left<=0?'<span class="offs">기한 끝남</span>':'<span'+(left<=3?' style="color:var(--amb,#b45309);font-weight:700"':'')+'>'+H(ex.slice(0,4)===licToday().slice(0,4)?ex.slice(5).replace('-','.'):ex.slice(2).replace(/-/g,'.'))+'까지 · '+left+'일</span>';}
+/* 사무소마다 한 줄(2.6.166, 대표 12.26 "버튼들이 너무 크니까 지저분하잖아"): 자주 쓰는 것만 보이고 나머지는 [관리]를 누르면 바로 아래 줄에 */
+let OPENH='';
 function draw(){
-  $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
-    '<td class="code" data-l="사용 코드"><span class="cv">'+(x.code?'<span style="white-space:nowrap">'+H(x.code)+'</span> <button type="button" class="sw" data-cp="'+i+'">복사</button> <button type="button" class="sw" data-ln="'+i+'">시작 안내 복사</button> <button type="button" class="sw" data-of="'+i+'">회사 정보 넣기</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</span></td>'+
-    '<td data-l="상태"><span class="cv"><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></span></td>'+
-    '<td data-l="사용 기한" style="white-space:nowrap;position:relative"><span class="cv">'+expCell(x,i)+'</span></td>'+
-    '<td data-l="일괄 점검"><span class="cv"><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></span></td>'+
-    '<td class="sm" data-l="만든 날"><span class="cv">'+H(x.e.t||'')+'</span></td>'+
-    '<td><button type="button" class="sw x" data-del="'+i+'">삭제</button></td></tr>').join('')||'<tr><td colspan="7" class="mut">아직 없습니다.</td></tr>';
+  const B=(k,i,t,c)=>'<button type="button" class="sw'+(c?' '+c:'')+'" data-'+k+'="'+i+'">'+t+'</button>';
+  $('#rows').innerHTML=VIEW.map((x,i)=>{const op=OPENH===x.h;return '<tr'+(op?' class="op"':'')+'><td class="nm"'+(x.name?' title="'+H(x.name)+'"':'')+'>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+'</td>'+
+    '<td class="code" data-l="사용 코드"><span class="cv">'+(x.code?'<span>'+H(x.code)+'</span> '+B('cp',i,'복사'):B('setc',i,'코드 넣어 두기'))+'</span></td>'+
+    '<td data-l="상태"><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span></td>'+
+    '<td data-l="사용 기한">'+expText(x)+'</td>'+
+    '<td data-l="일괄 점검"><span class="'+(x.e.b!==false?'':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span></td>'+
+    '<td class="act">'+(x.code?B('of',i,'회사 정보')+' '+B('ln',i,'안내 복사')+' ':'')+B('mg',i,op?'닫기':'관리')+'</td></tr>'+
+    '<tr class="sub"'+(op?'':' hidden')+'><td colspan="6"><span class="cv">'+B('ren',i,'이름 바꾸기')+B('tg',i,x.e.on?'사용 정지':'다시 사용')+B('bt',i,x.e.b!==false?'일괄 점검 끄기':'일괄 점검 켜기')+
+      '<span class="gap"></span>'+(x.e.exp?B('exinf',i,'무기한으로'):B('ex7',i,'7일 체험으로'))+'<span style="position:relative"><input type="date" data-exp="'+i+'" value="'+H(x.e.exp||'')+'" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0">'+B('exd',i,'기한 날짜 고르기')+'</span>'+
+      '<span class="gap"></span>'+B('del',i,'삭제','del')+'<span class="mut mk">'+H(x.e.t||'')+' 만듦</span></span></td></tr>';}).join('')||'<tr><td colspan="6" class="mut">아직 없습니다.</td></tr>';
 }
+/* 눌렀다는 표시는 짧게 — 단추 크기가 변하지 않게 */
+function flash(b){const t=b.textContent,w=b.offsetWidth;b.style.minWidth=w+'px';b.textContent='복사됨';setTimeout(()=>{if(b.isConnected){b.textContent=t;b.style.minWidth='';}},1800);}
 $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.tg!=null){const x=VIEW[+b.dataset.tg];x.e.on=!x.e.on;draw();dirty();}
+  if(b.dataset.mg!=null){const h=VIEW[+b.dataset.mg].h;OPENH=OPENH===h?'':h;draw();}
+  else if(b.dataset.tg!=null){const x=VIEW[+b.dataset.tg];x.e.on=!x.e.on;draw();dirty();}
   else if(b.dataset.bt!=null){const x=VIEW[+b.dataset.bt];x.e.b=x.e.b===false;draw();dirty();}
   else if(b.dataset.ex7!=null){VIEW[+b.dataset.ex7].e.exp=expAdd(7);draw();dirty();}
   else if(b.dataset.exinf!=null){VIEW[+b.dataset.exinf].e.exp='';draw();dirty();}
   else if(b.dataset.exd!=null){const inp=b.parentElement.querySelector('input[data-exp]');try{inp.showPicker();}catch(_){const v=prompt('사용 기한 (예: 2026-12-31, 비우면 무기한)',VIEW[+b.dataset.exd].e.exp||'');if(v!=null){const t=v.trim().replace(/[./]/g,'-');if(!t||/^\d{4}-\d{2}-\d{2}$/.test(t)){VIEW[+b.dataset.exd].e.exp=t;draw();dirty();}}}}
-  else if(b.dataset.cp!=null){try{await navigator.clipboard.writeText(VIEW[+b.dataset.cp].code);b.textContent='복사됨';}catch(x){}}
-  else if(b.dataset.ln!=null){const x=VIEW[+b.dataset.ln];if(!L.keys[x.h]){alert('먼저 "변경 저장"을 눌러 주세요. 저장해야 이 코드를 쓸 수 있습니다.');return;}try{await navigator.clipboard.writeText(licStartText(x.name,x.code));b.textContent='복사됨 — 카톡에 붙여넣기';}catch(_){prompt('아래 글을 복사하세요',licStartText(x.name,x.code));}}
+  else if(b.dataset.cp!=null){try{await navigator.clipboard.writeText(VIEW[+b.dataset.cp].code);flash(b);}catch(x){}}
+  else if(b.dataset.ln!=null){const x=VIEW[+b.dataset.ln];if(!L.keys[x.h]){alert('먼저 "변경 저장"을 눌러 주세요. 저장해야 이 코드를 쓸 수 있습니다.');return;}try{await navigator.clipboard.writeText(licStartText(x.name,x.code));flash(b);}catch(_){prompt('아래 글을 복사하세요',licStartText(x.name,x.code));}}
   else if(b.dataset.of!=null){const x=VIEW[+b.dataset.of];if(!L.keys[x.h]){alert('먼저 "변경 저장"을 눌러 주세요. 저장한 뒤에 회사 정보를 넣을 수 있습니다.');return;}try{localStorage.setItem('balpum.adminOffice',JSON.stringify({code:x.code,name:x.name||'',at:Date.now()}));}catch(_){}window.open('office.html?admin=1','_blank');}
   else if(b.dataset.setc!=null){const x=VIEW[+b.dataset.setc];const v=prompt('이 줄의 사용 코드를 넣으면 관리 화면에 보관됩니다 (맞는 코드인지 확인합니다)','');if(v!=null&&licNorm(v)){if(await licHash(v)===x.h){x.code=licNorm(v);draw();dirty();}else alert('이 줄의 코드와 다릅니다.');}}
   else if(b.dataset.ren!=null){const x=VIEW[+b.dataset.ren];const v=prompt('사무소 이름',x.name||'');if(v!=null){x.name=v.trim();draw();dirty();}}
@@ -82,7 +88,7 @@ $('#rows').addEventListener('change',e=>{const i=e.target.dataset.exp;if(i!=null
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
   const nd=+($('#nExp').value||0);VIEW.unshift({h,e:{on:true,exp:nd?expAdd(nd):'',n:'',c:'',t:licToday(),b:true},name,code}); /* 2.6.31부터 새 코드도 일괄 점검·매일 자동 점검 켜짐(대표 결정 12.14) — 끄려면 관리 화면에서 */draw();dirty();
-  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 저장한 뒤 그 줄의 [회사 정보 넣기]로 고객 정보를 넣고, [시작 안내 복사]로 카톡에 보내세요.';
+  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 저장한 뒤 그 줄의 [회사 정보]로 고객 정보를 넣고, [안내 복사]로 카톡에 보내세요.';
   $('#nName').value='';$('#nExp').value='';});
 $('#save').addEventListener('click',async()=>{
   const lost=VIEW.filter(x=>x.lost&&(!x.name||!x.code)).length;
