@@ -7,7 +7,7 @@ const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const REPO='balpum79-code/balpum',PATH='licenses.json',API='https://api.github.com/repos/'+REPO+'/contents/'+PATH;
 const VAR='BALPUM_ADMIN_PASS',VAPI='https://api.github.com/repos/'+REPO+'/actions/variables';
 const K_TOK='balpum.admin.tok',K_PASS='balpum.admin.pass';
-let TOK='',PASS='',L=null,SHA='',KEY=null,VIEW=[],BAD=0,KEPT='',VST='';
+let TOK='',PASS='',L=null,SHA='',KEY=null,VIEW=[],BAD=0,KEPT='',VST='',SVC={bld:'',vw:'',s:0},SVCLOST=false;
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s);};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const utf8b64=s=>b64e(new TextEncoder().encode(s));
@@ -31,6 +31,8 @@ async function unlock(pass){   // 돌려주는 값: 풀지 못한 사무소 수
   VIEW=[];let bad=0;
   for(const [h,e] of Object.entries(L.keys)){const n=await decS(e.n),c=await decS(e.c);const lost=(e.n&&n===null)||(e.c&&c===null);if(lost)bad++;VIEW.push({h,e,name:n||'',code:c||'',lost});}
   VIEW.sort((a,b)=>String(b.e.t||'').localeCompare(String(a.e.t||'')));
+  /* 고객에게 내려줄 인증키(2.6.165): licenses.json의 svc — 관리 비밀번호로 잠가 보관 */
+  SVC={bld:'',vw:'',s:0};SVCLOST=false;if(L.svc){const t=await decS(L.svc.k);if(t==null)SVCLOST=true;else{try{const o=JSON.parse(t||'{}');SVC={bld:o.bld||'',vw:o.vw||'',s:+L.svc.s||1};}catch(e){SVCLOST=true;}}}
   return bad;
 }
 /* 사용 기한(exp, 'YYYY-MM-DD', 그날까지 사용 가능 — license.js: today>exp면 막힘). 2.3.4에서 뺐다가 2.6.67에 다시 넣음(대표 요청 12.16: 무료 체험 후 계속 쓰면 무기한, 아니면 삭제) */
@@ -42,7 +44,7 @@ function expCell(x,i){const ex=x.e.exp||'';const pick='<input type="date" data-e
   return st+' <button type="button" class="sw" data-exinf="'+i+'">무기한</button> '+pick;}
 function draw(){
   $('#rows').innerHTML=VIEW.map((x,i)=>'<tr><td>'+(x.name?H(x.name):'<span class="mut">'+(x.lost?'(비밀번호가 달라 안 보임)':'(이름 없음)')+'</span>')+' <button type="button" class="sw" data-ren="'+i+'">이름</button></td>'+
-    '<td class="code" data-l="사용 코드"><span class="cv">'+(x.code?'<span style="white-space:nowrap">'+H(x.code)+'</span> <button type="button" class="sw" data-cp="'+i+'">복사</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</span></td>'+
+    '<td class="code" data-l="사용 코드"><span class="cv">'+(x.code?'<span style="white-space:nowrap">'+H(x.code)+'</span> <button type="button" class="sw" data-cp="'+i+'">복사</button> <button type="button" class="sw" data-ln="'+i+'">시작 안내 복사</button> <button type="button" class="sw" data-of="'+i+'">회사 정보 넣기</button>':'<button type="button" class="sw" data-setc="'+i+'">코드 넣어 두기</button>')+'</span></td>'+
     '<td data-l="상태"><span class="cv"><span class="'+(x.e.on?'on':'offs')+'">'+(x.e.on?'사용 중':'정지')+'</span> <button type="button" class="sw" data-tg="'+i+'">'+(x.e.on?'정지':'재개')+'</button></span></td>'+
     '<td data-l="사용 기한" style="white-space:nowrap;position:relative"><span class="cv">'+expCell(x,i)+'</span></td>'+
     '<td data-l="일괄 점검"><span class="cv"><span class="'+(x.e.b!==false?'on':'mut')+'">'+(x.e.b!==false?'켜짐':'꺼짐')+'</span> <button type="button" class="sw" data-bt="'+i+'">'+(x.e.b!==false?'끄기':'켜기')+'</button></span></td>'+
@@ -56,27 +58,45 @@ $('#rows').addEventListener('click',async e=>{const b=e.target.closest('button')
   else if(b.dataset.exinf!=null){VIEW[+b.dataset.exinf].e.exp='';draw();dirty();}
   else if(b.dataset.exd!=null){const inp=b.parentElement.querySelector('input[data-exp]');try{inp.showPicker();}catch(_){const v=prompt('사용 기한 (예: 2026-12-31, 비우면 무기한)',VIEW[+b.dataset.exd].e.exp||'');if(v!=null){const t=v.trim().replace(/[./]/g,'-');if(!t||/^\d{4}-\d{2}-\d{2}$/.test(t)){VIEW[+b.dataset.exd].e.exp=t;draw();dirty();}}}}
   else if(b.dataset.cp!=null){try{await navigator.clipboard.writeText(VIEW[+b.dataset.cp].code);b.textContent='복사됨';}catch(x){}}
+  else if(b.dataset.ln!=null){const x=VIEW[+b.dataset.ln];if(!L.keys[x.h]){alert('먼저 "변경 저장"을 눌러 주세요. 저장해야 이 코드를 쓸 수 있습니다.');return;}try{await navigator.clipboard.writeText(licStartText(x.name,x.code));b.textContent='복사됨 — 카톡에 붙여넣기';}catch(_){prompt('아래 글을 복사하세요',licStartText(x.name,x.code));}}
+  else if(b.dataset.of!=null){const x=VIEW[+b.dataset.of];if(!L.keys[x.h]){alert('먼저 "변경 저장"을 눌러 주세요. 저장한 뒤에 회사 정보를 넣을 수 있습니다.');return;}try{localStorage.setItem('balpum.adminOffice',JSON.stringify({code:x.code,name:x.name||'',at:Date.now()}));}catch(_){}window.open('office.html?admin=1','_blank');}
   else if(b.dataset.setc!=null){const x=VIEW[+b.dataset.setc];const v=prompt('이 줄의 사용 코드를 넣으면 관리 화면에 보관됩니다 (맞는 코드인지 확인합니다)','');if(v!=null&&licNorm(v)){if(await licHash(v)===x.h){x.code=licNorm(v);draw();dirty();}else alert('이 줄의 코드와 다릅니다.');}}
   else if(b.dataset.ren!=null){const x=VIEW[+b.dataset.ren];const v=prompt('사무소 이름',x.name||'');if(v!=null){x.name=v.trim();draw();dirty();}}
   else if(b.dataset.del!=null){const x=VIEW[+b.dataset.del];if(confirm((x.name||'이 코드')+'를 목록에서 지울까요? 지우면 그 코드는 바로 쓸 수 없게 됩니다.')){VIEW.splice(+b.dataset.del,1);draw();dirty();}}
 });
+/* 고객에게 내려줄 인증키 — 한 번 넣으면 모든 사무소(사용 중인 줄)에 자동으로 감. 넣은 값은 접어서 보여 줌 */
+function drawSvc(){const box=$('#svc');if(!box)return;const f=(k,id,n,ph)=>SVC[k]?'<div><label>'+n+'</label><div class="row" style="padding-top:0;gap:8px;min-height:44px"><span class="on" style="white-space:nowrap">✓ 넣어 둠 (끝 4자리 '+H(SVC[k].slice(-4))+')</span><button type="button" class="sw" data-sx="'+k+'">지우기</button></div></div>':'<div><label for="'+id+'">'+n+'</label><input id="'+id+'" type="password" autocomplete="off" placeholder="'+ph+'"></div>';
+  box.innerHTML=SVCLOST?'<p class="offs">관리 비밀번호가 달라 넣어 둔 인증키를 열지 못했습니다.</p>':f('bld','svB','건축물대장 인증키','공공데이터포털 일반 인증키')+f('vw','svV','브이월드 인증키','예: 1A2B3C4D-…');
+  const need=!SVCLOST&&(!SVC.bld||!SVC.vw);$('#svcBtn').hidden=!need;$('#svcBox').open=need;$('#svcState').innerHTML=need?'(한 번만 넣으면 됩니다)':SVCLOST?'':'<span class="on">✓ 모든 고객에게 자동으로 들어감</span>';}
+$('#svcGet').addEventListener('click',()=>{const g=(k,d)=>{try{const v=localStorage.getItem('balpum.'+k);return v?JSON.parse(v):d;}catch(e){return d;}};const of=((g('office',null)||{}).data)||{};
+  const b=String(of.bldKey||g('bldKey','')||'').trim(),v=String(g('vwKey','')||of.vwKey||'').trim();let n=0;if($('#svB')&&b){$('#svB').value=b;n++;}if($('#svV')&&v){$('#svV').value=v;n++;}
+  $('#svcMsg').textContent=n?'이 PC에서 쓰는 키를 불러왔습니다. "넣기"를 누르세요.':'이 PC에 저장된 키가 없습니다. 직접 붙여넣어 주세요.';});
+$('#svcSet').addEventListener('click',()=>{const b=($('#svB')?$('#svB').value:'').trim().replace(/\s+/g,''),v=($('#svV')?$('#svV').value:'').trim().toUpperCase();
+  if(!b&&!v){$('#svcMsg').textContent='인증키를 넣어 주세요.';return;}
+  if(b&&b.length<20){$('#svcMsg').textContent='건축물대장 인증키가 너무 짧습니다. 다시 확인해 주세요.';return;}
+  if(v&&!/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(v)){$('#svcMsg').textContent='브이월드 인증키 모양(1A2B3C4D-…)이 아닙니다. 다시 확인해 주세요.';return;}
+  if(b)SVC.bld=b;if(v)SVC.vw=v;SVC.s=(+SVC.s||0)+1;drawSvc();$('#svcMsg').textContent='넣었습니다. 아래 "변경 저장"을 눌러야 고객에게 들어갑니다.';dirty();});
+$('#svc').addEventListener('click',e=>{const b=e.target.closest('button[data-sx]');if(!b)return;if(!confirm('지우면 이 키를 받아 쓰던 고객들의 자동 대조가 멈춥니다. 지울까요?'))return;SVC[b.dataset.sx]='';SVC.s=(+SVC.s||0)+1;drawSvc();dirty();});
 function dirty(){$('#saveMsg').textContent='저장하지 않은 변경이 있습니다.';}
 $('#rows').addEventListener('change',e=>{const i=e.target.dataset.exp;if(i!=null){VIEW[+i].e.exp=e.target.value||'';draw();dirty();}});
 $('#add').addEventListener('click',async()=>{const name=$('#nName').value.trim();if(!name){$('#nName').focus();return;}
   const code=newCode();const h=await licHash(code);
   const nd=+($('#nExp').value||0);VIEW.unshift({h,e:{on:true,exp:nd?expAdd(nd):'',n:'',c:'',t:licToday(),b:true},name,code}); /* 2.6.31부터 새 코드도 일괄 점검·매일 자동 점검 켜짐(대표 결정 12.14) — 끄려면 관리 화면에서 */draw();dirty();
-  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 이 코드를 그 사무소 대표에게 전달하세요.';
+  $('#newCode').hidden=false;$('#newCode').innerHTML='<b>'+H(name)+'</b> 사용 코드: <span class="code" style="font-size:18px">'+H(code)+'</span>'+(nd?' ('+H(expAdd(nd).replace(/-/g,'.'))+'까지 '+nd+'일)':' (무기한)')+' — "변경 저장"을 눌러야 쓸 수 있습니다. 저장한 뒤 그 줄의 [회사 정보 넣기]로 고객 정보를 넣고, [시작 안내 복사]로 카톡에 보내세요.';
   $('#nName').value='';$('#nExp').value='';});
 $('#save').addEventListener('click',async()=>{
   const lost=VIEW.filter(x=>x.lost&&(!x.name||!x.code)).length;
   if(lost&&!confirm('관리 비밀번호가 달라 이름·코드를 풀지 못한 사무소가 '+lost+'곳 있습니다. 이대로 저장하면 그 사무소들의 이름·코드는 지워집니다(정지·재개 상태는 그대로). 계속할까요?'))return;
   $('#save').disabled=true;$('#saveMsg').textContent='저장하는 중…';
   try{
-    const keys={};for(const x of VIEW){const k={on:!!x.e.on,b:x.e.b!==false,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};keys[x.h]=k;}
-    const out={v:1,graceUntil:L.graceUntil||'',kdf:L.kdf,keys};
+    const keys={};for(const x of VIEW){const k={on:!!x.e.on,b:x.e.b!==false,exp:x.e.exp||'',n:await encS(x.name),c:await encS(x.code),t:x.e.t||licToday()};
+      /* 정지한 사무소에는 키를 주지 않음. 관리 비밀번호가 달라 키를 못 연 상태면 있던 줄을 그대로 둠 */
+      Object.assign(k,SVCLOST?licKeepKeys(x.e):k.on?await licRowKeys(x.e,x.code,SVC):{});keys[x.h]=k;}
+    const out={v:1,graceUntil:L.graceUntil||'',kdf:L.kdf,keys};if(SVCLOST)out.svc=L.svc;else if(SVC.s)out.svc={s:SVC.s,k:await encS(JSON.stringify({bld:SVC.bld,vw:SVC.vw}))};
     const body={message:'사용 코드 변경 (관리 화면)',content:utf8b64(JSON.stringify(out,null,1)+'\n'),sha:SHA,branch:'main'};
     const r=await gh('PUT',body);SHA=r.content&&r.content.sha||SHA;L=out;
     for(const x of VIEW){x.e=L.keys[x.h];x.lost=false;}
+    drawSvc();
     if(BAD){BAD=0;try{localStorage.setItem(K_PASS,PASS);}catch(e){}await keep();}
     $('#saveMsg').textContent='저장했습니다. 1~10분 안에 모든 PC에 반영됩니다.';
   }catch(e){$('#saveMsg').textContent=e.status===409||e.status===422?'그 사이 다른 곳에서 바뀌었습니다. 새로고침 후 다시 해 주세요.':e.status===401||e.status===403||e.status===404?'GitHub 접근 키가 맞지 않거나 권한(Contents: Read and write)이 없습니다.':'저장하지 못했습니다: '+e.message;}
@@ -122,7 +142,7 @@ async function connect(){
   for(const c of cands){if(!(await unlock(c))){pick=c;break;}}
   if(pick){BAD=0;PASS=pick;}
   else{PASS=cands[0];BAD=await unlock(PASS);}
-  draw();
+  draw();drawSvc();
   try{localStorage.setItem(K_TOK,TOK);if(!BAD)localStorage.setItem(K_PASS,PASS);}catch(e){}
   $('#tok').value='';$('#pass').value='';$('#main').hidden=false;
   if(BAD)$('#setMsg').innerHTML='<span class="offs">관리 비밀번호가 맞지 않아 사무소 '+BAD+'곳의 이름·코드가 안 보입니다.</span> 처음 정한 비밀번호를 넣고 다시 "연결"을 눌러 주세요. 정지·재개는 지금도 할 수 있습니다.';

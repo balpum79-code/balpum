@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.164';
+const APP_VERSION='2.6.165';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -55,7 +55,7 @@ const IDBC=(()=>{let dbp=null;
     set:async(k,v)=>(await tx('readwrite',st=>st.put(v,k))).ok,
     del:async k=>(await tx('readwrite',st=>st.delete(k))).ok,
     sweep:async maxAge=>{const db=await open();if(!db)return 0;let n=0;await new Promise(res=>{try{const t=db.transaction('cache','readwrite');const c=t.objectStore('cache').openCursor();c.onsuccess=()=>{const cur=c.result;if(!cur)return;const v=cur.value;if(!v||!v.at||Date.now()-v.at>maxAge){try{cur.delete();n++;}catch(e){}}cur.continue();};t.oncomplete=t.onerror=t.onabort=()=>res();}catch(e){res();}});return n;}};})();
-setTimeout(async()=>{try{if(await IDBC.ok()){await IDBC.sweep(864e5);lsEvict(true);}}catch(e){}},1500); /* 하루 지난 자료 정리 + IndexedDB가 되면 localStorage에 남은 대장 임시 보관은 모두 비움 */
+setTimeout(async()=>{try{if(await IDBC.ok()){await IDBC.sweep(7*864e5);lsEvict(true);}}catch(e){}},1500); /* 7일 지난 자료 정리(대장은 7일 다시 씀, 2.6.165) + IndexedDB가 되면 localStorage에 남은 대장 임시 보관은 모두 비움 */
 const EMPTY_COMPANY={name:'',addr:'',regno:'',ceo:'',phones:'',agents:'',assistants:''};
 async function loadConfig(){if(EXT.ready){try{return await ext('getConfig');}catch(e){}}return {company:Object.assign({},EMPTY_COMPANY,LS.get('company',{})),me:LS.get('me','')};}
 async function loadHistory(){if(EXT.ready){try{return await ext('getHistory');}catch(e){}}return LS.get('history',[]);}

@@ -19,10 +19,24 @@ function licSync(co,r){try{if(!r||r.state!=='ok'||!co||licNorm(co.license))retur
 const LIC_VW_SALT='balpum-vw|';
 async function licVwKey(code){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(licNorm(code)),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode(LIC_VW_SALT),iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
 async function licVwOpen(blob,code){try{const [iv,c]=String(blob||'').split('.');if(!iv||!c)return '';const b=x=>Uint8Array.from(atob(x),ch=>ch.charCodeAt(0));const k=await licVwKey(code);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(iv)},k,b(c)));}catch(e){return '';}}
-async function licVwSync(e,code){try{const K='balpum.vwLic';const cur=JSON.parse(localStorage.getItem(K)||'null');
-  if(!e||!e.v||e.w===false){if(cur)localStorage.removeItem(K);return;}
-  if(cur&&cur.b===e.v&&cur.k)return;
-  const k=await licVwOpen(e.v,code);if(k)localStorage.setItem(K,JSON.stringify({b:e.v,k}));else if(cur)localStorage.removeItem(K);}catch(x){}}
+/* 잠그기(관리 화면에서 저장할 때) — 같은 코드로만 풀림 */
+async function licSeal(code,text){if(!text||!licNorm(code))return '';const e=u8=>{let s='';for(let i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s);};const k=await licVwKey(code);const iv=crypto.getRandomValues(new Uint8Array(12));return e(iv)+'.'+e(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(String(text)))));}
+async function licKeySync(blob,K,code){try{const cur=JSON.parse(localStorage.getItem(K)||'null');
+  if(!blob){if(cur)localStorage.removeItem(K);return;}
+  if(cur&&cur.b===blob&&cur.k)return;
+  const k=await licVwOpen(blob,code);if(k)localStorage.setItem(K,JSON.stringify({b:blob,k}));else if(cur)localStorage.removeItem(K);}catch(x){}}
+/* v = 브이월드 키, d = 건축물대장(공공데이터포털) 키 — 디테일랩 키를 사무소마다 그 사무소 코드로 잠가 내려줌(2.6.165). 사무소가 설정에 자기 키를 넣었으면 그 키가 먼저 */
+async function licVwSync(e,code){await licKeySync(e&&e.w!==false?e.v:'','balpum.vwLic',code);await licKeySync(e?e.d:'','balpum.bldLic',code);}
+/* 관리 화면이 저장할 사무소 한 줄의 잠긴 키 — 키가 바뀌지 않았으면(s 같음) 전에 잠근 것을 그대로 둠(PC들이 다시 풀지 않게). svc={bld,vw,s} */
+async function licRowKeys(e,code,svc){const o={};if(!svc||!svc.s)return o;
+  if(e&&e.s===svc.s&&(e.d||!svc.bld)&&(e.v||!svc.vw)){if(e.d)o.d=e.d;if(e.v)o.v=e.v;o.s=svc.s;return o;}
+  if(!licNorm(code)){if(e&&e.d)o.d=e.d;if(e&&e.v)o.v=e.v;if(e&&e.s)o.s=e.s;return o;}
+  if(svc.bld)o.d=await licSeal(code,svc.bld);if(svc.vw)o.v=await licSeal(code,svc.vw);o.s=svc.s;return o;}
+const licKeepKeys=e=>{const o={};for(const k of ['d','v','s'])if(e&&e[k])o[k]=e[k];return o;};
+/* 고객에게 보내는 시작 링크·안내 글(2.6.165). 코드는 # 뒤에 — 서버로 전송되지 않음 */
+const LIC_SITE='https://balpum79-code.github.io/balpum/';
+const licStartUrl=code=>LIC_SITE+'start.html#'+licNorm(code);
+function licStartText(name,code,pin){return ['[부동산 매물광고 검수기]'+(name?' '+name:'')+' 시작 안내','','1. PC에서 크롬으로 아래 링크를 엽니다.',licStartUrl(code),'2. 화면에 나오는 대로 [크롬 웹 스토어에서 설치]를 누르면 끝입니다.','','· 휴대폰이 아니라 PC에서 열어 주세요.','· 직원 PC도 같은 링크를 열면 됩니다. 직원에게는 링크만 보내세요.',pin?'· 대표 비밀번호: '+pin+' (일괄 점검과 회사 정보를 바꿀 때 대표만 씁니다)':null,'· 이 링크는 이 사무소 전용입니다. 다른 사무소에 보내지 마세요.','','문의: 카카오톡 채널 "디테일랩" https://pf.kakao.com/_BxlxgxmX'].filter(l=>l!=null).join('\n');}
 async function licLoad(){try{const r=await fetch('licenses.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 /* → {ok, state:'ok'|'grace'|'offline'|'nocode'|'unknown'|'off'|'expired'|'offline-block', exp, until, batch}
    batch: 이 코드로 일괄 점검을 쓸 수 있는지(관리 화면의 "일괄 점검" 켜기). 예전에 만든 코드(b 칸 없음)는 켜진 것으로 봄. 코드 없이 쓰는 기간에는 일괄 점검 안 됨 */

@@ -62,8 +62,13 @@ function vwErrText(e){return e==='DOWN'?'브이월드가 점검 중이거나 접
 function bldKeyNorm(k){k=String(k||'').trim().replace(/\s+/g,'');if(/%[0-9A-F]{2}/i.test(k)){try{k=decodeURIComponent(k);}catch(e){}}return k;}
 /* co: 회사 기준값(app.js·batch.js의 CO — 블록 안 변수라 넘겨 받음) */
 let BLD_RAW_LAST=''; /* 설정에 적힌 그대로의 키(인코딩 키 %2B… 포함) — 설정 화면 "작동 확인됨" 비교용(2.6.141) */
-function bldKeyGet(co){const c=(co&&co.bldKey)||'';const raw=String(c||BLD_LS.get('bldKey','')||'').trim();BLD_RAW_LAST=raw;return bldKeyNorm(raw);}
-function bldKeyFrom(co){return (co&&co.bldKey)?'company':(BLD_LS.get('bldKey','')?'pc':'');}
+/* 사무소 설정에 넣은 키 → 이 PC에 넣은 키 → 디테일랩이 사용 코드로 내려준 키(bldLic, license.js) 순 (2.6.165) */
+const bldLicKey=()=>String(((BLD_LS.get('bldLic',null)||{}).k)||'').trim();
+let BLD_FROM='';
+function bldKeyGet(co){const c=(co&&co.bldKey)||'';const raw=String(c||BLD_LS.get('bldKey','')||bldLicKey()||'').trim();BLD_RAW_LAST=raw;BLD_FROM=bldKeyFrom(co);return bldKeyNorm(raw);}
+function bldKeyFrom(co){return (co&&co.bldKey)?'company':BLD_LS.get('bldKey','')?'pc':bldLicKey()?'lic':'';}
+/* 대장 자료는 한 달에 한 번 갱신 → 조회한 값을 7일 동안 다시 씀(빈 결과는 하루). 바로 새로 조회하려면 결과 화면의 [대장 다시 조회] (2.6.165) */
+const BLD_TTL=7*864e5;const bldFresh=(at,empty)=>Date.now()-at<(empty?864e5:BLD_TTL);
 
 /* 소재지 → {sido, sgg[], umd, san, bun, ji}. 괄호 안 지번("(원미동 151-6)")도 읽음 */
 function bldAddr(s){
@@ -162,7 +167,7 @@ async function bldFetch(x,P,opts){
   const pk='bldD2:'+Object.values(pq).join('-');const IDB=BLD_IDB();let hit=null;if(IDB&&!opts.force)hit=(await IDB.get(pk).catch(()=>null))||null;if(!hit)hit=BLD_LS.get(pk,null);
   const pnu=vwPnu(pq,a.san);
   /* 같은 지번의 다른 매물(예: 아파트 101동)로 받아 둔 호실 목록을 이 매물(예: 단지내상가)에 쓰지 않도록, 호실 목록은 받은 동(exposDong)이 맞을 때만 다시 씀(2.6.95 — 이안더부천 단지내상가가 아파트 호실과 비교돼 R8) */
-  const cached=hit&&Date.now()-hit.at<864e5&&!opts.force;
+  const cached=hit&&hit.d&&bldFresh(hit.at,!(hit.d.title||[]).length)&&!opts.force;
   const title=cached?(hit.d.title||[]):await bldOp('getBrTitleInfo',pq,key,3);
   /* 단지가 여러 필지에 나뉜 다세대·연립 — 부동산뱅크 "단지 선택" 매물은 단지 대표지번만 나옴(대림프라우드빌(83-1) B동 = 실제 원미동 83-8, 대표 12.24 148381346).
      광고 동이 이 지번 대장에 없으면 같은 본번의 같은 이름 건물 중 광고 동의 건물을 찾아 그 대장으로 대조 */
@@ -182,7 +187,7 @@ async function bldFetch(x,P,opts){
       if(cached&&hit.d.expos&&hit.d.exposDong===dn){d.expos=hit.d.expos;d.exposDong=dn;}else{d.expos=await bldOp('getBrExposPubuseAreaInfo',Object.assign({},pq,dn?{dongNm:mains[0].dongNm}:{}),key,6);d.exposDong=dn;got=true;}}
     else if(!coll&&P.floor&&P.floor.cur&&/^(지하)?\d+$/.test(P.floor.cur)){if(cached&&hit.d.flr)d.flr=hit.d.flr;else{d.flr=await bldOp('getBrFlrOulnInfo',pq,key,2);got=true;}}
   }
-  if(cached&&!got)return Object.assign({},d,{cached:true,alt,pnu,sibAmb});
+  if(cached&&!got)return Object.assign({},d,{cached:true,at:hit.at,alt,pnu,sibAmb});
   /* 아파트 등 단지: 주차대수는 동별 표제부가 아니라 총괄표제부(단지 전체)에 있음 — 위에서 받음 */
   /* 임시 보관은 대조에 쓰는 칸만. IndexedDB(큰 공간)가 되면 대단지 전유부도 보관, 안 되면 localStorage(약 5MB)에 작은 것만 */
   {const slim=r=>({hoNm:r.hoNm,dongNm:r.dongNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area,mainPurpsCdNm:r.mainPurpsCdNm,etcPurps:r.etcPurps});
@@ -201,7 +206,7 @@ async function bldSibPick(pq,title,adDong,P,x,key,IDB,force){
   const main=t=>!/부속/.test((t&&t.mainAtchGbCdNm)||'');
   const names=new Set(title.filter(main).map(t=>bldNmBase(t.bldNm)).filter(Boolean));if(!names.size)return null;
   const bq={sigunguCd:pq.sigunguCd,bjdongCd:pq.bjdongCd,platGbCd:pq.platGbCd,bun:pq.bun};const ck='bldB:'+Object.values(bq).join('-');
-  let rows=null;if(!force){const h=IDB?await IDB.get(ck).catch(()=>null):BLD_LS.get(ck,null);if(h&&h.rows&&Date.now()-h.at<864e5)rows=h.rows;}
+  let rows=null;if(!force){const h=IDB?await IDB.get(ck).catch(()=>null):BLD_LS.get(ck,null);if(h&&h.rows&&bldFresh(h.at,!h.rows.length))rows=h.rows;}
   if(!rows){const all=await bldOp('getBrTitleInfo',bq,key,3);
     rows=all.filter(t=>main(t)&&names.has(bldNmBase(t.bldNm))).map(t=>({ji:String(t.ji||'0').padStart(4,'0'),bldNm:t.bldNm,dongNm:t.dongNm,useAprDay:t.useAprDay,grndFlrCnt:t.grndFlrCnt,hhldCnt:t.hhldCnt,platPlc:t.platPlc}));
     const v={at:Date.now(),rows};if(!(IDB&&await IDB.set(ck,v).catch(()=>false)))BLD_LS.set(ck,v);}
@@ -335,11 +340,11 @@ function bldTuOut(TU,tc,av,vals){const ps=TU.ps.map(p=>{const d=tc.diff.find(r=>
   if(tc.diff.length)return {t:'설명에 적은 호실 면적이 대장과 다릅니다',d:tc.diff.map(r=>r.p.h+'호'+(r.src?'('+r.src+')':'')+' 광고 '+r.p.a+'㎡ / 대장 '+r.rv.join('·')+'㎡').join(' · '),fix:fld+'상세설명의 호실 면적은 예시 문구로 바꾸세요.',ex:bldTuEx(T2)};
   if(fld)return {t:'전용면적이 설명에 적은 호실 면적 합계와 다릅니다',d:'광고 전용면적 '+av+'㎡ / 설명 '+TU.txt+' = '+TU.sum+'㎡',fix:fld+'상세설명은 예시 문구로 맞추세요.',ex:bldTuEx(T2)};
   return {t:'설명에 적은 호실 면적을 대장에서 찾지 못했습니다',d:'설명 '+TU.txt+' / 이 대장 전유면적 '+vals.slice(0,8).join(', ')+'㎡',fix:'호실별 대장 전유면적과 같은지 확인하세요. 설명에 호실마다 지번을 쓰면(예: 94-4 201호) 그 대장까지 대조합니다.'};}
-/* 설명에 적힌 다른 지번 호실의 전유부(없으면 층별개요) — 같은 법정동으로 봄, 3곳까지, 1일 보관 */
+/* 설명에 적힌 다른 지번 호실의 전유부(없으면 층별개요) — 같은 법정동으로 봄, 3곳까지, 7일 보관 */
 async function bldLotFetch(x,P,D,opts){const TU=bldTextUnits((x&&x.text)||(P&&P.text));if(!TU||!D||!D.pq||!opts||!opts.key)return;const cur=(+D.pq.bun)+(+D.pq.ji?'-'+(+D.pq.ji):'');
   const lots=[...new Set(TU.ps.map(p=>p.lot).filter(l=>l&&l!==cur))].slice(0,3);if(!lots.length)return;D.lotRows={};const IDB=BLD_IDB();
   for(const l of lots){const [b,j]=l.split('-');const pq2=Object.assign({},D.pq,{bun:String(+b).padStart(4,'0'),ji:String(+j||0).padStart(4,'0')});const ck='bldX:'+Object.values(pq2).join('-');
-    let h=null;if(!opts.force){h=IDB?await IDB.get(ck).catch(()=>null):BLD_LS.get(ck,null);if(h&&Date.now()-h.at>864e5)h=null;}
+    let h=null;if(!opts.force){h=IDB?await IDB.get(ck).catch(()=>null):BLD_LS.get(ck,null);if(h&&!bldFresh(h.at,!(h.rows||[]).length))h=null;}
     if(!h){let rows=await bldOp('getBrExposPubuseAreaInfo',pq2,opts.key,3).catch(()=>[]);
       if(!rows.length)rows=(await bldOp('getBrFlrOulnInfo',pq2,opts.key,2).catch(()=>[])).map(r=>Object.assign({},r,{hoNm:'',exposPubuseGbCd:'1',exposPubuseGbCdNm:'전유'}));
       h={at:Date.now(),rows:rows.map(r=>({hoNm:r.hoNm,flrNo:r.flrNo,flrGbCdNm:r.flrGbCdNm,exposPubuseGbCd:r.exposPubuseGbCd,exposPubuseGbCdNm:r.exposPubuseGbCdNm,area:r.area}))};
@@ -576,7 +581,7 @@ async function bldFor(x,P,opts){
     if(typeof keyMark==='function'&&opts&&opts.key)keyMark('bld',BLD_RAW_LAST&&bldKeyNorm(BLD_RAW_LAST)===opts.key?BLD_RAW_LAST:opts.key); /* 인코딩 키를 넣었으면 그 모양 그대로 기록해야 설정 화면과 맞음 */ /* 설정 화면에서 "작동 확인됨"으로 접기 */
     if(vk&&D.pnu&&D.title&&D.title.length){D.vw=await vwFetch(D.pnu,vk).catch(()=>({err:'NET'}));}
     await bldLotFetch(x,P,D,opts).catch(()=>{});
-    const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.ok=true;
+    const J=bldJudge(P,D,x);J.vw=D.vw?(D.vw.err?'err':D.vw.off?'off':'ok'):(vk?'':'off');J.vwErr=D.vw&&D.vw.err||'';J.addr=D.addr;J.alt=!!D.alt;J.cached=!!D.cached;J.at=D.at||0;J.ok=true;
     if(D.alt==='map'&&J.out)for(const o of J.out)if(o.lv==='v'){o.lv='w';o.t=o.t+' (지도 위치로 찾은 대장)';}
     if(D.dongPick&&J.rows){const k=D.dongPick;const fr=(String(k.from||'').match(/(?:산\s*)?\d{1,4}(?:-\d{1,4})?\s*$/)||[''])[0].trim();
       J.rows.unshift({k:'조회 지번',ad:fr,reg:k.to+' — '+(k.how==='dong'?'광고 지번'+(fr?' '+fr:'')+'의 대장에는 '+k.dong+'동이 없어 같은 단지 '+k.dong+'동 대장('+k.jb+')으로 대조':'광고 지번'+(fr?' '+fr:'')+'은 단지 대표지번 — 대장에 동 이름이 없어, 같은 이름 건물 중 광고 사용승인일·총 층수가 맞는 '+k.jb+' 대장으로 대조('+k.dong+'동이 '+k.jb+'이 아니면 알려 주세요)'),j:'참고'});J.dongPick=k;}
@@ -586,7 +591,9 @@ async function bldFor(x,P,opts){
     return J;}
   catch(e){return {err:String(e&&e.message||e)};}
 }
-function bldErrText(e,why){if(!e)return '';if(e==='NOJIBUN'){const W={NOCOORD:'이 광고 화면에서는 매물 지도 위치(좌표)를 읽지 못했습니다(지도 위치를 표시하지 않은 매물, 또는 아직 지도 위치를 읽지 못하는 플랫폼 화면 — 지금은 부동산뱅크 화면만 읽음).',NOVWKEY:'이 PC에 브이월드 인증키가 없어 지도 위치로 찾지 못했습니다(대표가 "사무소 설정"에 넣고 저장하면 모든 PC에 반영).',VWFAIL:'브이월드가 응답하지 않아 지도 위치로 찾지 못했습니다(잠시 뒤 다시 검수).',NODONG:'소재지의 동·리 이름을 읽지 못해 지도 위치로 찾지 못했습니다.'};
+function bldErrText(e,why){if(!e)return '';
+  /* 디테일랩이 내려준 키의 문제는 사무소가 고칠 수 없음 */
+  if(BLD_FROM==='lic'&&/^API(20|30|31|32)/.test(e))return '건축물대장 조회 키에 문제가 생겼습니다. 이 사무소에서 할 일은 없습니다 — 검수기 제공자(디테일랩)에게 알려 주세요.';if(e==='NOJIBUN'){const W={NOCOORD:'이 광고 화면에서는 매물 지도 위치(좌표)를 읽지 못했습니다(지도 위치를 표시하지 않은 매물, 또는 아직 지도 위치를 읽지 못하는 플랫폼 화면 — 지금은 부동산뱅크 화면만 읽음).',NOVWKEY:'이 PC에 브이월드 인증키가 없어 지도 위치로 찾지 못했습니다(대표가 "사무소 설정"에 넣고 저장하면 모든 PC에 반영).',VWFAIL:'브이월드가 응답하지 않아 지도 위치로 찾지 못했습니다(잠시 뒤 다시 검수).',NODONG:'소재지의 동·리 이름을 읽지 못해 지도 위치로 찾지 못했습니다.'};
   return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. '+(W[why]||'')+' 부동산뱅크 매물은 이 PC 크롬이 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로도 찾습니다(확장 프로그램 2.6.1 이상).';}if(e==='MAPDIFF')return '광고 화면에 지번이 없고, 매물 지도 위치가 광고 소재지와 다른 동을 가리켜 대장을 찾지 않았습니다. 지도 위치(핀)를 확인하세요.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
 if(typeof module!=="undefined")module.exports={bldAdViol,bldTextUnits,bldHosOf,bldHosText,bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};

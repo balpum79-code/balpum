@@ -60,7 +60,7 @@ function render(no,x,r,url){
      :x.media==='off'?'<b>인터넷 아닌 광고(현수막·전단·문자·인쇄물 등)로 점검했습니다.</b> 중개사무소 명칭·소재지·연락처·등록번호·대표자 성명(법 제18조의2①)과 거짓·과장 표현을 봅니다. 소재지·면적·가격 등 매물 명시사항은 인터넷 광고에만 의무입니다(같은 조 ②).'
           :'<b>'+(site.id==='blog'?'네이버 블로그 글을 읽어 검수했습니다.':'붙여넣은 글로 검수했습니다.')+'</b> 블로그·카페·SNS·유튜브 설명 등 인터넷 광고도 매물 플랫폼 광고와 같은 명시사항을 모두 적어야 합니다.'+(x.miss&&x.miss.length?' 글에서 <b>'+H(x.miss.join(', '))+'</b>을(를) 찾지 못했습니다 — 광고에 없으면 아래 지적대로 넣으세요.':'');
    else if(pm)w.innerHTML=(x.miss&&x.miss.length?'<b>'+H(site.name)+' 화면에서 '+H(x.miss.join(', '))+' 칸을 읽지 못했습니다.</b> 이 칸이 "없다"는 지적은 화면을 못 읽어서일 수 있습니다. 매물 상세 화면이 다 열리고 해당 부분이 보이게 펼친 뒤 다시 누르세요.<br>':'')
-     +'<span class="sm">'+H(site.name)+' 화면'+(x.from==='sel'?'에서 고른 글':'에 보이는 글')+'로 검수했습니다. 읽어 온 글은 맨 아래 "읽어 온 광고 원문"에서 확인할 수 있습니다. 결과가 이상하면 "오류·개선 의견 복사"로 보내 주세요.</span>';}
+     +'<span class="sm">'+H(site.name)+' 화면'+(x.from==='sel'?'에서 고른 글':'에 보이는 글')+'로 검수했습니다. 읽어 온 글은 맨 아래 "읽어 온 광고 원문"에서 확인할 수 있습니다. 결과가 이상하면 지적 사항 옆 "검수 오류 신고"로 보내 주세요.</span>';}
   if(site.id!=='bank'){const a=$('#edit');a.hidden=true;const d=$('#dgEdit');d.hidden=!(((site.id==='daangn'||site.id==='serve'||site.id==='fos'||site.id==='mk')&&x.no)||(site.id==='naver'&&x.admin));if(!d.hidden){if(site.id==='naver'){d.href=x.admin.url;d.dataset.win='nv_edit_'+x.admin.name;d.textContent=x.admin.name+'에서 고치기 ↗';d.style.background='#03a94d';armEditLink(d);}else if(site.id==='fos'){d.href=fosEditUrl(x.no);d.dataset.win='fos_edit_'+x.no;d.textContent='부동산포스에서 이 매물 수정 ↗';d.style.background='#2b6a3f';armEditLink(d);}else if(site.id==='mk'){d.href=MK_ADMIN;d.dataset.win='mk_edit';d.textContent='이실장 매물광고 목록 열기 ↗';d.style.background='#e8590c';armEditLink(d);}else if(site.id==='serve'){d.href=svEditUrl(x.no);d.dataset.win='sv_edit_'+x.no;d.textContent='부동산써브에서 이 매물 수정 ↗';d.style.background='#1d4fa8';armEditLink(d);}else{d.href=dgEditUrl(x.no);d.dataset.win='dg_edit_'+x.no;d.textContent='당근에서 이 매물 수정 ↗';d.style.background='#ff6f0f';}}
    $('#dg').hidden=true;$('#editNote').textContent=site.id==='naver'&&x.plat==='nv'?(x.prov?'이 광고는 네이버에 "'+x.prov+' 제공"으로 올라 있습니다. '+(x.admin?x.admin.name+' 매물관리 화면이 새 창으로 열리니 네이버 매물번호 '+(x.no||'')+'인 매물을 찾아 고친 뒤':x.prov+' 매물관리에서 고친 뒤'):'광고를 올린 업체의 매물관리에서 고친 뒤')+' 이 화면의 "고친 뒤 다시 검수"를 누르세요(네이버에 바뀐 내용이 나오기까지 시간이 걸릴 수 있습니다).':site.id==='fos'?'부동산포스 매물관리센터(rfine.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='mk'?'이실장은 매물마다 따로 여는 수정 주소가 없어 매물광고 목록을 엽니다. 목록의 "매물번호" 검색에 매경 매물번호 '+(x.no||'')+'을 넣어 찾은 뒤 "수정"을 누르세요.':site.id==='serve'?'써브 통합매물관리(ma.serve.co.kr)에 로그인된 크롬에서 이 매물의 수정 화면이 새 창으로 열립니다. 고친 뒤 이 화면의 "고친 뒤 다시 검수"를 누르세요.':site.id==='daangn'?'당근 중개사 계정으로 로그인된 크롬에서 수정 화면이 열립니다. 고친 뒤 당근 매물 화면에서 다시 "이 화면 검수"를 누르세요.':(site.id==='naver'?'네이버부동산 광고는 매물을 올린 광고업체(부동산뱅크·부동산써브 등)에서 고칩니다.':site.name+'에서 광고를 고칩니다.')+' 고친 뒤 매물 화면에서 다시 "이 화면 검수"를 누르세요.';}
   else{$('#edit').hidden=false;}
@@ -97,7 +97,9 @@ function drawBld(J){
   const jOf=r=>r.j==='다름'&&typeof bldOkHas==='function'&&bldOkHas(r)?'같음(열람본 확인)':r.j;
   body.innerHTML='<div class="scroll"><table style="margin-top:8px"><thead><tr><th>항목</th><th>광고</th><th>건축물대장</th><th>판정</th></tr></thead><tbody>'+J.rows.map(r=>'<tr><td style="white-space:nowrap">'+H(r.k)+'</td><td>'+H(r.ad||'')+'</td><td>'+H(r.reg||'')+(r.u?' <a class="sm" href="'+H(r.u)+'" target="_blank" rel="noopener" style="white-space:nowrap">K-apt ↗</a>':'')+'</td><td style="white-space:nowrap;'+jc(jOf(r))+'">'+H(jOf(r))+'</td></tr>').join('')+'</tbody></table></div>'
     +(J.out.filter(o=>!(typeof bldOkHas==='function'&&bldOkHas(o))).length?'<p style="margin:10px 0 0;font-weight:700">대장 데이터와 다른 항목을 위 지적 사항에 "확인 필요"로 넣었습니다. 대장 열람본을 보고 광고가 맞으면 그 지적 아래 단추(예: "대장 면적과 같음", "위반건축물 표시 삭제(시정완료)")를 누르세요 — 이 건물의 다른 매물에도 적용됩니다.</p>':'<p style="margin:10px 0 0;font-weight:700">대조한 항목은 건축물대장 데이터와 맞습니다.</p>')
-    +'<p class="sm mut" style="margin:6px 0 0">공공데이터포털의 대장 데이터는 대장 열람본과 드물게 다를 수 있어, 다른 항목은 "위반"이 아니라 "확인 필요"로 표시합니다. '+(J.vw==='ok'?'위반건축물 여부는 브이월드 공간정보(GIS건물통합정보)로 확인했습니다 — 대장과 다를 수 있어 세움터·정부24 대장 위반사항란으로 최종 확인하세요. ':'위반건축물 여부는 이 조회로 확인되지 않습니다 — 세움터·정부24에서 대장 위반사항란을 보세요. ')+'출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(J.vw==='ok'?' · 브이월드 GIS건물통합정보':'')+(J.cached?' · 오늘 조회한 결과 재사용':'')+'</p>';
+    +'<p class="sm mut" style="margin:6px 0 0">공공데이터포털의 대장 데이터는 대장 열람본과 드물게 다를 수 있어, 다른 항목은 "위반"이 아니라 "확인 필요"로 표시합니다. '+(J.vw==='ok'?'위반건축물 여부는 브이월드 공간정보(GIS건물통합정보)로 확인했습니다 — 대장과 다를 수 있어 세움터·정부24 대장 위반사항란으로 최종 확인하세요. ':'위반건축물 여부는 이 조회로 확인되지 않습니다 — 세움터·정부24에서 대장 위반사항란을 보세요. ')+'출처: 국토교통부 건축HUB 건축물대장정보(공공데이터포털, 월 1회 갱신)'+(J.vw==='ok'?' · 브이월드 GIS건물통합정보':'')+(J.cached?' · '+(J.at?((d)=>(d.getMonth()+1)+'월 '+d.getDate()+'일')(new Date(J.at)):'앞서')+'에 조회한 결과':'')+'</p>'
+    +(J.cached&&CUR&&CUR.no?'<p style="margin:8px 0 0"><button type="button" class="x" id="bldAgain" style="white-space:nowrap">대장 다시 조회</button></p>':'');
+  const ag=$('#bldAgain');if(ag)ag.addEventListener('click',()=>{FORCE_BLD=true;ag.disabled=true;ag.textContent='조회하는 중…';$('#again').click();});
 }
 function bldKeyBind(){const b=$('#bldKeySave');if(!b)return;b.addEventListener('click',()=>{const v=bldKeyNorm($('#bldKeyIn').value);if(v.length<20){$('#bldKeyMsg').textContent='인증키를 확인해 주세요(공공데이터포털 마이페이지 → 일반 인증키).';return;}LS.set('bldKey',v);$('#bldKeyMsg').textContent='저장했습니다. "고친 뒤 다시 검수"를 누르면 대장과 대조합니다.';});}
 /* 매물번호·링크 → 어느 업체인지. 링크·"포스 123" 같은 앞말이 있으면 그대로, 숫자만 있으면 자릿수 + 설정의 광고업체로 고름.
@@ -244,7 +246,7 @@ async function runPageData(pg){
   if(x.site.id==='serve'&&!x.generic&&typeof svPost==='function')r=svPost(r,x);
   if((x.site.id==='fos'||x.site.id==='mk')&&!x.generic&&typeof cpPost==='function')r=cpPost(r,x);
   if(x.site.id==='naver'&&x.plat==='nv'&&typeof nvPost==='function')r=nvPost(r,x);
-  let J=null;const bk=bldKeyGet(CO);if(bk&&x.from!=='sel'){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(pg.url),key:bk});r=bldPost(r,J);}
+  let J=null;const bk=bldKeyGet(CO);if(bk&&x.from!=='sel'){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{regionCd:bldRegionFromUrl(pg.url),force:FORCE_BLD,key:bk});r=bldPost(r,J);}FORCE_BLD=false;
   render(x.no||'',x,r,pg.url);CUR.bld=J;CUR.S=S;drawBld(J);
   if(S.other){otherNote(S);const nc=$('#noco');if(nc)nc.hidden=true;}
   if(!S.other&&x.site.id==='naver'&&x.plat==='nv'&&x.no&&CO&&String(CO.daangn||'').trim())dgStart(x.no,x).catch(()=>{}); /* 네이버 검수도 당근 같은 매물 함께 */
@@ -319,7 +321,7 @@ async function runText(t,media,o){o=o||{};
   const x=Object.assign(genericExtract(t,{url:o.url||'',title:o.title||''},site),{from:'paste',media,reqUrl:o.url||''});if(o.no)x.no=o.no;
   x.title=(o.title||'').slice(0,60)||(x.fields['소재지']||'').slice(0,40)||site.name;
   const sel=$('#type').value;let r=mediaPost(check(x.text,CO,sel==='auto'?x.type:sel),media);
-  let J=null;const bk=bldKeyGet(CO);if(bk&&!r.nonListing&&x.fields['소재지']){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{key:bk});r=bldPost(r,J);}
+  let J=null;const bk=bldKeyGet(CO);if(bk&&!r.nonListing&&x.fields['소재지']){status('건축물대장 조회 중…');J=await bldFor(x,r.P,{force:FORCE_BLD,key:bk});r=bldPost(r,J);}FORCE_BLD=false;
   render(x.no||'',x,r,o.url||'');CUR.bld=J;if(!r.nonListing)drawBld(J);else{const b=$('#bld');if(b)b.hidden=true;}
   status('검수 완료 · '+stamp(new Date())+' · '+(site.id==='paste'?'붙여넣은 광고('+(media==='off'?'인터넷 아닌 광고':'인터넷 광고')+')':site.name+' 글'));
 }
