@@ -369,6 +369,9 @@ function bldBundleEx(hos,units,deal){deal=deal||'거래';const u=hos.map(h=>unit
 function bldKnTip(id,uv,where,regs,kn){const nm=[...new Set(regs.map(r=>String(r).split(' · ')[0].trim()).filter(Boolean))].join(', ');
   const last=nm.charCodeAt(nm.length-1),jo=last>=0xAC00&&last<=0xD7A3&&(last-0xAC00)%28===0?'는':'은';
   return {id,lv:'r',cat:'대장 대조',t:where+' "'+nm+'"'+jo+' 제'+kn.rk+'종 근린생활시설입니다 — 광고는 제'+kn.ak+'종',d:'광고 용도 '+uv+' / '+where+' '+regs.map(bldKindOf).join(', '),b:'건축법 시행령 별표1 제3호(제1종)·제4호(제2종) — 대장에 종 없이 세부 용도만 적혀 있어 그 업종의 종으로 봄 · 시행령 제14조④2호(1·2종 상호 변경은 대장 기재변경 신청 불요)',fix:'실제 업종이 제'+kn.ak+'종이면 그대로 두세요. 아니면 '+bldFld('건축물 용도','제'+kn.ak+'종','제'+kn.rk+'종 근린생활시설')};}
+/* 광고에 "위반건축물"이라고 밝혔는지 — 용도, 등록 칸(해당됨), 상세설명 문장("위반건축물입니다"). 아파트·오피스텔은 등록 칸이 없어 상세설명에 쓸 수밖에 없음(2.6.162).
+   "위반건축물 여부 선택안함·해당없음·없음·아님·확인·해제" 등은 밝힌 것으로 보지 않음 */
+function bldAdViol(uv,text){if(/위반\s*건축물/.test(String(uv||'')))return true;for(const m of String(text||'').matchAll(/위반\s*건축물([^\n]{0,18})/g)){const a=m[1];if(/^\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y\b)/.test(a))return true;if(!/여부|없|아닙|아님|아니|아닌|해제|삭제|시정|선택\s*안|확인|신고|문의|N\b/.test(a))return true;}return false;}
 /* 광고와 대장 대조 → 표 줄(rows)·지적(out) */
 function bldJudge(P,D,x){
   const rows=[],out=[];if(!D||!D.title||!D.title.length)return {rows,out,none:true};
@@ -525,9 +528,9 @@ function bldJudge(P,D,x){
   // 세대·가구·호수(참고)
   {const s=mains.map(t=>[bldNum(t.hhldCnt)?t.hhldCnt+'세대':'',bldNum(t.fmlyCnt)?t.fmlyCnt+'가구':'',bldNum(t.hoCnt)?t.hoCnt+'호':''].filter(Boolean).join(' ')).filter(Boolean);if(s.length)rows.push({k:'세대·가구·호수',ad:'',reg:[...new Set(s)].join(' / '),j:'참고'});}
   // 위반 표시(서비스에 항목이 생기면 잡히도록)
-  for(const t of mains)for(const k in t)if(/viol|vio[A-Z]|위반/i.test(k)&&/^(Y|1|위반)/.test(String(t[k]||''))){if(!/위반\s*건축물/.test(uv)&&!/위반건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y)/.test(x&&x.text||''))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'건축물대장에 위반건축물로 표시돼 있습니다',d:k+'='+t[k],b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시)',fine:50,fix:'광고 용도에 "위반건축물"이라고 표시하세요. 대장 변동사항에 "위반건축물 표시 삭제(시정완료)"가 있으면 아래 단추를 누르세요.',bk:BK,av:'Y'});break;}
+  for(const t of mains)for(const k in t)if(/viol|vio[A-Z]|위반/i.test(k)&&/^(Y|1|위반)/.test(String(t[k]||''))){if(!bldAdViol(uv,x&&x.text))out.push({id:'R9',lv:'w',cat:'대장 대조',t:'건축물대장에 위반건축물로 표시돼 있습니다',d:k+'='+t[k],b:'명시사항 고시 제6조4호 (대장에 위반사항이 있으면 "위반건축물" 표시)',fine:50,fix:'광고 용도에 "위반건축물"이라고 표시하세요. 대장 변동사항에 "위반건축물 표시 삭제(시정완료)"가 있으면 아래 단추를 누르세요.',bk:BK,av:'Y'});break;}
   /* 브이월드 GIS건물통합정보의 위반건축물여부(violt_bild) — 대장과 연결된 건물만, 광고한 동을 알면 그 동만 */
-  if(D.vw&&!D.vw.off){const V=D.vw;const adV=/위반\s*건축물/.test(uv)||/위반\s*건축물\s*(?:여부)?\s*[:\t ]*\s*(?:해당(?!\s*없)|예|Y\b)/.test(x&&x.text||'');
+  if(D.vw&&!D.vw.off){const V=D.vw;const adV=bldAdViol(uv,x&&x.text);
     if(V.err)rows.push({k:'위반건축물(브이월드)',ad:'',reg:'조회 못 함 — '+vwErrText(V.err),j:'참고'});
     else{let fs=V.rows.filter(r=>r.bid||r.viol);if(adDong){const m=fs.filter(r=>r.dong&&bldDongNo(r.dong)===adDong);if(m.length)fs=m;}
       const yes=fs.filter(r=>/^(Y|1)$/.test(r.viol)),no=fs.filter(r=>/^(N|0)$/.test(r.viol));const nm=r=>[r.nm,r.dong].filter(Boolean).join(' ')||'건물';
@@ -582,4 +585,4 @@ async function bldFor(x,P,opts){
 function bldErrText(e,why){if(!e)return '';if(e==='NOJIBUN'){const W={NOCOORD:'이 광고 화면에서는 매물 지도 위치(좌표)를 읽지 못했습니다(지도 위치를 표시하지 않은 매물, 또는 아직 지도 위치를 읽지 못하는 플랫폼 화면 — 지금은 부동산뱅크 화면만 읽음).',NOVWKEY:'이 PC에 브이월드 인증키가 없어 지도 위치로 찾지 못했습니다(대표가 "사무소 설정"에 넣고 저장하면 모든 PC에 반영).',VWFAIL:'브이월드가 응답하지 않아 지도 위치로 찾지 못했습니다(잠시 뒤 다시 검수).',NODONG:'소재지의 동·리 이름을 읽지 못해 지도 위치로 찾지 못했습니다.'};
   return '광고 화면에 지번이 없어 대장을 찾지 못했습니다. '+(W[why]||'')+' 부동산뱅크 매물은 이 PC 크롬이 중개회원 관리자에 로그인돼 있으면 수정 화면의 지번으로도 찾습니다(확장 프로그램 2.6.1 이상).';}if(e==='MAPDIFF')return '광고 화면에 지번이 없고, 매물 지도 위치가 광고 소재지와 다른 동을 가리켜 대장을 찾지 않았습니다. 지도 위치(핀)를 확인하세요.';if(e==='NOREG')return '주소의 법정동 코드를 찾지 못했습니다. 행정안전부 법정동코드 서비스도 활용신청했는지 확인하세요.';if(e==='AMBREG')return '같은 이름의 법정동이 여러 곳이라 특정하지 못했습니다.';if(e==='NET')return '공공데이터포털에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.';if(e==='BUSY'||e==='FORMAT')return BLD_BUSY;const m=String(e).match(/^API(\d+)/);if(m)return BLD_ERR[m[1]]||('공공데이터포털 오류 '+m[1]);return String(e);}
 
-if(typeof module!=="undefined")module.exports={bldTextUnits,bldHosOf,bldHosText,bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
+if(typeof module!=="undefined")module.exports={bldAdViol,bldTextUnits,bldHosOf,bldHosText,bldGetJson,bldParkInfo,bldPark,bldHoOf,bldHoSame,bldKeyNorm,bldKeyGet,bldKeyFrom,bldAddr,bldRegionFromUrl,bldItems,bldUseCls,bldUseOk,bldJudge,bldPost,bldFor,bldFetch,bldRegion,bldErrText,bldMains,bldAdDong,vwPnu,vwFetch,vwKeyGet,vwErrText,vwRow,VW_MEM};
