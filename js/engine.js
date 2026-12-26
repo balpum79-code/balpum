@@ -244,7 +244,9 @@ const KW=[
   keep:h=>{const t=h.text,i=t.indexOf(h.hit);const a2=Math.max(t.lastIndexOf('.',i),t.lastIndexOf('!',i),t.lastIndexOf('?',i));const r2=t.slice(i);const e=r2.search(/[.!?]/);const sg=t.slice(a2+1,e<0?t.length:i+e);
     return !/임대차|전세|월세|임차|세입자|임대\s*(?:중|계약)|승계|공사|리모델링|인테리어|시공|수리|도배|분양|다른\s*(?:호|호수|매물|세대|동)|옆\s*(?:호|집|세대)|같은\s*(?:단지|건물)\s*다른|\d+\s*호\s*(?:는|은)|관리\s*(?:업체|계약)|보증보험|대출|중개\s*(?:계약|의뢰)/.test(sg);}},
  {id:'C3',re:/최고(?!층)|최상(?!층)|최저가|유일(?!무이)|넘버\s*원|No\.?\s*1|업계\s*1\s*위|무조건|확정\s*수익|역대급|끝판왕|절대(?!\s*면적)/,lv:'w',t:'근거 없는 최상급·단정 표현',b:'법 제18조의2④2호(사실을 과장되게 하는 광고) · 부당광고 고시 제4조①(열거되지 않아도 위반 가능) · 표시광고법 제3조',fine:300,fix:'객관적 근거가 없으면 빼고, 사실 위주로 쓰세요. 예) "관리 상태 양호", "매물 보유 다수"'},
- {id:'C5',re:/무융자|융자\s*(?:없음|없는|0|제로|無)|융자금\s*없|근저당\s*없|깨끗한\s*등기|(?<=(?:권리|등기|융자|근저당|압류|대출|빚)[^\n.!]{0,15})깨끗한\s*(?:집|매물)|깨끗한\s*(?:집|매물)(?=[^\n.!]{0,12}(?:권리|등기|융자|근저당|압류))|안전\s*매물|안심\s*매물/,lv:'w',t:'권리관계(융자·근저당) 단정 표현',b:'부당광고 고시 제6조①·제7조 — 2026 적발 사례: "융자금 없음" 광고 매물에 근저당 12억',fine:300,fix:'광고 직전 등기부를 떼서 확인하고, 확인일을 함께 적으세요. 예) "융자 없음(2026.12.4 등기부 확인)"'},
+ {id:'C5',re:/무융자|융자\s*(?:없음|없는|0|제로|無)|융자금\s*없|근저당\s*없|깨끗한\s*등기|(?<=(?:권리|등기|융자|근저당|압류|대출|빚)[^\n.!]{0,15})깨끗한\s*(?:집|매물)|깨끗한\s*(?:집|매물)(?=[^\n.!]{0,12}(?:권리|등기|융자|근저당|압류))|안전\s*매물|안심\s*매물/,lv:'w',t:'권리관계(융자·근저당) 단정 표현',b:'부당광고 고시 제6조①·제7조 — 2026 적발 사례: "융자금 없음" 광고 매물에 근저당 12억',fine:300,fix:'광고 직전 등기부를 떼서 확인하고, 확인일을 함께 적으세요. 예) "융자 없음(2026.12.4 등기부 확인)"',
+  /* 권한 대로 확인일과 등기부 확인을 함께 적은 줄은 다시 지적하지 않음(2.6.164) */
+  keep:h=>!(/융자|근저당/.test(h.hit)&&/\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}/.test(h.text)&&/등기[^\n]{0,12}확인/.test(h.text))},
  {id:'C5b',re:/보증보험\s*(?:가능|가입)|HUG|안심전세|전세\s*(?:자금)?\s*대출\s*가능|버팀목|디딤돌|신생아\s*특례/,
   keep:h=>{const t=h.text,i=t.indexOf(h.hit);const sg=t.slice(i,i+h.hit.length+14);return !/불가|안\s*됨|안\s*돼|안\s*되|어렵|제외|제한|불가능|확인\s*(?:필요|요망|후)|요건|조건|심사|개인별|사전\s*확인/.test(sg)&&!/불가|불가능|안\s*됩니다|어렵습니다/.test(segOf(t,h.hit));}, /* "버팀목전세대출불가"는 가능 단정이 아님 */
  lv:'r',t:'보증보험·대출 가능 단정',b:'부당광고 고시 제7조 (거래조건 오인)',fine:null,fix:'가입·대출 가능 여부는 개인 요건에 따라 다릅니다. "요건 충족 시 가능, 사전 확인 필요"처럼 조건을 적으세요.'},
@@ -337,7 +339,10 @@ const EX_FORM=/^(?:매물번호|매물종류|거래유형|매매가|보증금\/�
 const EX_FIELD=/^(?:A[1-578]b?|A7b|B1\w?|B2\w?|B3[a-d]|B4[auw]|B5\w?|B6|B7\w?|B8x?|B9[ab]?|B10|B11[a-hjk]?|B12\w?|D2b?|D3|D4|D8|D9m?|D12|KP\d|R\d\w?)$/;
 /* 고치는 법 안의 따옴표 예시("…") 중 광고에 바로 쓸 만한 가장 긴 것 — 따옴표를 앞에서부터 짝지어 읽음(짧은 "없음" 뒤 설명글을 예시로 잘못 잡던 것) */
 function exQuote(fix){const xs=[...String(fix||'').matchAll(/["“]([^"“”]*)["”]/g)].map(m=>m[1].trim()).filter(x=>x.length>=8&&x.length<=260&&(/\d/.test(x)||x.length>=12));return xs.sort((a,b)=>b.length-a.length)[0]||'';}
-function exCopy(o,text){if(!o)return '';if(o.ex)return o.ex;const q=exQuote(o.fix);if(!q||!EX_FORM.test(String(text||'')))return q;return EX_FIELD.test(o.id)&&!/상세\s*설명|매물\s*설명|설명란/.test(String(o.fix||''))?'':q;}
+/* 고치는 법에 보기로 든 숫자(날짜·개수·금액)는 이 매물 값이 아니므로 복사할 때는 ○○로 비움(2.6.164). "제1종"의 1은 그대로 */
+const EX_BLANK=/^(?:C5|C2|C26|B3e|B4m|B8b|B9p|B11w|B13a)$/;
+const exBlank=q=>q.replace(/\d{4}\.\d{1,2}\.\d{1,2}/g,'○○○○.○○.○○').replace(/(?<![제\d.])\d+(?:\.\d+)?/g,'○○');
+function exCopy(o,text){if(!o)return '';if(o.ex)return o.ex;let q=exQuote(o.fix);if(q&&EX_BLANK.test(o.id))q=exBlank(q);if(!q||!EX_FORM.test(String(text||'')))return q;return EX_FIELD.test(o.id)&&!/상세\s*설명|매물\s*설명|설명란/.test(String(o.fix||''))?'':q;}
 function check(text,S,forceType){
   const P=parse(text,forceType,S);
   const out=[];const list=[];
@@ -562,7 +567,7 @@ function check(text,S,forceType){
           const fx=rs==='house'?'건축물대장 주용도가 "단독주택"(다가구·다중주택이 아닌 별표1 제1호 가목)이면 이대로 괜찮습니다. 대장 사본을 보관해 두세요.':rs==='store'?'오피스텔이 아닌 상가 건물이면 이대로 괜찮습니다.':rs==='new'?'미등기·신축이라 관리비 내역을 알 수 없다는 근거(분양계약서·사용승인 전 확인 등)를 보관하세요.':'임대인 미고지 등 사유를 뒷받침할 매물의뢰서·문자 등 증빙을 보관하세요.';
           const hasWhy=!!rs||/해당하여\s*중개사가?\s*미기재|미고지|미제시|고지\s*(?:안|않)|임대인|의뢰인|사유\s*[:：]?\s*[가-힣]{2,}/.test(wc);
           list.push({g:'매물',k:'관리비',ok:fit?true:'warn',v:fe.raw});
-          if(!hasWhy)add({id:'B11e',lv:'w',cat:'명시사항',t:'관리비 "확인 불가"만 있고 사유가 보이지 않습니다',d:fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내("관리비 확인 불가(사유)"로 표시) · 관리비 문답 10',fine:50,fix:'확인할 수 없는 사유를 함께 쓰세요. 예) "관리비 확인 불가(건축법 시행령 별표1 제1호 가목의 단독주택)", "임대인 미고지". 플랫폼 팝업(상세보기)에 사유가 나오면 괜찮습니다.'});
+          if(!hasWhy)add({id:'B11e',lv:'w',cat:'명시사항',t:'관리비 "확인 불가"만 있고 사유가 보이지 않습니다',d:fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내("관리비 확인 불가(사유)"로 표시) · 관리비 문답 10',fine:50,fix:'확인할 수 없는 사유를 함께 쓰세요. 예) "관리비 확인 불가('+(T==='house'?'건축법 시행령 별표1 제1호 가목의 단독주택':RESI?'임대인 미고지':'오피스텔 제외 상가건물')+')". 플랫폼 팝업(상세보기)에 사유가 나오면 괜찮습니다.'});
           else if(!fit&&RESI)add({id:'B11e',lv:'r',cat:'명시사항',t:fit?'관리비 확인 불가 사유를 표시했습니다 (표시 생략이 허용되는 경우)':'관리비를 확인할 수 없는 사유를 적었습니다',d:rl&&fe.raw.indexOf(rl.trim())<0?fe.raw+' — 사유: '+rl.trim():fe.raw,b:'명시사항 고시 제6조11호 · 국토부 관리비 가이드라인·감시센터 안내(단독주택(가목)·오피스텔 제외 상가건물·미등기·신축 등은 "관리비 확인 불가(사유)" 표시) · 관리비 문답 10',fix:fx});}
         else if(T==='biz'){list.push({g:'매물',k:'관리비',ok:'na',v:fe.raw});add({id:'B11a',lv:'r',cat:'명시사항',t:'관리비란에 금액이 없습니다',d:fe.raw,b:'명시사항 고시 제6조11호 단서 (주택·준주택 외 건축물은 관리비 생략 가능)',fix:'표시한다면 월 금액과 포함 항목을 숫자로 쓰세요. "문의"보다 금액이 분쟁을 줄입니다.'});}
         else{list.push({g:'매물',k:'관리비',ok:false,v:fe.raw});add({id:'B11a',lv:'v',cat:'명시사항',t:'관리비 금액이 없습니다',d:fe.raw,b:'명시사항 고시 제6조11호',fine:50,fix:'월 평균액 또는 정액을 숫자로 쓰세요. 임대인이 알려주지 않았으면 "임대인 미고지"처럼 사유를 적으세요(관리비 문답 10).'});}
@@ -661,6 +666,8 @@ function check(text,S,forceType){
   const now=new Date();const nowYM=now.getFullYear()*12+now.getMonth()+1;
   const dd=findAllLines(P,/((?:20)?\d{2})\s*년\s*(\d{1,2})\s*월/).filter(x=>/입주|이사|까지|가능|협의|오셔도/.test(x.text)&&!/승인|준공|사용검사|분양|모집|거래일/.test(x.text));
   for(const x of dd){let y=+x.m[1];if(y<100)y+=2000;if(y*12+(+x.m[2])<nowYM){add({id:'C20',lv:'r',cat:'부당광고',t:'이미 지난 날짜가 적혀 있습니다',d:x.text.trim(),mark:x.hit,b:'명시사항 고시 제6조7호 · 오래된 광고 방치 위험',fix:'입주가능일과 문구를 지금 기준으로 고치세요.'});break;}}
+  /* 면적 근거 예시: 이 매물의 전용면적·층은 채우고 모르는 값만 ○○ (2.6.164 — 전에는 보기 숫자 66㎡·198.5㎡가 그대로 복사됨) */
+  const areaEx=()=>{const e=P.areas&&P.areas.excl,v=e&&e.val>0?e.val:'○○',c=P.floor&&/^\d+$/.test(String(P.floor.cur||''))?P.floor.cur+'층':'○층';return P.partial?'전용 '+v+'㎡ (구분등기 안 된 '+c+' 일부, 실측 기준 / '+c+' 전체 대장면적 ○○㎡)':'전용 '+v+'㎡ (건축물대장 기준)';};
   // 건물·호실 일부 — 면적은 그 부분의 면적(실측·계약서 기준), 전체를 뜻하는 표현과 섞지 않기
   if(P.partial&&T!=='land'){
     ok('일부 물건',P.partial);
@@ -669,16 +676,16 @@ function check(text,S,forceType){
     const ex=A.excl,gr=A.gross;
     if(has(ex)&&has(gr)&&Math.abs(ex.val-gr.val)<=0.05)add({id:'B13c',lv:'w',cat:'명시사항',t:'일부 물건인데 전용면적이 건물 전체 연면적과 같습니다',d:'전용 '+ex.raw+' / 연면적 '+gr.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fine:50,fix:'임대하는 부분만의 면적(실측·계약서 기준)을 전용면적에 적으세요.'});
     else if(!has(ex)&&has(gr)&&!out.some(o=>o.id==='B2'))add({id:'B13d',lv:'v',cat:'명시사항',t:'일부 물건인데 그 부분의 전용면적이 없습니다',d:P.partial,b:'명시사항 고시 제6조2호 (전용면적) · 감시센터 문답(실측·계약서상 전용면적 가능)',fine:50,fix:'임대하는 부분의 면적을 실측·계약서 기준으로 "전용 66㎡"처럼 ㎡로 적으세요.'});
-    else if(has(ex)&&!/실측|계약서|도면|임대\s*면적\s*기준|대장\s*면적|전유\s*면적/.test(t))add({id:'B13b',lv:'r',cat:'명시사항',t:'일부 물건 — 면적의 근거를 적어 두세요',d:P.partial+' · 전용 '+ex.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fix:'예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});
+    else if(has(ex)&&!/실측|계약서|도면|임대\s*면적\s*기준|대장\s*면적|전유\s*면적/.test(t))add({id:'B13b',lv:'r',cat:'명시사항',t:'일부 물건 — 면적의 근거를 적어 두세요',d:P.partial+' · 전용 '+ex.raw,b:'명시사항 고시 제6조2호 · 감시센터 문답(대장으로 확인 어려우면 실측·계약서상 전용면적)',fix:'예) "'+areaEx()+'"'});
   }
   // 면적을 "약 N㎡"로 — 구분등기 안 된 건물 일부 등은 실측·계약서상 면적을 근거와 함께 정확히
-  /* 대지·대지지분·토지·주차장 등 이 매물의 전용면적이 아닌 면적의 "약"은 빼고 판단(2.6.111) */
-  {const am=findAllLines(P,/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/).find(x=>{const i=x.text.indexOf(x.hit);const pre=x.text.slice(Math.max(0,i-12),i);if(/평$/.test(x.hit.trim())&&/\d(?:\.\d+)?\s*(?:㎡|m²|m2)\s*\)?\s*[-(/,~]?\s*\(?\s*$/.test(x.text.slice(Math.max(0,i-16),i)))return false;
+  /* 대지·대지지분·토지·주차장 등 이 매물의 전용면적이 아닌 면적의 "약"은 빼고 판단(2.6.111) · "계약 70.565㎡"의 약은 어림이 아님(2.6.164, 우리가 준 호실별 면적 예시 문구가 걸림) */
+  {const am=findAllLines(P,/(?<!계)약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/).find(x=>{const i=x.text.indexOf(x.hit);const pre=x.text.slice(Math.max(0,i-12),i);if(/평$/.test(x.hit.trim())&&/\d(?:\.\d+)?\s*(?:㎡|m²|m2)\s*\)?\s*[-(/,~]?\s*\(?\s*$/.test(x.text.slice(Math.max(0,i-16),i)))return false;
     {const nv=parseFloat(x.hit.replace(/[^\d.]/g,''));const sq=/평/.test(x.hit)?nv*3.3058:nv;const fv=['excl','supply','gross','land'].map(k=>P.areas&&P.areas[k]&&P.areas[k].val).filter(v=>v>0);if(sq>0&&fv.some(v=>Math.abs(sq-v)/v<=0.08))return false;} /* 면적 칸에 정확한 ㎡가 있고 "약"은 그 값을 풀어 쓴 것(2.6.116) */ /* "81.48㎡-약25평"처럼 정확한 ㎡ 옆 평 환산은 어림 표시가 아님 */
     return !/대지|지분|토지|부지|공원|단지|건물\s*전체|연면적|주차장|창고|마당|정원|옥상/.test(pre)||/^(land)$/.test(String(P.type||''));});
-   if(am){const m=am.text.match(/약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
+   if(am){const m=am.text.match(/(?<!계)약\s*[\d,]+(?:\.\d+)?\s*(?:㎡|m²|m2|제곱미터|평)/);
      add({id:'C27',lv:'r',cat:'명시사항',t:'면적을 "약"으로 적었습니다',d:am.text.trim(),mark:m?m[0]:am.hit,b:'명시사항 고시 제6조2호 (전용면적 ㎡) · 감시센터 문답(대장으로 확인이 어려우면 실측·계약서상 전용면적)',
-       fix:'"약" 대신 면적 칸과 같은 숫자에 근거를 붙이세요. 예) "전용 66㎡ (구분등기 안 된 1층 일부, 실측 기준 / 1층 전체 대장면적 198.5㎡)"'});}}
+       fix:'"약" 대신 면적 칸과 같은 숫자에 근거를 붙이세요. 예) "'+areaEx()+'"'});}}
   // 임대면적 in 매매
   if(P.deal==='매매'){const im=findLine(P,/임대\s*면적(?!\s*[(（]\s*전용|\s*\/\s*전용)/);if(im)add({id:'C10',lv:'r',cat:'부당광고',t:'매매 광고에 "임대면적" 용어',d:im.text.trim(),mark:im.hit,b:'용어 오인',fix:'"공급면적"(오피스텔은 "계약면적")으로 쓰세요.'});}
 
