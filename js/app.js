@@ -472,6 +472,10 @@ $('#dgNo').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dgGo').click();
   licCheck(CO).then(r=>{licFlag(r);licSync(CO,r);const b=document.getElementById('startBatch');if(b)b.hidden=!(r&&r.ok&&r.batch);}).catch(()=>{});
   $('#appVer').textContent='검수기 '+APP_VERSION+' · 기준 '+RULES_DATE+(hasExt?' · 확장 프로그램 '+(EXT.version||'연결됨'):' · 확장 프로그램 없음');
   if(!hasExt){$('#noext').hidden=false;$('#go').disabled=true;}
+  /* 사용 설명서·안내 글의 바로가기(2.6.168): ?go=set 설정 열기, ?go=read 설정의 읽기 허용 칸, ?go=paste 광고 글 붙여넣기 칸. 새로고침하면 또 열리지 않게 주소에서 지움 */
+  {const g=new URLSearchParams(location.search).get('go');if(g){try{history.replaceState(null,'',location.pathname);}catch(e){}
+    if(g==='paste'){const b=$('#pasteBox');b.open=true;setTimeout(()=>{b.scrollIntoView({block:'start'});$('#paste').focus({preventScroll:true});},300);}
+    else if(hasExt&&(g==='set'||g==='read')){if(g==='read'&&typeof openOptionsAt==='function')openOptionsAt('read');else openOptions();status('설정을 새 탭으로 열었습니다.');}}}
   if(hasExt&&verLt(EXT.version,LATEST_EXT)){$('#latestExt').textContent=LATEST_EXT;$('#oldext').hidden=false;}
   /* 회사 기준값(모든 PC 공통): 확장 2.5.3부터는 검수기 설정 한 곳에서 저장 → 사무소 설정 링크 숨김. 그 전 버전만 사이트의 사무소 설정 화면 */
   if(typeof officeOn==='function'&&officeOn()){const old=!(hasExt&&!verLt(EXT.version,'2.5.3'));$('#officeLink').hidden=!old;
