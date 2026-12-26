@@ -228,8 +228,10 @@ async function bldSibPick(pq,title,adDong,P,x,key,IDB,force){
 /* 집합건축물(아파트·다세대·오피스텔 등): regstrGbCdNm='집합' (regstrKindCdNm은 '표제부'·'총괄표제부'·'일반건축물') — 2026.12.10 실제 응답 확인 */
 const bldColl=t=>/집합/.test((t&&t.regstrGbCdNm)||'')||/^(총괄)?표제부$/.test(((t&&t.regstrKindCdNm)||'').trim());
 const bldNum=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:null;};
-const bldDongNo=s=>{const m=String(s||'').match(/(\d+)/);if(m)return String(+m[1]);const l=String(s||'').replace(/제|동|\s/g,'');return l||'';};
-function bldAdDong(x,P){const f=(x&&x.fields)||{};const v=f['해당동']||(P&&P.f&&P.f.dong?P.f.dong.v:'')||'';if(v)return bldDongNo(v);const m=String(f['소재지']||'').match(/(\d{1,4})\s*동(?!\s*\d)/);return m?String(+m[1]):'';}
+const bldDongNo=s=>{const m=String(s||'').match(/(\d+)/);if(m)return String(+m[1]);const l=String(s||'').replace(/제|동|\s/g,'');return ({'에이':'A','비':'B','씨':'C','디':'D'})[l]||(/^[a-z]$/.test(l)?l.toUpperCase():l)||'';}; /* 비동 = B동 (2.6.163) */
+function bldAdDong(x,P){const f=(x&&x.fields)||{};const v=f['해당동']||(P&&P.f&&P.f.dong?P.f.dong.v:'')||'';if(v)return bldDongNo(v);const m=String(f['소재지']||'').match(/(\d{1,4})\s*동(?!\s*\d)/);if(m)return String(+m[1]);
+  /* 상가·사무실은 공개 화면에 동이 안 나옴 → 부동산뱅크 매물상세("115-1 유림연립 나동 1층 107호 일부")에서. 층·호 앞이나 맨 끝의 짧은 동만(법정동 "원미동" 등 제외) (2.6.163 — 147454110이 가동 대장과 비교돼 통과) */
+  const det=String((x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDetail',{})||{})[x.no])||''));const d=det.match(/(?:^|\s)제?\s*(\d{1,4}|[A-Za-z]|[가나다라마바사아자차카타파하]|에이|비|씨|디)\s*동(?=\s*(?:$|(?:제|지하|지|B|반)?\s*\d+\s*(?:층|호)|지층|반지하|옥탑))/);return d?bldDongNo(d[1]):'';}
 function bldMains(title,adDong,P){let c=title.filter(t=>!/부속/.test(t.mainAtchGbCdNm||''));if(!c.length)c=title.slice();if(adDong){const m=c.filter(t=>bldDongNo(t.dongNm)===adDong);if(m.length)return m;}
   /* 동 표시가 없는 상가·사무실 광고인데 단지에 주거용이 아닌 건물이 하나뿐이면 그 건물(단지내상가 — 2.6.95 이안더부천) */
   if(c.length>1&&P&&/^(biz|office)$/.test(String(P.type||''))){const nr=c.filter(t=>!/공동주택|아파트|연립|다세대|오피스텔|단독주택|다가구/.test([t.mainPurpsCdNm,t.etcPurps].join(' ')));if(nr.length===1)return nr;}
@@ -296,7 +298,9 @@ function bldHosOf(x){const det=String((x&&x.ho)||((x&&x.no&&(BLD_LS.get('bankDet
   return bldHosText(x&&x.text);}
 /* 한 호실의 전유부가 여러 줄(예: 1층 점포 48.54 + 1층 다세대주택 32.91 = 102호 81.45)이면 합계 — 같은 줄 중복은 한 번만 */
 function bldHoSum(rows){const seen=new Set();let t=0,n=0;for(const e of rows||[]){const k=[e.flrGbCdNm,e.flrNo,e.mainPurpsCdNm,e.etcPurps,e.area].join('|');if(seen.has(k))continue;seen.add(k);const v=bldNum(e.area);if(v){t+=v;n++;}}return {sum:Math.round(t*1000)/1000,n};}
-function bldHoSame(a,b){const x=bldHoKey(a),y=bldHoKey(b);if(!x||!y)return false;if(x===y)return true;const d=v=>v.replace(/\D/g,'').replace(/^0+(?=\d)/,'');return /^\d+$/.test(x)&&/^\d+$/.test(y)&&d(x)===d(y);}
+/* 대장 "1층 7호" = 광고 "107호"(층+두 자리 호수로 부르는 건물, 147454110) — 지하는 부르는 방식이 제각각이라 제외 (2.6.163) */
+const bldHoFl=(a,b)=>{const m=String(a||'').replace(/\s/g,'').match(/^(\d{1,2})층(?:제)?(\d{1,2})호?$/);return !!m&&/^\d{3,4}$/.test(b)&&+b===+m[1]*100+ +m[2];};
+function bldHoSame(a,b){const x=bldHoKey(a),y=bldHoKey(b);if(!x||!y)return false;if(x===y||bldHoFl(a,y)||bldHoFl(b,x))return true;const d=v=>v.replace(/\D/g,'').replace(/^0+(?=\d)/,'');return /^\d+$/.test(x)&&/^\d+$/.test(y)&&d(x)===d(y);}
 /* 층별개요 줄이 광고 층인지 — 옥탑(flrGbCdNm "옥탑", flrNo 1)은 지상 1층이 아님(2.6.151 147784663 원미동 82-16: 옥탑 계단실 "기타제2종근린생활시설 · 연면적제외"가 1층 용도로 섞임) */
 const bldFlrOn=(r,n,under)=>bldNum(r&&r.flrNo)===n&&/지하/.test((r&&r.flrGbCdNm)||'')===!!under&&!/옥탑/.test((r&&r.flrGbCdNm)||'');
 /* 대장 세부 용도(소매점·학원 등)가 몇 종 근린생활시설인지(bldUseCls의 건축법 시행령 별표1 대응) — 용도 이름에 종이 없을 때만 붙임 */
