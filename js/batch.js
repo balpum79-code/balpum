@@ -51,7 +51,7 @@ async function dgPhase(){
     RES[key]={st:'ok',id,addr:String(it.addr||'').slice(0,80),title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
       v:r.cnt.v,w:r.cnt.w,ownW:r.cnt.w,r:r.cnt.r,solo,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),kl:(own.find(o=>o.kl)||{}).kl||'',more:Math.max(0,own.length-3),
       sure:one?sure:[],maybe:(one?maybe:sure.concat(maybe)).slice(0,3),lone,at:Date.now()};
-    batchLog({no:id,cp:'dg'},RES[key]);await saveBatch(RES);draw();await sleep(1200);
+    batchLog({no:id,cp:'dg'},RES[key]);await keepRes();draw();await sleep(1200);
   }
 }
 function dgPairTxt(d){if(d.solo)return '—';return d.lone?'광고업체 짝 없음':d.sure&&d.sure.length?'광고업체 '+d.sure[0]:'광고업체 후보 '+(d.maybe||[]).join(', ')+' (확인)';}
@@ -274,10 +274,32 @@ function dgDedupe(no){const d=RES[no]&&RES[no].dg;if(!d||d.level!=='sure'||d.con
     for(const q of [o,no]){const g=RES[q].dg;RES[q].dg={id:g.id,level:'maybe',ident:g.ident,miss:['당근 1건이 뱅크 '+o+'·'+no+'과 모두 맞음'],n:2};}}}
 const dgSure=d=>!!(d&&d.id&&d.level==='sure');
 const dgMaybe=d=>!!(d&&d.id&&d.level!=='sure');
+/* 일괄 점검은 한 번에 하나만(2.6.170): 확장 프로그램이 점검 목록을 하나만 보관하므로, 두 탭이 함께 돌면 목록과 결과가 서로 섞임
+   (2026.12.29 대표 PC: 부동산뱅크 282건을 점검하는 사이 매일 자동 점검이 네이버 36건 목록으로 바꿔, 새로고침하면 282건 결과가 "36건 대기"로 보임) */
+const RUNID=Math.random().toString(36).slice(2);
+const runOther=()=>{const r=LS.get('batchRun',null);return !!(r&&r.id!==RUNID&&Date.now()-r.at<40000);};
+async function runBeat(){while(RUN){LS.set('batchRun',{id:RUNID,at:Date.now()});await sleep(5000);}}
+const runFree=()=>{const r=LS.get('batchRun',null);if(r&&r.id===RUNID)LS.set('batchRun',null);};
+window.addEventListener('pagehide',runFree);
+/* 결과를 저장할 때 어느 목록의 결과인지도 남김 */
+async function keepRes(){if(B&&!B.dgOnly&&B.at)LS.set('batchOwner',B.at);await saveBatch(RES);}
+/* 보관된 결과가 지금 목록의 것이 아니면 그 결과의 목록으로 되돌려 보여 줌: 이 PC에 적어 둔 목록 → 없으면 결과에서 다시 만듦 */
+async function batchOf(b){
+  if(!b||!Array.isArray(b.items)||!b.results||typeof b.results!=='object')return b;
+  const R=b.results,ks=Object.keys(R).filter(k=>!/^dg:/.test(k)&&R[k]);const own=+LS.get('batchOwner',0)||0;const hit=b.items.some(it=>R[it.no]);
+  if(!ks.length||(hit&&(!own||own===b.at)))return b;
+  let s=null;if(own&&own!==b.at){try{s=await IDBC.get('bi:'+own);}catch(e){}}
+  if(s&&Array.isArray(s.items)&&s.items.some(it=>R[it.no]))return Object.assign({},b,{items:s.items,at:own});
+  if(hit)return b;
+  const D=LS.get('bankDetail',{})||{},at=k=>+R[k].at||0;ks.sort((x,y)=>at(x)-at(y));
+  return Object.assign({},b,{at:at(ks[0])||b.at,items:ks.map(no=>{const f=(R[no].bk||{}).f||{};return Object.assign({no,name:'',deal:f['거래유형']||'',kind:'',addr:f['소재지']||'',detail:D[no]||''},R[no].cp?{cp:R[no].cp}:{});})});
+}
 async function runAll(onlyErr){
-  if(RUN)return;RUN=true;STOP=false;
+  if(RUN)return;
+  if(runOther()){status('다른 탭이나 자동 점검 창에서 일괄 점검을 하고 있습니다. 그 점검이 끝난 뒤 이 화면에서 "점검 시작"을 누르세요.',true);return;}
+  RUN=true;STOP=false;runBeat();
   $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
-  if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await saveBatch(RES);}
+  if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await keepRes();}
   const todo=B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
   const hasBank=B.items.some(it=>!it.cp||it.cp==='nv')||!!B.dgOnly; /* 부동산뱅크·네이버 일괄은 당근 같은 매물도 */
   if(todo.length&&hasBank)await dgPrep();
@@ -303,11 +325,11 @@ async function runAll(onlyErr){
       if(m==='NOEXT'||m==='TIMEOUT'){status('확장 프로그램이 응답하지 않습니다. chrome://extensions에서 검수기를 새로고침한 뒤 "이어서 점검"을 누르세요.',true);STOP=true;break;}
       RES[it.no]={st:'err',err:m,at:Date.now()};
     }
-    CURNO=null;await saveBatch(RES);draw();
+    CURNO=null;await keepRes();draw();
   }
   CURNO=null;
   if(!STOP&&hasBank){const c0=counts();if(c0.done===c0.all){if(!DGIDX)await dgPrep();if(DGIDX)await dgPhase();}}
-  RUN=false;
+  RUN=false;runFree();
   $('#goBtn').disabled=false;$('#stopBtn').disabled=true;$('#clrBtn').disabled=false;
   const c=counts();
   if(B&&B.dgOnly)status('당근 매물 점검 끝 · '+stamp(new Date())+' — 아래 "당근 매물" 표를 보세요. 이 결과는 이 화면에만 있으니 필요하면 "엑셀 저장"을 누르세요.'+DGNOTE);
@@ -468,12 +490,13 @@ $('#listGo').addEventListener('click',async()=>{
 });
 
 async function load(){
-  B=await getBatch();
+  B=await batchOf(await getBatch());
   /* 관리자 목록의 매물상세(동·층·호) — 한 건 검수에서도 당근 주소와 맞춰 보도록 이 PC에 보관 */
   try{if(B&&B.items){const m=LS.get('bankDetail',{})||{};for(const it of B.items)if(it.detail)m[it.no]=String(it.detail).slice(0,80);LS.set('bankDetail',m);}}catch(e){}
   if(!B||!Array.isArray(B.items)||!B.items.length){B=null;$('#start').hidden=false;$('#run').hidden=true;return;}
   RES=(B.results&&typeof B.results==='object')?B.results:{};
   {const n0=B.items.length;const OM=LS.get('nvOther',{})||{};B.items=B.items.filter(it=>!(RES[it.no]&&RES[it.no].st==='other')&&!(it.cp==='nv'&&OM[it.no]&&nvFromList(it.no)));if(B.items.length<n0)OTHERN=Math.max(OTHERN,n0-B.items.length);} /* 다른 사무소 매물(네이버 목록에 섞여 온 것)은 표·건수에서 뺌 */
+  if(B.at)IDBC.set('bi:'+B.at,{at:Date.now(),items:B.items}).catch(()=>{});
   $('#start').hidden=true;$('#run').hidden=false;
   const c=counts();
   status(c.done?(c.done===c.all?'지난 점검 결과입니다. 다시 점검하려면 "처음부터 다시"를 누르세요.':c.done+'/'+c.all+'건까지 점검했습니다. "이어서 점검"을 누르세요.'):'서비스중인 매물 '+c.all+'건을 점검합니다. "점검 시작"을 누르세요.');
@@ -502,6 +525,8 @@ async function autoNotify(o){
 async function autoRun(){
   try{await ext('autoStart',{},10000);}catch(e){status('자동 점검으로 열린 화면이 아닙니다.',true);return;}
   document.title='자동 점검 중 · 매물광고 검수';
+  const BUSYMSG={err:'BUSY',msg:'일괄 점검을 하고 있어 자동 점검은 건너뛰었습니다. 하던 점검은 그대로 이어집니다.'};
+  if(runOther())return autoDone(BUSYMSG);
   const id=LS.get('nvRealtor','')||String((CO&&CO.naver)||'');
   if(!id)return autoDone({err:'NONV',msg:'네이버 중개사무소 매물 목록 주소가 아직 없어 자동 점검을 못 했습니다. 검수 화면에서 우리 사무소 네이버 매물을 번호로 한 번 검수하면 저절로 채워집니다.'});
   if(!nvReady())return autoDone({err:'OLDEXT',msg:'확장 프로그램을 업데이트해야 자동 점검을 할 수 있습니다.'});
@@ -509,6 +534,7 @@ async function autoRun(){
   let r;try{r=await nvOfficeExt(id);}catch(e){const m=(e&&e.message)||'ERR';return autoDone({err:m,msg:m==='BLOCKED'?'네이버가 잠시 자동 접근을 막아 멈췄습니다. 나중에 일괄 점검 화면에서 다시 해 주세요.':'네이버 매물 목록을 읽지 못했습니다('+m+').'});}
   const sk=nvOtherSkip((r.ids||[]).filter(x=>/^\d{8,12}$/.test(x)));const ids=sk.keep;OTHERN=sk.skip;LS.set('nvListSet',ids.join(','));LS.set('nvListInfo',{total:+r.total||0,got:(r.ids||[]).length,at:Date.now()});
   if(!ids.length)return autoDone({err:'EMPTY',msg:'네이버 중개사무소 매물을 찾지 못했습니다.'});
+  if(runOther())return autoDone(BUSYMSG);
   try{await ext('startBatchList',{auto:true,items:ids.map(no=>({no,cp:'nv'}))},20000);}catch(e){return autoDone({err:'START',msg:'점검을 시작하지 못했습니다.'});}
   await load();await runAll(false);
   const c=counts();const nv=B.items.filter(it=>{const x=RES[it.no];return x&&x.st==='ok'&&x.v&&(x.pv==null||x.v>x.pv);}).length;
