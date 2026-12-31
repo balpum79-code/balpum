@@ -598,6 +598,11 @@
 - 칸 나누기(용도지역·지구·구역, 도시·군계획시설, 지구단위계획 등, 허가구역, 그 밖의)는 「발품 업무」 쪽 코드(luse.js)에서 한다.
 - 메시지에 `ext:true, dong, ho`가 있으면 공적장부 추가 조회도 함(`r.ext`): 토지특성 getLandCharacteristics(지목·면적), 개별공시지가 getIndvdLandPriceAttr(가장 최근 stdrYear·stdrMt), 공동주택가격 getApartHousingPriceAttr(hoNm, dongNm '102동' 모양 — 같은 호가 여러 줄이라 가격이 하나로 모일 때만), 개별주택가격 getIndvdHousingPriceAttr(housePc), 위반건축물 getBldgisSpceWFS(violt_bild). 올해 자료가 없으면(공시 전) 작년 것.
 
+## 별도: 중개사무소 조회 중계 (`tools/broker.html`, 2026-12-31)
+- 「중개사무소 진단」(대표가 PC에서 더블클릭으로 여는 컨설팅용 파일)이 숨은 창(iframe)으로 열어 브이월드 중개업 자료를 대신 조회한다. luse.html과 같은 이유(인증키의 서비스 URL이 이 주소).
+- 더블클릭으로 연 파일은 출처가 `null`이라, luse.html의 출처 검사를 느슨하게 하지 않으려고 따로 둔 페이지. 키는 부르는 쪽이 보내야 하고 키·결과는 저장하지 않는다.
+- 받는 메시지: `{t:'broker', id, key, op}` — `near`(lat, lon, r 100~1500m) · `dong`(ld 법정동 10자리) · `office`(sgg 5자리, no 등록번호). 조회: `ned/wfs/getEstateBrkpgWFS`(dt_d170) · `ned/data/getEBOfficeInfo` · `getEBBrokerInfo`. 직원은 자격별 인원 수만 돌려주고 이름은 돌려주지 않는다.
+
 ## 별도 앱: 발품 업무 설치 껍데기 (`work/`, 2026-12-17)
 - 대표 업무용 웹앱(구글 앱스 스크립트, 접속 코드·대표 승인 필요)을 휴대폰에 '앱 설치'할 수 있게 화면 가득 iframe으로 띄우는 껍데기. 범위는 `work/`만, 업무 자료는 이 저장소·캐시에 두지 않는다.
 - 앱스 스크립트 쪽 `doGet`에 `setXFrameOptionsMode(ALLOWALL)`이 있어야 들어간다. 초대 주소 `work/?k=코드`의 `k`는 iframe 주소로 넘기고 이 페이지 주소창에서는 지운다.

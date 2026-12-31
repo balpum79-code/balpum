@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>중개사무소 조회 중계</title></head>
+<body>
+<p style="font:14px sans-serif;color:#666">「중개사무소 진단」 프로그램이 숨은 창으로 쓰는 중개사무소 조회 중계 페이지입니다.</p>
+<script>
+/* 중개사무소 조회 중계 (2026-12-31)
+   - 「중개사무소 진단」(대표 PC에서 더블클릭으로 여는 파일)이 이 페이지를 숨은 창으로 열고, 위치와 브이월드 인증키를 메시지로 보냄.
+   - 브이월드 인증키는 서비스 URL https://balpum79-code.github.io 로 등록돼 있어 이 주소에서만 조회됨 → 여기서 대신 조회해 돌려줌.
+   - 키·결과는 이 페이지에 저장하지 않음(저장소에도 키 없음). 키는 부르는 쪽이 보낸 것만 씀 → 키 없이는 아무것도 조회되지 않음.
+   - 토지이용계획 중계(luse.html)와 따로 둠: 더블클릭으로 연 파일은 출처가 'null'이라 그쪽 출처 검사를 느슨하게 하지 않으려고.
+   - op:'near'   = 위치 둘레의 중개사무소(부동산중개업WFS조회 dt_d170, 최대 1,000곳)
+   - op:'dong'   = 법정동 전체의 중개사무소(필지 번호 앞 10자리)
+   - op:'office' = 사무소 한 곳(사무소정보: 대표·등록일·상태·보증 / 중개업자정보: 자격별 인원 수만, 직원 이름은 돌려주지 않음) */
+(function(){
+ var DOMAIN='https://balpum79-code.github.io';
+ function allowed(o){return o==='null'||o==='file://'||/^http:\/\/localhost(:\d+)?$/.test(o)}
+ function jp(url,ms){return new Promise(function(res){
+  var cb='__b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),s=document.createElement('script'),done=false,t;
+  function fin(d){if(done)return;done=true;clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove();res(d)}
+  window[cb]=function(j){fin({ok:j})};
+  // 키가 틀리면 브이월드가 콜백 없이 오류만 돌려줌 → 불러온 뒤 콜백이 안 불리면 키 문제로 봄
+  s.onload=function(){setTimeout(function(){fin({err:'KEY'})},0)};s.onerror=function(){fin({err:'FAIL'})};
+  t=setTimeout(function(){fin({err:'TIMEOUT'})},ms||20000);
+  s.src=url.replace('__CB__',cb);document.head.appendChild(s)})}
+ function S(v,n){return String(v==null?'':v).trim().slice(0,n||200)}
+ function auth(key){return '&key='+encodeURIComponent(key)+'&domain='+encodeURIComponent(DOMAIN)}
+ async function wfs(where,key){
+  var r=await jp('https://api.vworld.kr/ned/wfs/getEstateBrkpgWFS?typename=dt_d170&'+where+'&maxFeatures=1000&resultType=results&srsName=EPSG:4326&output=text/javascript&format_options=callback:__CB__'+auth(key));
+  if(r.err)return {err:r.err};
+  var o=r.ok||{};if(!Array.isArray(o.features))return {err:'FORMAT',msg:JSON.stringify(o).slice(0,200)};
+  return {total:Number(o.totalFeatures)||o.features.length,rows:o.features.map(function(f){var p=f.properties||{},c=(f.geometry&&f.geometry.coordinates)||[];if(Array.isArray(c[0]))c=c[0];
+   return {no:S(p.brkpg_regist_no,40),nm:S(p.bsnm_cmpnm,80),st:S(p.sttus_se_code,4),emp:Number(p.emplym_co)||0,pnu:S(p.pnu,19),jibun:S(p.mnnmadr,120),road:S(p.rdnmadr,120),etc:S(p.etc_adres,80),at:S(p.frst_regist_dt,10),lat:Number(c[1])||0,lon:Number(c[0])||0}})};
+ }
+ async function data(op,q,key){
+  var r=await jp('https://api.vworld.kr/ned/data/'+op+'?'+q+'&format=json&numOfRows=100&pageNo=1&callback=__CB__'+auth(key));
+  if(r.err)return {err:r.err};
+  var o=r.ok||{},k0=Object.keys(o)[0],f=((k0&&o[k0])||{}).field||[];if(!Array.isArray(f))f=[f];
+  return {rows:f};
+ }
+ async function office(m){
+  var q='ldCode='+m.sgg+'&jurirno='+encodeURIComponent(m.no),both=await Promise.all([data('getEBOfficeInfo',q,m.key),data('getEBBrokerInfo',q,m.key)]),a=both[0],b=both[1];
+  if(a.err&&b.err)return {err:a.err};
+  var x=(a.rows||[]).filter(function(y){return S(y.jurirno)===m.no})[0]||null,out={err1:a.err||'',err2:b.err||''};
+  if(x)out.info={nm:S(x.bsnmCmpnm,80),ceo:S(x.brkrNm,40),stNm:S(x.sttusSeCodeNm,20),st:S(x.sttusSeCode,4),reg:S(x.registDe,10),insB:S(x.estbsBeginDe,10),insE:S(x.estbsEndDe,10),at:S(x.lastUpdtDt,10)};
+  if(!b.err){var c={ceo:0,agent:0,asst:0,etc:0};(b.rows||[]).filter(function(y){return S(y.jurirno)===m.no}).forEach(function(y){var k=S(y.brkrAsortCodeNm),j=S(y.ofcpsSeCodeNm);if(j==='대표')c.ceo++;else if(/보조/.test(k)||/보조/.test(j))c.asst++;else if(/중개사/.test(k))c.agent++;else c.etc++});out.staff=c}
+  return out;
+ }
+ addEventListener('message',function(e){
+  if(!allowed(e.origin))return;
+  var m=e.data||{};if(m.t!=='broker')return;
+  var reply=function(o){o.t='broker';o.id=m.id;try{e.source.postMessage(o,e.origin==='null'||e.origin==='file://'?'*':e.origin)}catch(err){}};
+  var fail=function(err){reply({err:'FAIL',msg:String(err&&err.message||err).slice(0,200)})};
+  if(!/^[A-Za-z0-9-]{20,64}$/.test(String(m.key||'')))return reply({err:'NOKEY'});
+  if(m.op==='near'){
+   var la=Number(m.lat),lo=Number(m.lon),r=Math.min(1500,Math.max(100,Number(m.r)||500));
+   if(!(la>32&&la<40&&lo>123&&lo<133))return reply({err:'POS'});
+   var dy=r/111000,dx=r/(111320*Math.cos(la*Math.PI/180));
+   wfs('bbox='+[la-dy,lo-dx,la+dy,lo+dx].map(function(v){return v.toFixed(6)}).join(',')+',EPSG:4326',m.key).then(reply,fail);return;
+  }
+  if(m.op==='dong'){if(!/^\d{10}$/.test(String(m.ld||'')))return reply({err:'LD'});wfs('pnu='+m.ld,m.key).then(reply,fail);return}
+  if(m.op==='office'){if(!/^\d{5}$/.test(String(m.sgg||''))||!/^[0-9A-Za-z가-힣-]{3,40}$/.test(String(m.no||'')))return reply({err:'NO'});m.no=String(m.no);office(m).then(reply,fail);return}
+  reply({err:'OP'});
+ });
+ if(window.parent&&window.parent!==window)window.parent.postMessage({t:'broker-ready'},'*');
+})();
+</script>
+</body></html>
