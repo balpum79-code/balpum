@@ -56,11 +56,20 @@ async function CEOGRAB(){
   if(!document.querySelector('[data-index]'))return {ok:false,error:/로그인/.test(document.body?document.body.innerText:'')?'LOGIN':'EMPTY'};
   const M=new Map(),I=new Map();
   const grab=()=>{for(const r of document.querySelectorAll('[data-index]')){const inner=r.firstElementChild;if(!inner)continue;const c=[...inner.children].map(x=>(x.innerText||'').replace(/\s+/g,' ').trim());const no=(c.join(' ').match(/(?:^|\s)(\d{6,9})(?:\s|$)/)||[])[1];if(no){M.set(no,c);I.set(+r.getAttribute('data-index'),no);}}};
-  const pass=async(step,wait,limit)=>{window.scrollTo(0,0);await sl(600);grab();const t=Date.now();while(Date.now()-t<limit){const y=window.scrollY;window.scrollBy(0,step);await sl(wait);grab();if(window.scrollY===y){await sl(1500);grab();window.scrollBy(0,step);await sl(400);grab();if(window.scrollY===y)break;}}};
-  await pass(350,220,90000);
+  /* 화면 위 단추의 건수("판매중 136"·"미노출 3") — 다 읽었는지 견주는 기준(2.6.3) */
+  const num=w=>{for(const e of document.querySelectorAll('button span,button,label,span')){const m=String(e.innerText||'').trim().match(new RegExp('^'+w+'\\s*([\\d,]+)$'));if(m)return +m[1].replace(/,/g,'');}return null;};
+  const got=()=>{let n=0;for(const c of M.values())if(c.some(v=>/^(판매중|예약중)/.test(v)))n++;return n;};
+  const left=()=>{const t=num('판매중');return t==null?null:t-got();};
+  /* 창이 다른 창에 가려지면 크롬이 화면을 그리지 않아 스크롤 알림이 가지 않음 → 직접 알려 목록이 이어지게 함 */
+  const move=y=>{window.scrollTo(0,y);window.dispatchEvent(new Event('scroll'));document.dispatchEvent(new Event('scroll'));};
+  const pass=async(step,wait,limit)=>{move(0);await sl(600);grab();const t=Date.now();let still=0;
+    while(Date.now()-t<limit){const y=window.scrollY,h=document.documentElement.scrollHeight,n=M.size;move(y+step);await sl(wait);grab();
+      if(window.scrollY===y&&document.documentElement.scrollHeight===h&&M.size===n){const l=left();still++;if(l!=null&&l<=0&&still>=2)break;if(still>=(l==null?3:6))break;await sl(900);}else still=0;}};
+  await pass(document.hidden?700:350,220,60000);
   const missing=()=>{const mx=I.size?Math.max(...I.keys()):-1;let n=0;for(let i=0;i<=mx;i++)if(!I.has(i))n++;return n;};
-  if(missing())await pass(200,350,90000);
-  return {ok:true,rows:[...M.values()],miss:missing()};
+  if(missing())await pass(200,350,30000);
+  const l=left();
+  return {ok:true,rows:[...M.values()],miss:missing(),total:num('판매중'),full:l==null?null:l<=0&&!missing()};
 }
 function dgCeoCollect(){
   if(dgBusy)return dgBusy;
@@ -75,11 +84,15 @@ function dgCeoCollect(){
         try{const rs=await chrome.scripting.executeScript({target:{tabId},func:CEOGRAB});res=rs&&rs[0]&&rs[0].result;}
         catch(e){if(i===0&&/error page/i.test(String(e&&e.message))){try{await chrome.tabs.reload(tabId);}catch(e2){throw new Error('CLOSED');}continue;}throw new Error('NET');}}
       if(!res)throw new Error('TIMEOUT');if(!res.ok)throw new Error(res.error||'ERR');
-      return res.rows.map(c=>{const id=(c.join(' ').match(/(?:^|\s)(\d{6,9})(?:\s|$)/)||[])[1];
+      /* 덜 읽혔으면 창을 잠깐 맨 앞으로 올려 한 번 더(가려진 창은 그려지지 않음) — 다 읽으면 닫혀 원래 창으로 돌아감 */
+      if(res.full===false){try{await chrome.windows.update(win.id,{focused:true});await new Promise(r=>setTimeout(r,700));const rs=await chrome.scripting.executeScript({target:{tabId},func:CEOGRAB});const r2=rs&&rs[0]&&rs[0].result;if(r2&&r2.ok&&r2.rows.length>=res.rows.length)res=r2;}catch(e){}
+        if(res.full===false&&!res.miss&&res.rows.length>=res.total*0.9)res.full=null;} /* 건수 세는 기준이 조금 다를 때 매번 다시 읽지 않게 */
+      const items=res.rows.map(c=>{const id=(c.join(' ').match(/(?:^|\s)(\d{6,9})(?:\s|$)/)||[])[1];
         const st=(c.find(v=>/^(판매중|예약중|거래완료|숨김|미노출|광고중|임시)/.test(v))||'').split(' ')[0];
         const addr=c.find(v=>/[가-힣]+\d*(?:동|리|가)\s+(?:산\s*)?\d/.test(v)&&/(?:시|군|구)\s/.test(v))||'';
         const py=c.find(v=>/^[\d.]+\s*평$/.test(v))||'';const price=c.find(v=>/^(매매|전세|월세|단기|연세)\s/.test(v))||'';
         return {id,st,addr:addr.slice(0,160),py,price,agent:String(c[1]||'').slice(0,20),t:[st,addr,py,price].join('\n').slice(0,300)};}).filter(x=>x.id);
+      return {items,full:res.full,total:res.total};
     }finally{if(win&&win.id!=null){try{await chrome.windows.remove(win.id);}catch(e){}}dgBusy=null;}
   })();
   return dgBusy;
@@ -87,9 +100,9 @@ function dgCeoCollect(){
 async function dgIndex(force){
   const co=await loadCompany();const biz=String(co.daangn||'').replace(/\D/g,'');
   const c=await getLocal('dg_index');
-  if(!force&&c&&(c.src==='ceo'||c.biz===biz)&&Date.now()-c.at<6*3600*1000)return c;
+  if(!force&&c&&c.full!==false&&(c.src==='ceo'||c.biz===biz)&&Date.now()-c.at<6*3600*1000)return c;
   /* 1순위: 중개소 홈(주소 전체). 로그인 안 돼 있으면 공개 중개소 화면으로 */
-  let ceoErr='';try{const items=await dgCeoCollect();const v={src:'ceo',biz,at:Date.now(),items};await setLocal({dg_index:v});return v;}catch(e){ceoErr=(e&&e.message)||'ERR';}
+  let ceoErr='';try{const g=await dgCeoCollect();const v={src:'ceo',biz,at:Date.now(),items:g.items,full:g.full,total:g.total};await setLocal({dg_index:v});return v;}catch(e){ceoErr=(e&&e.message)||'ERR';}
   if(!biz)throw new Error(ceoErr==='LOGIN'?'DGLOGIN':'NODG');
   const items=(await dgCollect(biz)).map(x=>({id:String(x.id).replace(/\D/g,''),t:String(x.t||'').slice(0,300)})).filter(x=>x.id);
   const v={biz,at:Date.now(),items};await setLocal({dg_index:v});return v;
@@ -214,10 +227,10 @@ async function NVPAGE(mode,want){
   const total=+((bodyT().match(/매물\s*([\d,]+)\s*개/)||[])[1]||'0').replace(/,/g,'');
   let box=first.parentElement;while(box&&box!==document.body){const cs=getComputedStyle(box);if(box.scrollHeight>box.clientHeight+40&&/(auto|scroll)/.test(cs.overflowY))break;box=box.parentElement;}
   if(!box||box===document.body)box=document.scrollingElement||document.documentElement;
-  const ids=new Set();let still=0;
+  const ids=new Set();let still=0;if(want==='again'){box.scrollTop=0;await sl(500);}
   for(let i=0;i<400;i++){const before=ids.size;document.querySelectorAll('a[href*="/articles/"]').forEach(a=>{const m=(a.getAttribute('href')||'').match(/\/articles\/(\d{8,12})/);if(m)ids.add(m[1]);});
     if(total&&ids.size>=total)break;still=ids.size===before?still+1:0;if(still>=8)break;if(blocked())return {ok:false,error:'BLOCKED',ids:[...ids],total};
-    box.scrollTop=box.scrollTop+Math.max(300,box.clientHeight*0.85);await sl(650);}
+    box.scrollTop=box.scrollTop+Math.max(300,box.clientHeight*0.85);box.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('scroll'));await sl(650);} /* 가려진 창에서는 스크롤 알림이 가지 않아 직접 알림(2.6.3) */
   return {ok:true,total,ids:[...ids]};
 }
 let nvBusy=null,nvWinId=null,nvIdle=null;
@@ -246,7 +259,11 @@ function nvOffice(id){
   return nvLock(async()=>{
     const tabId=await nvTab(NV+'realtors/'+encodeURIComponent(id));await nvReadyTab(tabId);
     let r;try{r=await nvRun(tabId,['realtor','']);}catch(e){if((e&&e.message)!=='NET')throw e;await new Promise(q=>setTimeout(q,1500));try{await chrome.tabs.reload(tabId);}catch(e2){throw new Error('CLOSED');}await nvReadyTab(tabId);r=await nvRun(tabId,['realtor','']);} /* 첫 화면이 오류 화면이면 한 번 새로고침 */
-    if(!r)throw new Error('NET');if(!r.ok)throw new Error(r.error||'ERR');return r;
+    if(!r)throw new Error('NET');if(!r.ok)throw new Error(r.error||'ERR');
+    /* 화면에 적힌 건수보다 적게 모였으면(창이 가려져 목록이 이어지지 않음) 창을 잠깐 앞으로 올려 한 번 더 모으고 다시 뒤로 보냄(2.6.3) */
+    if(r.total&&r.ids.length<r.total&&nvWinId!=null){try{await chrome.windows.update(nvWinId,{focused:true});await new Promise(q=>setTimeout(q,700));const r2=await nvRun(tabId,['realtor','again']);if(r2&&Array.isArray(r2.ids))r={ok:true,total:r.total,ids:[...new Set(r.ids.concat(r2.ids))]};}catch(e){}
+      try{await chrome.windows.update(nvWinId,{focused:false});}catch(e){}}
+    return r;
   });
 }
 /* ── 이 화면 검수: 사람이 보고 있는 매물 화면의 글을 읽어 검수 화면으로 (activeTab — 누른 탭만, 사이트별 권한 없이) ── */

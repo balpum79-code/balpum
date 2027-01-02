@@ -437,15 +437,15 @@ async function dgStart(no,x,opt){
   let idx;try{idx=await dgIndex(opt&&opt.force);}catch(e){if(run===DGRUN){dgMsg(DGERR[e&&e.message]||'당근 목록을 불러오지 못했습니다.',true);dgBtn(e&&e.message==='NODG'?'hide':'retry');}return;}
   if(run!==DGRUN||!CUR||CUR.no!==no)return;
   const items=idx.items||[];const age=Math.round((Date.now()-idx.at)/60000);
-  const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건)';
+  const ageTxt=' (당근 목록 '+(age<1?'방금':age<60?age+'분 전':Math.round(age/60)+'시간 전')+' 기준 '+items.length+'건'+(idx.part?' — '+dgPartTxt(idx.part):'')+')';
   const res=await dgFindMatch(x,items,dgFetch,{pair:dgPairs()[no],not:dgNots()[no]||[],detail:(LS.get('bankDetail',{})||{})[no]||'',cancelled:()=>run!==DGRUN,pause:()=>new Promise(r=>setTimeout(r,400))});
   if(!res||run!==DGRUN)return;
   if(res.id){const it=items.find(i=>String(i.id)===String(res.id));res.dgAddr=it&&it.addr||'';}
   if(res.level!=='none'){dgRender(no,x,res);return;}
-  dgBtn((opt&&opt.force)||Date.now()-idx.at<120000?'none':'retry');
+  dgBtn(!idx.part&&!dgFew(idx)&&((opt&&opt.force)||Date.now()-idx.at<120000)?'none':'retry');
   const nr=(res.near||[]).slice(0,3);
   if(res.byAddr&&!(opt&&opt.force)&&Date.now()-idx.at>10*60*1000){dgStart(no,x,{force:true}).catch(()=>{});return;} /* 목록이 오래됐으면 한 번 새로 읽고 다시 찾음 */
-  if(res.byAddr){dgMsg('당근 중개소 목록에 같은 주소(지번·호수)의 매물이 없습니다'+ageTxt+'. 당근에 올리지 않은 매물이면 그대로 두세요. 최근에 올렸으면 "당근 목록 다시 불러오기"를 눌러 주세요.');return;}
+  if(res.byAddr){dgMsg('당근 중개소 목록에 같은 주소(지번·호수)의 매물이 없습니다'+ageTxt+'. 당근에 올리지 않은 매물이면 그대로 두세요. '+(dgFew(idx)?DGFEW:'최근에 올렸으면 "당근 목록 다시 불러오기"를 눌러 주세요.'));return;}
   dgMsg('당근부동산에서 같은 매물을 찾지 못했습니다'+ageTxt+'. 당근에 올리지 않았거나, 최근에 올렸으면 "당근 목록 다시 불러오기"를, 번호를 알면 위 칸에 넣어 주세요.'+(nr.length?'<br><span class="sm">같은 건물의 <b>다른 호실</b> 당근 매물: '+nr.map(c=>'<a href="'+H(DG_BASE+'articles/'+c.id)+'" target="_blank" rel="noopener">'+H(c.id)+(c.ident?' ('+H(c.ident)+')':'')+'</a>').join(' · ')+' — 이 매물과는 다른 매물이라 연결하지 않았습니다. 그 매물 자체는 일괄 점검의 "당근 매물" 표에서 따로 검수됩니다.</span>':''));
 }
 $('#dgRefresh').addEventListener('click',()=>{if(CUR)dgStart(CUR.no,CUR.x,{force:true}).catch(()=>{});});

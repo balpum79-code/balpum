@@ -35,19 +35,23 @@ async function dgPhase(){
     if(it.st&&!/^(판매중|예약중|광고중)/.test(it.st))continue; /* 숨김·거래완료·미노출은 광고가 아니므로 점검하지 않음 */
     if(RES[key]&&RES[key].st==='ok')continue;
     status('당근 매물 '+it.id+' 점검 중… ('+n+'/'+items.length+') — 짝이 없는 당근 매물도 놓치지 않게 모두 봅니다');
-    let g;try{g=await dgFetchC(it.id);}catch(e){RES[key]={st:'err',id:String(it.id),err:(e&&e.message)||'NET',at:Date.now()};continue;}
-    const dx=daangnExtract(g.html);if(!dx.ok){RES[key]={st:'err',id:String(it.id),err:'PARSE',at:Date.now()};continue;}
+    let g;try{g=await dgFetchC(it.id);}catch(e){if(it.old)continue;RES[key]={st:'err',id:String(it.id),err:(e&&e.message)||'NET',at:Date.now()};continue;}
+    const dx=daangnExtract(g.html);if(!dx.ok){if(it.old)continue;RES[key]={st:'err',id:String(it.id),err:'PARSE',at:Date.now()};continue;}
+    if(it.old&&(dx.hidden||dx.status==='TRADED'))continue; /* 지난번 목록에서 온 매물: 그사이 거래완료·숨김이면 광고가 아님 */
     const r=dgPost(check(dx.text,CO,dx.type),dx);const id=String(dx.no||it.id);
     const sure=[],maybe=[];
     const da=it.addr?dgAddrOf(it.addr):null;
-    for(const b of banks){const pd=(LS.get('dgPair',{})||{})[b.no];
+    const NOT=LS.get('dgNot',{})||{};
+    for(const b of banks){const pd=(LS.get('dgPair',{})||{})[b.no];if((NOT[b.no]||[]).includes(id))continue;
       if(pd===id||(b.dg.id===id&&b.dg.level==='sure')){sure.push(b.no);continue;}
       const ac=da?dgAddrCmp(b.a,da):null; /* 당근 중개소 목록 주소로 먼저: 호수까지 같으면 짝, 다르면 아님 */
       if(ac==='ho'){sure.push(b.no);continue;}if(ac==='no')continue;
       const m=dgMatch(b.x,dx);const weak=m.level==='maybe'&&(m.miss||[]).includes('가격이 다름')&&(m.miss||[]).includes('면적을 비교할 수 없음'); /* 가격도 다르고 면적도 못 비교하면 후보로 보지 않음 */
       if(m.level==='sure'&&(ac==='same'||!da))sure.push(b.no);else if((m.level==='maybe'&&!weak)||m.level==='sure'||b.dg.id===id)maybe.push(b.no);}
     const rank={v:0,w:1};const own=r.out.filter(o=>o.lv==='v'||o.lv==='w').sort((a,b)=>rank[a.lv]-rank[b.lv]);
-    const solo=!!(B&&B.dgOnly);const one=sure.length===1;const lone=!solo&&!sure.length&&!maybe.length; /* solo: 당근만 점검(뱅크 짝 맞추기 없음) */
+    const solo=!!(B&&B.dgOnly);const one=sure.length===1;const lone=!solo&&!sure.length&&!maybe.length;
+    /* 광고업체를 점검할 때 당근 목록에 없던 짝도 여기서 바로 비교(2.6.171) */
+    if(one){const br=RES[sure[0]],b=banks.find(q=>q.no===sure[0]);if(br&&b&&!dgSure(br.dg)&&(!br.dg||!br.dg.id||String(br.dg.id)===id)){try{br.dg=dgCmpRes(b.x,dx,{id,confirmed:false,ident:dgIdent(dx.fields||{},parse(dx.text))},new Set(br.ids||[]));}catch(e){}}} /* solo: 당근만 점검(뱅크 짝 맞추기 없음) */
     RES[key]={st:'ok',id,addr:String(it.addr||'').slice(0,80),title:String(dx.title||'').replace(/\s*\|.*$/,'').slice(0,60),ident:dgIdent(dx.fields||{},parse(dx.text)),deal:(dx.fields||{})['거래유형']||'',kind:dx.kind||'',
       v:r.cnt.v,w:r.cnt.w,ownW:r.cnt.w,r:r.cnt.r,solo,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),kl:(own.find(o=>o.kl)||{}).kl||'',more:Math.max(0,own.length-3),
       sure:one?sure:[],maybe:(one?maybe:sure.concat(maybe)).slice(0,3),lone,at:Date.now()};
@@ -117,6 +121,10 @@ function drawSum(c){
   put('cmp',!use||only?undefined:ps.length?cnt(ps,cmpCls,['v','w','ok','lone']):null,ps.length?'':why);
   document.querySelectorAll('.fOff').forEach(b=>{b.hidden=FILTERS[b.dataset.g]==='all';});
 }
+/* 광고업체는 다 봤는데 아직 점검하지 않은 당근 매물이 있으면 그것만 이어서 점검하는 단추(2.6.171) */
+async function dgMoreDraw(c){const b=$('#dgMore');if(!b)return;let n=0;
+  if(!RUN&&B&&!B.dgOnly&&c.all&&c.done===c.all&&String((CO&&CO.daangn)||'').trim()&&B.items.some(it=>!it.cp||it.cp==='nv')){const f=await dgFullList(String(CO.daangn).replace(/\D/g,''));if(f)n=f.items.filter(i=>(!i.st||DGPUB.test(i.st))&&!RES['dg:'+i.id]).length;}
+  b.hidden=RUN||!n;b.textContent='당근 남은 '+n+'건 점검';}
 function drawBldNote(){const el=$('#bldNote');if(!el)return;const vs=Object.entries(RES).filter(([k,v])=>!/^dg:/.test(k)&&v&&v.bld);if(!vs.length){el.hidden=true;return;}
   const n=t=>vs.filter(([k,v])=>String(v.bld).indexOf(t)===0).length;const errs=vs.filter(([k,v])=>/^err:/.test(v.bld));
   el.hidden=false;el.textContent='건축물대장 대조: '+(n('same')+n('diff'))+'건 대조 (대장과 다른 항목 있음 '+n('diff')+'건)'+(n('none')?' · 대장 없음 '+n('none')+'건':'')+(errs.length?' · 조회 실패 '+errs.length+'건 — '+bldErrText(errs[0][1].bld.slice(4)):'');}
@@ -125,7 +133,7 @@ function draw(){
   drawSum(c);
   $('#barI').style.width=(c.all?Math.round(c.done/c.all*100):0)+'%';
   const left=c.all-c.done;$('#eta').textContent=c.done+' / '+c.all+'건 점검'+(left?' · 남은 시간 약 '+fmtDur(Math.round(left*(GAP+JIT/2+1500)/1000)):'')+(B.at?' · 목록 '+stamp(new Date(B.at)):'')+nvInfoTxt();
-  $('#retryBtn').hidden=RUN||!c.err;
+  $('#retryBtn').hidden=RUN||!c.err;dgMoreDraw(c);
   $('#goBtn').textContent=c.done&&left?'이어서 점검':c.done&&!left?'처음부터 다시':'점검 시작';
   const rows=B.items.map((it,i)=>({it,i,r:RES[it.no]})).filter(x=>FILTERS.bank==='all'||cls(x.r)===FILTERS.bank);
   $('#rows').innerHTML=rows.map(({it,i,r})=>{
@@ -250,7 +258,7 @@ async function dgPrep(){
   if(!(CO&&String(CO.daangn||'').trim())){DGNOTE=' (설정에 당근 중개소 번호가 없어 당근은 빼고 점검)';return;}
   if(!dgReady()){DGNOTE=' (확장 프로그램이 옛 버전이라 당근은 빼고 점검)';return;}
   status('당근부동산 매물 목록을 불러오는 중… "검수 중" 창이 뒤에서 잠깐 열렸다 닫힐 수 있습니다.');
-  try{DGIDX=await dgIndex(false);if(DGIDX&&Date.now()-DGIDX.at>30*60*1000)DGIDX=await dgIndex(true);}catch(e){DGNOTE=e&&e.message==='DGLOGIN'?' (당근 중개사 계정으로 로그인돼 있지 않아 당근은 빼고 점검)':' (당근 목록을 불러오지 못해 당근은 빼고 점검)';}
+  try{DGIDX=await dgIndex(false);if(DGIDX&&Date.now()-DGIDX.at>30*60*1000)DGIDX=await dgIndex(true);if(DGIDX&&DGIDX.part)DGNOTE=' ('+dgPartTxt(DGIDX.part)+')';else if(dgFew(DGIDX))DGNOTE=' (당근 목록은 '+DGIDX.items.length+'건 읽혔습니다 — 실제로 더 많으면 목록을 읽는 창이 가려진 것이니 다시 점검하세요)';}catch(e){DGNOTE=e&&e.message==='DGLOGIN'?' (당근 중개사 계정으로 로그인돼 있지 않아 당근은 빼고 점검)':' (당근 목록을 불러오지 못해 당근은 빼고 점검)';}
 }
 /* 당근 같은 매물: 확실할 때(sure)만 수정 바로가기. 비슷하기만 하면(maybe) 확인 필요로 — 엉뚱한 매물을 고치지 않게 */
 const DGC=new Map();
@@ -261,11 +269,13 @@ async function dgOne(x,br,no){
   const res=await dgFindMatch(x,DGIDX.items||[],dgFetchC,{pair,not,detail:det,addr:it0.addr||'',name:it0.name||'',pause:()=>sleep(400)});
   if(!res||res.level==='none')return {none:1};
   if(res.level!=='sure')return {id:res.id,level:'maybe',ident:res.m.ident||'',miss:(res.m.miss||[]).slice(0,3),n:(res.cands||[]).length};
-  const dx=res.dx;const {r,cm}=dgReview(x,dx,CO);
-  const bankIds=new Set((br&&br.out||[]).map(o=>o.id));
+  return dgCmpRes(x,res.dx,{id:res.id,confirmed:!!res.confirmed,ident:res.m.ident||''},new Set((br&&br.out||[]).map(o=>o.id)));
+}
+/* 확실한 짝의 당근 광고 지적 + 두 광고 비교 */
+function dgCmpRes(x,dx,o0,bankIds){const {r,cm}=dgReview(x,dx,CO);
   const own=r.out.filter(o=>!/^DG[123]$/.test(o.id)&&(o.lv==='v'||o.lv==='w')&&!bankIds.has(o.id)).sort((a,b)=>(a.lv==='v'?0:1)-(b.lv==='v'?0:1));
   const xs=cm.diff.map(rw=>({lv:rw.j.lv,k:rw.k,t:rw.j.t,d:(x&&x.plat==='nv'?'네이버':'부동산뱅크')+' '+rw.vals[0]+' / 당근 '+rw.vals[1]}));
-  return {id:res.id,level:'sure',confirmed:!!res.confirmed,ident:res.m.ident||'',v:xs.filter(o=>o.lv==='v').length+own.filter(o=>o.lv==='v').length,i:xs.filter(o=>o.lv==='i').length,w:own.filter(o=>o.lv==='w').length,r:r.cnt.r,
+  return {id:o0.id,level:'sure',confirmed:o0.confirmed,ident:o0.ident,v:xs.filter(o=>o.lv==='v').length+own.filter(o=>o.lv==='v').length,i:xs.filter(o=>o.lv==='i').length,w:own.filter(o=>o.lv==='w').length,r:r.cnt.r,
     x:xs,top:own.slice(0,3).map(o=>({lv:o.lv,id:o.id,t:String(o.t||'').slice(0,90)})),kl:(own.find(o=>o.kl)||{}).kl||'',more:Math.max(0,own.length-3)};
 }
 /* 당근 매물 하나가 부동산뱅크 매물 둘 이상과 "확실"로 맞으면 어느 쪽인지 모름 → 모두 확인 필요로 */
@@ -297,10 +307,10 @@ async function batchOf(b){
 async function runAll(onlyErr){
   if(RUN)return;
   if(runOther()){status('다른 탭이나 자동 점검 창에서 일괄 점검을 하고 있습니다. 그 점검이 끝난 뒤 이 화면에서 "점검 시작"을 누르세요.',true);return;}
-  RUN=true;STOP=false;runBeat();
+  RUN=true;STOP=false;runBeat();if(onlyErr==='dg')DGIDX=null;
   $('#goBtn').disabled=true;$('#stopBtn').disabled=false;$('#retryBtn').hidden=true;$('#clrBtn').disabled=true;
   if(!onlyErr&&B.items.every(it=>RES[it.no])){RES={};await keepRes();}
-  const todo=B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
+  const todo=onlyErr==='dg'?[]:B.items.filter(it=>onlyErr?cls(RES[it.no])==='err':!RES[it.no]);
   const hasBank=B.items.some(it=>!it.cp||it.cp==='nv')||!!B.dgOnly; /* 부동산뱅크·네이버 일괄은 당근 같은 매물도 */
   if(todo.length&&hasBank)await dgPrep();
   let first=true,blocked=0;
@@ -338,6 +348,7 @@ async function runAll(onlyErr){
   draw();
 }
 $('#goBtn').addEventListener('click',()=>runAll(false));
+$('#dgMore').addEventListener('click',()=>runAll('dg'));
 /* 당근 매물만 일괄 점검(부동산뱅크 없이) — 결과는 이 화면에만(엑셀 저장 가능) */
 /* 부동산써브 중개사무소 홈의 매물 전체 점검 */
 {const sh=$('#svHome');if(sh)sh.value=LS.get('svHome','')||'';}

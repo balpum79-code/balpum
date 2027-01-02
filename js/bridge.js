@@ -1,6 +1,6 @@
 /* 확장 프로그램(부동산뱅크 읽기 담당)과 이 웹 화면을 잇는 연결부.
    확장 프로그램이 없으면 붙여넣기 검수만 되고, 기록·설정은 이 브라우저에만 저장됩니다. */
-const APP_VERSION='2.6.170';
+const APP_VERSION='2.6.171';
 const NEED_EXT='2.1.0';
 const verLt=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 const EXT={ready:false,version:null,hellos:[]};
@@ -88,7 +88,25 @@ const NEED_EXT_PAGE='2.3.0'; /* 이 화면 검수 */
 const STORE_URL='https://chromewebstore.google.com/detail/jbiipdihilieaelakcihjjgohaincbko'; /* 크롬 웹 스토어 주소 — 넣으면 설치 안내에 스토어 설치가 먼저 보임 */
 const LATEST_EXT='2.6.2'; /* 배포 중인 확장 프로그램 최신 버전 — 이보다 낮으면 다시 설치 안내 */
 const dgReady=()=>EXT.ready&&!verLt(EXT.version,NEED_EXT_DG);
-async function dgIndex(force){if(!dgReady())throw new Error('OLDEXT');return await ext('dgIndex',{force:!!force},150000);}
+async function dgRaw(force){if(!dgReady())throw new Error('OLDEXT');return await ext('dgIndex',{force:!!force},150000);}
+/* 당근 목록이 덜 읽혔을 때(2.6.171): 목록을 읽는 창이 다른 창에 완전히 가려지면 크롬이 그 창을 그리지 않아 처음 10여 건에서 멈춤
+   (2027.1.2 대표 PC: 판매중 136건인데 11건만 읽고 "당근 매물 없음"). 다 읽었던 목록(건수·내용)을 이 PC에 두고, 이번 건수가 턱없이 적으면
+   한 번 더 읽고, 그래도 적으면 지난번 목록(7일 안)을 더해서 찾음. 확장 2.6.3부터는 full·total로 다 읽었는지 알려 줌 */
+const DGPUB=/^(판매중|예약중|광고중)/;
+function dgShort(r,ref){if(!r||r.src!=='ceo'||r.full===true)return false;if(r.full===false)return true;
+  const n=(r.items||[]).length,m=ref&&(!ref.biz||!r.biz||ref.biz===r.biz)?+ref.n||0:0;return n<m*0.5||(n<=20&&n<m*0.8);}
+async function dgIndex(force){
+  let r=await dgRaw(force);const ref=LS.get('dgFullN',null);
+  if(!force&&dgShort(r,ref)){try{const r2=await dgRaw(true);if((r2.items||[]).length>=(r.items||[]).length)r=r2;}catch(e){}}
+  const n=(r.items||[]).length;
+  if(!dgShort(r,ref)){if(r.src==='ceo'&&n&&!(ref&&ref.at===r.at)){LS.set('dgFullN',{n,biz:r.biz||'',at:r.at});try{await IDBC.set('dgFull',{at:r.at,biz:r.biz||'',items:r.items});}catch(e){}}return r;}
+  const f=await dgFullList(r.biz);const have=new Set((r.items||[]).map(i=>String(i.id)));
+  return Object.assign({},r,{items:(r.items||[]).concat(f?f.items.filter(i=>!have.has(String(i.id))).map(i=>Object.assign({},i,{old:1})):[]),part:{got:n,of:+r.total||(ref&&+ref.n)||0,at:f?f.at:0}});}
+async function dgFullList(biz){try{const f=await IDBC.get('dgFull');return f&&Array.isArray(f.items)&&(!biz||!f.biz||f.biz===biz)?f:null;}catch(e){return null;}}
+/* 확장 2.6.2까지는 다 읽었는지 알 수 없음 → 20건 이하로 읽혔으면 덜 읽혔을 수 있다고 안내 */
+const dgFew=r=>!!r&&r.src==='ceo'&&r.full===undefined&&!r.part&&(r.items||[]).length<=20;
+const DGFEW='당근에 올린 매물이 이보다 많으면 목록이 덜 읽힌 것입니다. "당근 목록 다시 불러오기"를 누른 뒤, 잠깐 열리는 "매물광고 검수 중입니다" 창이 다른 창에 가려지지 않게 두세요.';
+function dgPartTxt(p){const d=p.at?new Date(p.at):null;return '이번에 당근 목록이 '+(p.of?p.of+'건 중 ':'')+p.got+'건만 읽혀'+(d?' '+(d.getMonth()+1)+'월 '+d.getDate()+'일에 읽은 목록까지 더해 찾았습니다':' 못 본 매물이 있을 수 있습니다');}
 async function dgFetch(id){if(!dgReady())throw new Error('OLDEXT');return await ext('dgArticle',{id},30000);}
 /* 부동산써브 (확장 프로그램 2.3.6 이상) */
 const NEED_EXT_SV='2.3.6';
