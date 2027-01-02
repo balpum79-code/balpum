@@ -23,6 +23,8 @@ html,body{margin:0;height:100%;background:#1f2126;font:15px/1.5 "Apple SD Gothic
 #inst button{flex:none;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:800;white-space:nowrap;cursor:pointer}
 #inst .go{background:#ffc21a;color:#1f2126}
 #inst .no{background:transparent;color:#fff;border:1px solid #555}
+#inst code{display:block;background:#fff;color:#1f2126;border-radius:10px;padding:10px;margin:0 0 10px;text-align:center;font:800 24px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
+#inst ol{margin:0 0 10px;padding-left:20px;color:#d6d7db;font-size:14px;word-break:keep-all}
 </style>
 </head>
 <body>
@@ -31,20 +33,33 @@ html,body{margin:0;height:100%;background:#1f2126;font:15px/1.5 "Apple SD Gothic
 <script>
 (function(){
  // 「발품 업무」(구글 앱스 스크립트)를 화면 가득 띄우는 껍데기. 접속 코드·승인은 앱 안에서 그대로.
- var APP='https://script.google.com/macros/s/AKfycbySAcFISut_mV-KkUalZnNvPvfOO96_7q3TscioN656F798UjCHKU1kV27m8KqgiWM/exec';
- var q=new URLSearchParams(location.search),k=(q.get('k')||'').replace(/[^A-Za-z0-9]/g,'');
- document.getElementById('app').src=APP+(k?'?k='+k:'');
- if(k){try{history.replaceState(null,'',location.pathname)}catch(e){}}
+ // 주소의 /a/~/ : 크롬에 구글 계정이 여러 개 로그인된 PC에서 '현재 파일을 열 수 없습니다'가 뜨는 구글 쪽 문제를 피하는 주소(2027-01-02)
+ var APP='https://script.google.com/a/~/macros/s/AKfycbySAcFISut_mV-KkUalZnNvPvfOO96_7q3TscioN656F798UjCHKU1kV27m8KqgiWM/exec';
+ var q=new URLSearchParams(location.search),k=(q.get('k')||'').replace(/[^A-Za-z0-9]/g,''),a=(q.get('a')||'').replace(/[^0-9]/g,'').slice(0,8);
+ var HREF=location.href;   // k = 직원 접속 코드(초대), a = [기기 추가]의 임시 코드(10분 · 한 대)
+ if(k||a){try{history.replaceState(null,'',location.pathname)}catch(e){}}
  if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
  var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document);
- var box=document.getElementById('inst'),ev=null,KEY='work-inst-later';
+ var mob=ios||/Android/i.test(ua),kakao=/KAKAOTALK/i.test(ua);
+ var box=document.getElementById('inst'),ev=null,KEY='work-inst-later',$=function(x){return document.getElementById(x)};
+ function load(){$('app').src=APP+(k?'?k='+k:a?'?a='+a:'')}
+ // 카카오톡 안에서 주소를 누른 휴대폰: 앱 설치가 안 되고 임시 코드만 써 버리므로 크롬·사파리로 넘김
+ function out(){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(HREF)}
+ if(kakao&&mob&&(k||a)){$('it').textContent='크롬이나 사파리에서 여십시오';$('ip').textContent='카카오톡 안에서는 앱을 설치할 수 없습니다. 저절로 넘어가지 않으면 아래 단추를 누르십시오.';
+  $('ig').textContent='밖에서 열기';$('ig').onclick=out;$('in').textContent='여기서 그냥 쓰기';$('in').onclick=function(){box.style.display='none';load()};box.style.display='block';setTimeout(out,300);return}
+ // 아이폰은 '홈 화면에 추가'한 앱과 사파리의 저장 공간이 따로라, 먼저 추가한 뒤 새 앱에서 임시 코드를 넣게 함
+ if(ios&&!standalone&&a.length===8){$('it').textContent='아이폰에 앱으로 추가';var c=a.slice(0,4)+'-'+a.slice(4);
+  $('ip').outerHTML='<ol><li>사파리의 공유 단추(□↑) → 홈 화면에 추가</li><li>새로 생긴 「발품 업무」를 열고 아래 임시 코드 넣기</li></ol><code>'+c+'</code>';
+  $('ig').textContent='설치 없이 바로 쓰기';$('ig').onclick=function(){box.style.display='none';load()};$('in').style.display='none';box.style.display='block';return}
+ load();
  function later(){try{return Number(localStorage.getItem(KEY)||0)>Date.now()}catch(e){return false}}
  function show(kind){if(standalone||later())return;
   if(kind==='ios'){document.getElementById('ip').innerHTML='아이폰은 애플 정책상 이 방법으로만 설치됩니다: 아래 <b style="display:inline">공유 단추(□↑)</b> → <b style="display:inline">홈 화면에 추가</b>. 그러면 주소창 없이 앱처럼 열립니다.';document.getElementById('ig').style.display='none';document.getElementById('in').textContent='닫기'}
   else document.getElementById('ip').textContent='설치하면 앱 목록에 「발품 업무」가 생기고, 주소창 없이 앱처럼 바로 열립니다.';
   box.style.display='block'}
- addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;show('android')});
+ // 설치 안내는 휴대폰에서만(2027-01-02 대표). PC는 크롬 주소창 오른쪽의 설치 아이콘으로 언제든 설치 가능
+ addEventListener('beforeinstallprompt',function(e){if(!mob)return;e.preventDefault();ev=e;show('android')});
  addEventListener('appinstalled',function(){box.style.display='none'});
  if(ios)setTimeout(function(){show('ios')},1500);
  document.getElementById('ig').onclick=function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;box.style.display='none'})};
